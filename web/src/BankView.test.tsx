@@ -146,3 +146,37 @@ test('common filters have five groups and provenance or sorting stays behind a c
   expect(disclosure?.open).toBe(true);
   expect(screen.getByText('细化来源与排序 · 1 项已选')).toBeTruthy();
 });
+
+test('basket load failure can be retried without a reload or lost saved picks', async () => {
+  let fail = true;
+  const q = {
+    id: 'q',
+    subject: '9702',
+    source: 'p',
+    title: 'Stored pick',
+    question_no: '1',
+    kind: 'real',
+  };
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/questions?')) return { questions: [q], total: 1 };
+    if (path.startsWith('/api/basket?')) {
+      if (fail) throw Error('读取失败');
+      return { questions: path.endsWith('9702') ? [q] : [] };
+    }
+    return {};
+  });
+  render(
+    <BankView subject="9702" query="" onSubject={vi.fn()} onQuery={vi.fn()} onOpen={vi.fn()} />,
+  );
+  const retry = await screen.findByRole('button', { name: '重试读取试卷篮' });
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: /加入试卷篮 Stored pick/ }).disabled,
+  ).toBe(true);
+  fail = false;
+  fireEvent.click(retry);
+  const remove = await screen.findByRole<HTMLButtonElement>('button', {
+    name: /移出试卷篮 Stored pick/,
+  });
+  expect(remove.disabled).toBe(false);
+  expect(screen.queryByText('读取失败')).toBeNull();
+});

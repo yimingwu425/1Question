@@ -323,6 +323,19 @@ pub async fn compose(
     store_plan(&app, plan)
 }
 
+pub(crate) fn layout_subtitle(value: &Value) -> Result<&str, ApiError> {
+    let raw = match value {
+        Value::Null => "",
+        Value::String(s) => s,
+        _ => return Err(bad("副标题必须是文本")),
+    };
+    let subtitle = raw.trim();
+    if subtitle.chars().count() > 100 || raw.chars().any(char::is_control) {
+        return Err(bad("副标题最多 100 字且不能包含控制字符"));
+    }
+    Ok(subtitle)
+}
+
 fn composition_layout(input: &Value) -> Result<Value, ApiError> {
     if !input.is_null() && !input.is_object() {
         return Err(bad("排版配置格式无效"));
@@ -331,14 +344,10 @@ fn composition_layout(input: &Value) -> Result<Value, ApiError> {
     if !["compact", "exam", "wide"].contains(&style)
         || (!input["style"].is_null() && !input["style"].is_string())
         || (!input["cover"].is_null() && !input["cover"].is_boolean())
-        || (!input["subtitle"].is_null() && !input["subtitle"].is_string())
     {
         return Err(bad("排版模式或封面配置无效"));
     }
-    let subtitle = input["subtitle"].as_str().unwrap_or("").trim();
-    if subtitle.chars().count() > 120 {
-        return Err(bad("副标题最多 120 字"));
-    }
+    let subtitle = layout_subtitle(&input["subtitle"])?;
     let minutes = input["minutes"].as_u64();
     if !input["minutes"].is_null() && minutes.is_none_or(|v| !(1..=480).contains(&v)) {
         return Err(bad("建议时间应为 1–480 分钟的整数"));

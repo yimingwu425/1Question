@@ -368,11 +368,6 @@ pub fn page(app: &App, f: &Filters, offset: usize, limit: usize) -> Result<Value
         json!({"questions":qs,"total":total,"marks":marks,"offset":offset,"limit":limit,"engine":"rust"}),
     )
 }
-pub fn counts(app: &App, f: &Filters) -> Result<(usize, usize, f64), ApiError> {
-    let p = Filter::new(f)?;
-    let db = app.db.lock().unwrap();
-    db.query_row(&format!("SELECT count(*),count(distinct source),coalesce(sum(marks),0) FROM bank_index b WHERE {}",p.sql),params_from_iter(&p.args),|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).map_err(internal)
-}
 pub fn ids(app: &App, f: &Filters) -> Result<std::collections::HashSet<String>, ApiError> {
     let p = Filter::new(f)?;
     let db = app.db.lock().unwrap();

@@ -1,4 +1,5 @@
-> Current runtime: Rust `source_validator.rs` runs Schema/provenance validation; PdfCraft generates `pdfcraft-region-v2` evidence. The Python CLI examples below describe retained development/legacy oracles, not an application dependency. Use the HTTP proposal/verification routes for current Agent work. See native-pdf-runtime.md. Old v1 image attestations require fresh rendering and independent verification.
+> Historical protocol: the Rust verifier is retained as a regression oracle. Current 1Question accepts reviewed QPacks and local folder scans; it does not expose the older Agent proposal routes described below.
+
 
 # Pluggable AI question intake, contract v1
 

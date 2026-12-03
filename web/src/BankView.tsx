@@ -80,6 +80,7 @@ export function BankView({
     [advanced, setAdvanced] = useState(initialState?.advanced || false),
     [applied, setApplied] = useState<Filters>(initialState?.applied || { subject, query });
   const [baskets, setBaskets] = useState<Record<string, Question[]>>({}),
+    [basketAttempt, setBasketAttempt] = useState(0),
     [basketReady, setBasketReady] = useState(false),
     [basketSubject, setBasketSubject] = useState(subject || defaultSubject()),
     [basketOpen, setBasketOpen] = useState(false),
@@ -149,6 +150,8 @@ export function BankView({
   }, [applied, offset]);
   useEffect(() => {
     let current = true;
+    setBasketReady(false);
+    setBasketError('');
     Promise.all(
       packs
         .map((p) => p.id)
@@ -168,12 +171,22 @@ export function BankView({
         }
       })
       .catch((e) => {
-        if (current) setBasketError(e.message);
+        if (current) setBasketError((e instanceof Error && e.message) || '暂时无法读取试卷篮');
       });
     return () => {
       current = false;
     };
-  }, [packs]);
+  }, [packs, basketAttempt]);
+  const basketAlert = basketError && (
+    <p className="warning" role="alert">
+      {basketError}
+      {!basketReady && (
+        <button type="button" onClick={() => setBasketAttempt((n) => n + 1)}>
+          重试读取试卷篮
+        </button>
+      )}
+    </p>
+  );
   const field = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }));
   async function changeBasket(code: string, qs: Question[]) {
     if (busy || !basketReady) return;
@@ -617,11 +630,7 @@ export function BankView({
               {busy ? '正在处理…' : '导出自选练习'}
             </button>
             <p className="quiet">题面、评分卷和出处一起导出。不同卷别请分别组卷。</p>
-            {basketError && (
-              <p className="warning" role="alert">
-                {basketError}
-              </p>
-            )}
+            {basketAlert}
             {saved && (
               <p className="basket-saved" role="status">
                 练习已保存到：
@@ -632,11 +641,7 @@ export function BankView({
           </aside>
         )}
       </div>
-      {!basketOpen && basketError && (
-        <p className="warning" role="alert">
-          {basketError}
-        </p>
-      )}
+      {!basketOpen && basketAlert}
     </div>
   );
 }

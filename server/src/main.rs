@@ -5,7 +5,6 @@ mod multilingual;
 mod packs;
 mod indexed;
 mod render_cache;
-mod agent;
 mod bank;
 mod basket;
 mod composer;
@@ -16,6 +15,8 @@ mod print_output;
 mod pdf_document;
 mod pdf_engine;
 mod semantic;
+// Retained verifier for the pre-QPack proposal protocol, not an HTTP route.
+#[cfg(test)]
 mod source_validator;
 mod syllabus;
 use axum::{
@@ -134,19 +135,6 @@ async fn topics(State(app): State<App>) -> Result<Json<Value>, ApiError> {
     Ok(Json(
         json!({"topics":rows.collect::<Result<Vec<_>,_>>().map_err(internal)?}),
     ))
-}
-async fn imports(State(app): State<App>) -> Result<Json<Value>, ApiError> {
-    let db = app.db.lock().unwrap();
-    let mut st = db
-        .prepare("SELECT data FROM imports ORDER BY rowid DESC")
-        .map_err(internal)?;
-    let rs = st
-        .query_map([], |r| r.get::<_, String>(0))
-        .map_err(internal)?;
-    let records = rs
-        .map(|r| serde_json::from_str::<Value>(&r.map_err(internal)?).map_err(internal))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(Json(json!({"imports":records})))
 }
 async fn file(State(app): State<App>, Path(id): Path<String>) -> Result<Response, ApiError> {
     if uuid::Uuid::parse_str(&id).is_err() {
@@ -276,16 +264,6 @@ async fn download_export(
     )
         .into_response())
 }
-const LEGACY_TOOLS: [&str; 8] = [
-    "get_subjects",
-    "get_syllabus_tree",
-    "search_questions",
-    "semantic_vector_search",
-    "generate_exam_paper",
-    "get_syllabus_coverage",
-    "get_kp_questions",
-    "get_kp_trend",
-];
 async fn health() -> Json<Value> {
     Json(
         json!({"status":"ok","version":"0.1.0","core":"rust","app":"1Question","mode":"local","pdf_engine":"PdfCraft 0.20.0","python_required":false}),
@@ -371,7 +349,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     axum::serve(listener, router)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
-            multilingual::shutdown();
         })
         .await?;
     Ok(())

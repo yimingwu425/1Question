@@ -74,6 +74,10 @@ export function ComposerView({
   const [to, setTo] = useState(seed?.to || currentYear);
   const [title, setTitle] = useState('');
   const [layout, setLayout] = useState(defaultLayout);
+  // Keep the browser draft (including badInput) separate from the last valid layout.
+  const [minutesDraft, setMinutesDraft] = useState({ text: '', invalid: false });
+  const minutesInvalid = minutesDraft.invalid;
+  const lastAutoSave = useRef('');
   const [keyword, setKeyword] = useState('');
   const [includeSpecimen, setIncludeSpecimen] = useState(false);
   const [includeReview, setIncludeReview] = useState(false);
@@ -106,6 +110,16 @@ export function ComposerView({
   const undoPlan = undoPlans.at(-1);
   const [replacement, setReplacement] = useState<number | null>(null);
 
+  function clearSelectionResult() {
+    setResult(null);
+    setError('');
+    setExportError('');
+    setSavedPath('');
+    setUndoPlans([]);
+    setReplacement(null);
+    setMinutesDraft({ text: layout.minutes?.toString() ?? '', invalid: false });
+  }
+
   useEffect(() => {
     if (!seed) return;
     setSubject(seed.subject);
@@ -115,8 +129,7 @@ export function ComposerView({
     setPicked(seed.tagIds);
     setWeights({});
     setWeightMode('frequency');
-    setResult(null);
-    setError('');
+    clearSelectionResult();
   }, [seed]);
 
   useEffect(() => {
@@ -196,10 +209,10 @@ export function ComposerView({
       appliedLayout.minutes !== layout.minutes ||
       (!!title.trim() && title.trim() !== result.title));
   const actionBusy = busy || editBusy || exportBusy;
-  const exportBlocked = actionBusy || basketUnverified || basketStale;
+  const exportBlocked = actionBusy || minutesInvalid || basketUnverified || basketStale;
 
   async function generate() {
-    if (actionBusy || basketUnverified) return;
+    if (actionBusy || minutesInvalid || basketUnverified) return;
     setBusy(true);
     setError('');
     setExportError('');
@@ -251,7 +264,7 @@ export function ComposerView({
   }
 
   async function showTab(next: 'list' | 'preview') {
-    if (!result || actionBusy) return;
+    if (!result || actionBusy || (next === 'preview' && minutesInvalid)) return;
     if (next === 'list' || !pendingLayout) {
       setTab(next);
       return;
@@ -271,9 +284,15 @@ export function ComposerView({
   // Typing a title or changing layout while looking at the print sheet produces a
   // new immutable render revision, once the user has stopped changing the form.
   useEffect(() => {
-    if (tab !== 'preview' || !pendingLayout || !result) return;
+    if (tab !== 'preview' || !pendingLayout || !result) {
+      lastAutoSave.current = '';
+      return;
+    }
+    if (actionBusy || minutesInvalid) return;
+    const key = JSON.stringify([result.id, layout, title]);
+    if (key === lastAutoSave.current) return;
     const timer = window.setTimeout(() => {
-      if (actionBusy) return;
+      lastAutoSave.current = key;
       setEditBusy(true);
       setExportError('');
       void savedLayout(result)
@@ -281,7 +300,7 @@ export function ComposerView({
         .finally(() => setEditBusy(false));
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [tab, pendingLayout, result, layout, title]);
+  }, [tab, pendingLayout, result, layout, title, actionBusy, minutesInvalid]);
 
   async function editPlan(index: number, edit: CompositionEdit) {
     if (!result || actionBusy) return;
@@ -364,7 +383,7 @@ export function ComposerView({
                   setPicked([]);
                   setWeights({});
                   setTree(null);
-                  setResult(null);
+                  clearSelectionResult();
                 }}
               >
                 {packs.map((p) => (
@@ -381,7 +400,7 @@ export function ComposerView({
                 onChange={(e) => {
                   setPaper(e.target.value);
                   setTarget('');
-                  setResult(null);
+                  clearSelectionResult();
                 }}
               >
                 {Object.entries(packFor(subject)?.papers || {}).map(([v, rule]) => (
@@ -398,7 +417,7 @@ export function ComposerView({
                 onChange={(e) => {
                   setMode(e.target.value);
                   setTarget(e.target.value === 'paper' ? '' : '10');
-                  setResult(null);
+                  clearSelectionResult();
                 }}
               >
                 <option value="assignment">专题练习 · 按题选取</option>
@@ -531,7 +550,7 @@ export function ComposerView({
                 </label>
               </div>
             </details>
-            <button className="primary" type="submit" disabled={basketUnverified}>
+            <button className="primary" type="submit" disabled={minutesInvalid || basketUnverified}>
               {busy ? '正在从真实题库选题…' : '生成选题方案'} <ArrowRight size={17} />
             </button>
           </fieldset>
@@ -607,8 +626,14 @@ export function ComposerView({
                   副标题 / 班级
                   <input
                     value={layout.subtitle}
-                    maxLength={120}
-                    onChange={(e) => setLayout({ ...layout, subtitle: e.target.value })}
+                    onChange={(e) =>
+                      setLayout({
+                        ...layout,
+                        subtitle: Array.from(e.target.value.replace(/\p{Cc}/gu, ''))
+                          .slice(0, 100)
+                          .join(''),
+                      })
+                    }
                   />
                 </label>
                 <label>
@@ -617,17 +642,23 @@ export function ComposerView({
                     type="number"
                     min={1}
                     max={480}
-                    value={layout.minutes ?? ''}
+                    value={minutesDraft.text}
+                    aria-invalid={minutesInvalid}
+                    aria-describedby={minutesInvalid ? 'composer-minutes-error' : undefined}
                     placeholder={String(estimatedMinutes)}
-                    onChange={(e) =>
-                      setLayout({
-                        ...layout,
-                        minutes:
-                          e.target.value && e.target.validity.valid ? Number(e.target.value) : null,
-                      })
-                    }
+                    onChange={(e) => {
+                      const { value, validity } = e.currentTarget;
+                      setMinutesDraft({ text: value, invalid: !validity.valid });
+                      if (validity.valid)
+                        setLayout({ ...layout, minutes: value === '' ? null : Number(value) });
+                    }}
                   />
                 </label>
+                {minutesInvalid && (
+                  <span id="composer-minutes-error" role="alert">
+                    请输入 1–480 之间的整数分钟数。
+                  </span>
+                )}
                 <label>
                   版式
                   <select
@@ -663,7 +694,7 @@ export function ComposerView({
                   type="button"
                   className="secondary"
                   aria-pressed={tab === 'preview'}
-                  disabled={actionBusy}
+                  disabled={actionBusy || minutesInvalid}
                   onClick={() => void showTab('preview')}
                 >
                   {tab === 'preview' && pendingLayout ? '更新打印预览' : '真实打印预览'}

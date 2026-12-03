@@ -2,15 +2,15 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-CARGO="$(command -v cargo || true)"
-if [[ -z "$CARGO" ]]; then
-  export CARGO_HOME="$ROOT/.toolchain/cargo" RUSTUP_HOME="$ROOT/.toolchain/rustup"
-  CARGO="$CARGO_HOME/bin/cargo"
-fi
+source "$ROOT/scripts/dev-toolchain.sh"
 export STUDY_PDFCRAFT_BIN="${STUDY_PDFCRAFT_BIN:-$ROOT/.toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal/pdfcraft-cli}"
 DEV_PYTHON="${PYTHON:-python3}"
-"$CARGO" test --locked --manifest-path server/Cargo.toml
-"$CARGO" build --locked --manifest-path server/Cargo.toml
+if [[ -z "${PYTHON:-}" && -z "${VIRTUAL_ENV:-}" && -x "$ROOT/.venv/bin/python" ]]; then
+  DEV_PYTHON="$ROOT/.venv/bin/python"
+fi
+"$DEV_PYTHON" -c 'import jsonschema' || { echo '请将 PYTHON 指向安装了 jsonschema 的解释器。' >&2; exit 1; }
+cargo test --locked --manifest-path server/Cargo.toml
+cargo build --locked --manifest-path server/Cargo.toml
 export ONEQUESTION_BIN="${ONEQUESTION_BIN:-${CARGO_TARGET_DIR:-$ROOT/server/target}/debug/onequestion-core}"
 "$DEV_PYTHON" tools/qpack_pipeline/test_qpack_pipeline.py -v
 "$DEV_PYTHON" tools/qpack_pipeline/test_print_layout.py -v

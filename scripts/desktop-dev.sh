@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-if [[ -x "$ROOT/.toolchain/cargo/bin/cargo" ]]; then
-  export PATH="$ROOT/.toolchain/cargo/bin:$PATH"
-  export CARGO_HOME="$ROOT/.toolchain/cargo" RUSTUP_HOME="$ROOT/.toolchain/rustup"
-fi
+cd "$ROOT"
+source "$ROOT/scripts/dev-toolchain.sh"
 export STUDY_ROOT="$ROOT"
 (cd "$ROOT/web" && { [[ -d node_modules ]] || npm ci; } && npm run build)
-cargo build --locked --manifest-path "$ROOT/server/Cargo.toml"
+cargo build --target-dir "$ROOT/server/target" --locked --manifest-path "$ROOT/server/Cargo.toml"
 cargo run --locked --manifest-path "$ROOT/desktop/Cargo.toml"

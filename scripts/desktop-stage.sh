@@ -2,22 +2,20 @@
 # Run on the target OS. This stages resources, not a finished installer.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-if [[ -x "$ROOT/.toolchain/cargo/bin/cargo" ]]; then
-  export PATH="$ROOT/.toolchain/cargo/bin:$PATH"
-  export CARGO_HOME="$ROOT/.toolchain/cargo" RUSTUP_HOME="$ROOT/.toolchain/rustup"
-fi
+cd "$ROOT"
+source "$ROOT/scripts/dev-toolchain.sh"
 TARGET="$(rustc -vV | sed -n 's/^host: //p')"
 [[ -n "$TARGET" ]] || { echo 'Cannot identify native Rust target' >&2; exit 1; }
 [[ "$TARGET" == *apple-darwin ]] || { echo 'This checked-in engine is macOS universal. Stage an official engine for the actual target first.' >&2; exit 1; }
 ENGINE="$ROOT/.toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal"
 [[ -x "$ENGINE/pdfcraft-cli" ]] || { echo 'Official PdfCraft runtime missing.' >&2; exit 1; }
 (cd "$ROOT/web" && npm ci && npm run build)
-cargo build --release --target "$TARGET" --manifest-path "$ROOT/server/Cargo.toml"
+cargo build --locked --release --target "$TARGET" --manifest-path "$ROOT/server/Cargo.toml"
 RUNTIME="$ROOT/desktop/runtime"
 mkdir -p "$RUNTIME/bin" "$RUNTIME/web" "$RUNTIME/tools"
 BIN=onequestion-core
 [[ "$TARGET" == *windows* ]] && BIN=onequestion-core.exe
-cp "$ROOT/server/target/$TARGET/release/$BIN" "$RUNTIME/bin/$BIN"
+cp "${CARGO_TARGET_DIR:-$ROOT/server/target}/$TARGET/release/$BIN" "$RUNTIME/bin/$BIN"
 # Replace only generated staging content, never the user's data directory.
 rm -rf "$RUNTIME/web/dist"
 cp -R "$ROOT/web/dist" "$RUNTIME/web/dist"

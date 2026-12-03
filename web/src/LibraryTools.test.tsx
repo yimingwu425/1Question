@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CoverageView, ComposerView } from './LibraryTools';
 import { request } from './api';
 vi.mock('./api', () => ({ request: vi.fn() }));
@@ -610,4 +610,117 @@ test('reentering composer checks basket IDs, labels the retained preview, and bl
   fireEvent.click(screen.getByRole('button', { name: '按最新试卷篮重新生成' }));
   await screen.findByRole('heading', { name: '方案 3' });
   expect(submitted.at(-1)).toEqual([]);
+});
+
+const previewPlan = {
+  id: 'original',
+  title: 'Preview draft',
+  questions: [],
+  actualMarks: 1,
+  printedMarks: 1,
+  actualQuestions: 0,
+  targetMarks: 1,
+  exactTarget: true,
+  downloadUrl: '/download',
+};
+
+async function generatePreviewPlan() {
+  render(<ComposerView onOpen={vi.fn()} />);
+  const generate = screen.getByRole<HTMLButtonElement>('button', { name: '生成选题方案' });
+  await waitFor(() => expect(generate.disabled).toBe(false));
+  fireEvent.click(generate);
+  await screen.findByRole('heading', { name: previewPlan.title });
+  return generate;
+}
+
+test('preview drains the latest header once after a busy action fails, without a retry loop', async () => {
+  let fail!: (e: Error) => void;
+  let attempts = 0;
+  const patches: string[] = [];
+  vi.mocked(request).mockImplementation(async (url, options) => {
+    if (url === '/api/compositions') {
+      if (attempts++ === 0) return previewPlan;
+      return new Promise((_, reject) => {
+        fail = reject;
+      });
+    }
+    if (url.endsWith('/render-preview'))
+      return { totalPages: 1, pages: [{ page: 1, url: '/one.png' }] };
+    if (options?.method === 'PATCH') {
+      patches.push(JSON.parse(options.body as string).title);
+      throw Error('save failed');
+    }
+    return {};
+  });
+  const generate = await generatePreviewPlan();
+  fireEvent.click(screen.getByRole('button', { name: '真实打印预览' }));
+  await screen.findByRole('img', { name: /学生试卷真实打印预览/ });
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(generate);
+    const input = screen.getByLabelText('试卷标题');
+    fireEvent.change(input, { target: { value: 'First' } });
+    fireEvent.change(input, { target: { value: 'Final' } });
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(patches).toEqual([]);
+    await act(async () => fail(Error('generate failed')));
+    await act(() => vi.advanceTimersByTimeAsync(320));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(patches).toEqual(['Final']);
+    expect(screen.getByText('save failed')).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('subtitle input counts Unicode characters, not UTF-16 units, and strips controls', async () => {
+  vi.mocked(request).mockImplementation(async (url) =>
+    url === '/api/compositions' ? previewPlan : {},
+  );
+  await generatePreviewPlan();
+  const input = screen.getByLabelText<HTMLInputElement>('副标题 / 班级');
+  const boundary = '𠮷'.repeat(100);
+  fireEvent.change(input, { target: { value: '\t' + boundary + 'X' } });
+  expect(input.value).toBe(boundary);
+});
+
+test('out-of-range minutes stay editable and block submission and export until corrected', async () => {
+  vi.mocked(request).mockImplementation(async (url) =>
+    url === '/api/compositions' ? previewPlan : {},
+  );
+  const generate = await generatePreviewPlan();
+  const input = screen.getByRole<HTMLInputElement>('spinbutton', { name: '整卷计时（分钟）' });
+  for (const value of ['0', '481', '1.5']) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.value).toBe(value);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(generate.disabled).toBe(true);
+    expect(screen.getByRole('link', { name: /导出试卷/ }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  }
+  fireEvent.change(input, { target: { value: '48' } });
+  expect(generate.disabled).toBe(false);
+  fireEvent.click(generate);
+  const posts = vi.mocked(request).mock.calls.filter(([url]) => url === '/api/compositions');
+  expect(JSON.parse(posts.at(-1)![1]!.body as string).layout.minutes).toBe(48);
+  await screen.findByRole('heading', { name: previewPlan.title });
+});
+
+test.each([
+  ['学科', '9708'],
+  ['卷别', 'paper2'],
+  ['组卷方式', 'paper'],
+])('switching %s clears a previous generation failure', async (label, value) => {
+  vi.mocked(request).mockImplementation(async (url) => {
+    if (url === '/api/compositions') throw Error('旧条件错误');
+    return {};
+  });
+  render(<ComposerView onOpen={vi.fn()} />);
+  const generate = screen.getByRole<HTMLButtonElement>('button', { name: '生成选题方案' });
+  await waitFor(() => expect(generate.disabled).toBe(false));
+  fireEvent.click(generate);
+  await screen.findByText('旧条件错误');
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  expect(screen.queryByText('旧条件错误')).toBeNull();
 });

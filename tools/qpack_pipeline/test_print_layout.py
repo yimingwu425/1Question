@@ -45,9 +45,9 @@ def rotated_ms(path):
     out.write(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
     path.write_bytes(out.getvalue())
 
-def http(url, path, data=None):
+def http(url, path, data=None, method=None):
     raw = None if data is None else json.dumps(data).encode()
-    request = Request(url + path, data=raw, headers={
+    request = Request(url + path, data=raw, method=method, headers={
         "Content-Type": "application/json", "X-Study-Client": "layout-e2e",
     })
     try:
@@ -103,16 +103,29 @@ class Layout(unittest.TestCase):
                 for style in ["compact","exam","wide"]:
                     ids = [f"9702_s24_22::q{i}" for i in (2,1)]
                     path = "/api/compositions"
-                    status, composed = http(address,path,{
+                    body = {
                         "subject":"9702","paperType":"paper2","yearFrom":2024,"yearTo":2024,
                         "mode":"assignment","targetMarks":4,"title":"Layout regression",
-                        "layout":{"style":style,"cover":style=="exam","subtitle":"Period 2","minutes":22},
+                        "layout":{"style":style,"cover":style=="exam","subtitle":"Period 2" + " A"*46,"minutes":22},
                         "lockedQuestionIds":ids,
-                    })
+                    }
+                    status, composed = http(address,path,body)
                     self.assertEqual(status,200,composed)
                     self.assertEqual(composed["lockedQuestions"],2)
                     identifier = composed["id"]
                     path += "/"+identifier
+                    if style == "exam":
+                        for invalid in ["界"*101, "Period\t2"]:
+                            layout = {**body["layout"], "subtitle":invalid}
+                            create_err = http(address,"/api/compositions",{**body,"layout":layout})
+                            edit_err = http(address,path,{"action":"layout","layout":layout},"PATCH")
+                            self.assertEqual(create_err[0],400,create_err)
+                            self.assertEqual(edit_err,create_err)
+                        layout = {**body["layout"], "subtitle":"Period 2" + " B"*46}
+                        st, edited = http(address,path,{"action":"layout","layout":layout},"PATCH")
+                        self.assertEqual(st,200,edited)
+                        self.assertEqual(edited["layout"]["subtitle"],layout["subtitle"])
+                        path = "/api/compositions/"+edited["id"]
                     st, preview = http(address,path+"/render-preview",{"all":True})
                     self.assertEqual(st,200,preview)
                     total = preview["totalPages"]

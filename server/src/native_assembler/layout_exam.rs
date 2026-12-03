@@ -67,13 +67,7 @@ impl Layout {
             None if v["cover"].is_null() => true,
             None => return Err(bad("封面设置必须是布尔值")),
         };
-        let subtitle = v["subtitle"].as_str().unwrap_or("").trim();
-        if (!v["subtitle"].is_null() && !v["subtitle"].is_string())
-            || subtitle.chars().count() > 100
-            || subtitle.chars().any(char::is_control)
-        {
-            return Err(bad("副标题最多 100 字且不能包含控制字符"));
-        }
+        let subtitle = crate::library_features::layout_subtitle(&v["subtitle"])?;
         let minutes = if v["minutes"].is_null() {
             (num(plan, "actualMarks") * 1.25).round().max(1.) as u64
         } else {

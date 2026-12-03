@@ -1,8 +1,11 @@
 //! Offline lexical search for the question bank, with a retained compatibility worker for old local indexes.
+#[cfg(test)]
 use super::*;
+#[cfg(test)]
 use std::collections::HashSet;
 use std::sync::LazyLock;
-pub fn embedding(query: &str) -> Vec<f32> {
+#[cfg(test)]
+fn embedding(query: &str) -> Vec<f32> {
     static CONCEPTS: std::sync::LazyLock<Vec<Vec<(String, Option<regex::Regex>)>>> =
         std::sync::LazyLock::new(|| {
             let raw: Vec<Vec<String>> =

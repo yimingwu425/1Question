@@ -11,7 +11,6 @@ pub struct Pack {
     pub rules: Value,
     pub syllabus: Value,
     pub dir: PathBuf,
-    re: regex::Regex,
 }
 type Store = BTreeMap<String, Arc<Pack>>;
 static REG: OnceLock<RwLock<Arc<Store>>> = OnceLock::new();
@@ -94,7 +93,6 @@ pub fn load(code: &str, dir: &FsPath) -> Result<Pack, String> {
         rules,
         syllabus,
         dir: dir.into(),
-        re,
     })
 }
 fn bundled() -> PathBuf {
@@ -146,28 +144,6 @@ pub fn catalog() -> Value {
 }
 pub async fn subjects() -> Json<Value> {
     Json(catalog())
-}
-pub fn identify(name: &str) -> Option<onequestion_core::PaperName> {
-    if name.contains('/') || name.contains('\\') || name.len() > 128 {
-        return None;
-    }
-    for (code, p) in all().iter() {
-        if let Some(c) = p.re.captures(name) {
-            if &c[1] != code || c.get(0)?.as_str() != name {
-                continue;
-            }
-            let role = c[4].to_ascii_lowercase();
-            if !matches!(role.as_str(), "ms" | "qp") {
-                continue;
-            }
-            return Some(onequestion_core::PaperName {
-                subject: code.clone(),
-                exam_code: format!("{}_{}{}_{}", code, c[2].to_ascii_lowercase(), &c[3], &c[5]),
-                role,
-            });
-        }
-    }
-    None
 }
 pub fn seed(db: &Connection) -> rusqlite::Result<()> {
     let tx = db.unchecked_transaction()?;

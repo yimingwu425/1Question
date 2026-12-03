@@ -35,20 +35,6 @@ fn num(f: &Filters, k: &str) -> Option<f64> {
         .filter(|s| !s.is_empty())
         .and_then(|s| s.parse().ok())
 }
-pub fn from_json(v: &Value) -> Result<Filters, ApiError> {
-    let m = v.as_object().ok_or_else(|| bad("筛选参数必须是对象"))?;
-    Ok(m.iter()
-        .filter(|(_, v)| !v.is_null())
-        .map(|(k, v)| {
-            (
-                k.clone(),
-                v.as_str()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| v.to_string()),
-            )
-        })
-        .collect())
-}
 pub fn normalize(mut q: Value) -> Value {
     if q["legacy_metadata"].is_null() {
         static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();

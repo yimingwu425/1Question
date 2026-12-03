@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the optional CPU model into a chosen 1Learn data directory. Only pinned public assets are fetched."""
+"""Install the optional CPU model into a chosen data directory for the compatibility embedding worker. Only pinned public assets are fetched."""
 import argparse,hashlib,urllib.request,tempfile,shutil,zipfile,os
 from pathlib import Path
 REV='2c4055b12046f11709e9df2c122e59ffbdc2f900'

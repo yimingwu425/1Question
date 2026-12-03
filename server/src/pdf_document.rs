@@ -154,6 +154,7 @@ impl Document {
     }
 }
 pub const RENDER_VERSION: &str = "pdfcraft-region-v2";
+#[cfg(test)]
 pub async fn render_region(
     app: &App,
     path: &FsPath,
