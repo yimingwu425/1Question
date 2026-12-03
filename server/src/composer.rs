@@ -1082,7 +1082,8 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
     }
     let title = input["title"]
         .as_str()
-        .filter(|s| !s.trim().is_empty())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
         .map(|s| s.chars().take(120).collect::<String>())
         .unwrap_or_else(|| {
             format!(

@@ -673,15 +673,20 @@ test('preview drains the latest header once after a busy action fails, without a
   }
 });
 
-test('subtitle input counts Unicode characters, not UTF-16 units, and strips controls', async () => {
+test('subtitle counts Unicode characters after trimming and sends all 100 to the server', async () => {
   vi.mocked(request).mockImplementation(async (url) =>
     url === '/api/compositions' ? previewPlan : {},
   );
-  await generatePreviewPlan();
+  const generate = await generatePreviewPlan();
   const input = screen.getByLabelText<HTMLInputElement>('副标题 / 班级');
   const boundary = '𠮷'.repeat(100);
   fireEvent.change(input, { target: { value: '\t' + boundary + 'X' } });
   expect(input.value).toBe(boundary);
+  fireEvent.change(input, { target: { value: ' ' + boundary + ' ' } });
+  fireEvent.click(generate);
+  const posts = vi.mocked(request).mock.calls.filter(([url]) => url === '/api/compositions');
+  expect(JSON.parse(posts.at(-1)![1]!.body as string).layout.subtitle).toBe(boundary);
+  await waitFor(() => expect(generate.disabled).toBe(false));
 });
 
 test('out-of-range minutes stay editable and block submission and export until corrected', async () => {
@@ -724,3 +729,169 @@ test.each([
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
   expect(screen.queryByText('旧条件错误')).toBeNull();
 });
+
+test('canonical header saves once even with BOM, zero-width characters, and surrounding whitespace', async () => {
+  const title = '\uFEFFClass A';
+  const subtitle = '\uFEFFClass\u200B A\u200D';
+  const patches: unknown[] = [];
+  vi.mocked(request).mockImplementation(async (url, options) => {
+    if (url === '/api/compositions') return previewPlan;
+    if (url.endsWith('/render-preview'))
+      return { totalPages: 1, pages: [{ page: 1, url: '/one.png' }] };
+    if (options?.method === 'PATCH') {
+      patches.push(JSON.parse(options.body as string));
+      // The Rust response trims Unicode White_Space, preserving the format characters.
+      return {
+        ...previewPlan,
+        id: 'revision-' + patches.length,
+        title,
+        layout: { style: 'exam', subtitle, cover: true, minutes: null },
+      };
+    }
+    return {};
+  });
+  await generatePreviewPlan();
+  fireEvent.click(screen.getByRole('button', { name: '真实打印预览' }));
+  await screen.findByRole('img', { name: /学生试卷真实打印预览/ });
+  vi.useFakeTimers();
+  try {
+    fireEvent.change(screen.getByLabelText('试卷标题'), { target: { value: '  ' + title + ' ' } });
+    fireEvent.change(screen.getByLabelText('副标题 / 班级'), {
+      target: { value: '\u3000' + subtitle + '\u00A0' },
+    });
+    await act(() => vi.advanceTimersByTimeAsync(320));
+    expect(screen.getByRole('heading', { name: 'Class A' }).textContent).toBe(title);
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(patches).toEqual([
+      { action: 'layout', title, layout: { style: 'exam', subtitle, cover: true, minutes: null } },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test.each(['insertText', 'insertFromPaste'])(
+  'minutes badInput on %s blocks generation and exports even when the exposed value stays empty',
+  async (inputType) => {
+    vi.mocked(request).mockImplementation(async (url) =>
+      url === '/api/compositions' ? previewPlan : {},
+    );
+    const generate = await generatePreviewPlan();
+    const input = screen.getByRole<HTMLInputElement>('spinbutton', { name: '整卷计时（分钟）' });
+    const zip = screen.getByRole('link', { name: /导出试卷/ });
+    const folder = screen.getByRole<HTMLButtonElement>('button', { name: '导出并打开文件夹' });
+
+    // jsdom does not emulate the browser retaining a malformed number-editing buffer.
+    let badInput = true;
+    const nativeValidity = input.validity;
+    Object.defineProperty(input, 'validity', {
+      get: () => ({ badInput, valid: !badInput && nativeValidity.valid }),
+    });
+    fireEvent.input(input, { inputType, data: '-' });
+    expect(input.value).toBe('');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(generate.disabled).toBe(true);
+    expect(folder.disabled).toBe(true);
+    expect(zip.getAttribute('href')).toBeNull();
+    fireEvent.submit(generate.closest('form')!);
+    fireEvent.click(zip);
+    expect(
+      vi.mocked(request).mock.calls.filter(([url]) => url === '/api/compositions'),
+    ).toHaveLength(1);
+    expect(vi.mocked(request).mock.calls.some(([url]) => url.endsWith('/export'))).toBe(false);
+
+    badInput = false;
+    fireEvent.input(input, { target: { value: '0048' } });
+    expect(input.value).toBe('0048');
+    expect(generate.disabled).toBe(false);
+    fireEvent.click(generate);
+    expect(
+      JSON.parse(vi.mocked(request).mock.calls.at(-1)![1]!.body as string).layout.minutes,
+    ).toBe(48);
+    await waitFor(() => expect(generate.disabled).toBe(false));
+    fireEvent.input(input, { target: { value: '' }, inputType: 'deleteContentBackward' });
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+    expect(folder.disabled).toBe(false);
+    fireEvent.click(generate);
+    expect(
+      JSON.parse(vi.mocked(request).mock.calls.at(-1)![1]!.body as string).layout.minutes,
+    ).toBeNull();
+    await waitFor(() => expect(generate.disabled).toBe(false));
+  },
+);
+
+test.each(['generate', 'generate error', 'layout PATCH', 'folder export'])(
+  'changing the Coverage seed discards a late %s completion without unlocking a newer request',
+  async (operation) => {
+    let finishOld!: (value: unknown) => void;
+    let failOld!: (error: Error) => void;
+    const old = new Promise((resolve, reject) => {
+      finishOld = resolve;
+      failOld = reject;
+    });
+    let finishNew!: (value: unknown) => void;
+    const newer = new Promise((resolve) => {
+      finishNew = resolve;
+    });
+    const newPlan = { ...previewPlan, id: 'new-plan', title: '新考纲方案' };
+    vi.mocked(request).mockImplementation(async (url, options) => {
+      if (url === '/api/compositions') {
+        const { syllabusTagIds } = JSON.parse(options!.body as string);
+        if (syllabusTagIds.includes('new-topic')) return newer;
+        if (operation.startsWith('generate')) return old;
+        return previewPlan;
+      }
+      if (url === '/api/compositions/original' || url.endsWith('/export')) return old;
+      return {};
+    });
+    const onOpen = vi.fn();
+    const seed = {
+      subject: '9702',
+      paper: 'paper1',
+      from: '2020',
+      to: '2025',
+      tagIds: ['old-topic'],
+    };
+    const { rerender } = render(<ComposerView onOpen={onOpen} seed={seed} />);
+    const generate = screen.getByRole<HTMLButtonElement>('button', { name: '生成选题方案' });
+    await waitFor(() => expect(generate.disabled).toBe(false));
+    fireEvent.click(generate);
+    if (!operation.startsWith('generate')) {
+      await screen.findByRole('heading', { name: previewPlan.title });
+      if (operation === 'layout PATCH') {
+        fireEvent.change(screen.getByLabelText('副标题 / 班级'), { target: { value: '旧布局' } });
+        fireEvent.click(screen.getByRole('button', { name: '真实打印预览' }));
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: '导出并打开文件夹' }));
+      }
+      await waitFor(() =>
+        expect(
+          vi
+            .mocked(request)
+            .mock.calls.some(([url, options]) =>
+              operation === 'layout PATCH' ? options?.method === 'PATCH' : url.endsWith('/export'),
+            ),
+        ).toBe(true),
+      );
+    }
+
+    // Same subject and paper: the new topic seed alone must invalidate mutations.
+    rerender(<ComposerView onOpen={onOpen} seed={{ ...seed, tagIds: ['new-topic'] }} />);
+    expect(screen.queryByRole('heading', { name: previewPlan.title })).toBeNull();
+    expect(generate.disabled).toBe(false);
+    fireEvent.click(generate);
+    await act(async () => {
+      if (operation === 'generate error') failOld(Error('旧方案错误'));
+      else if (operation === 'folder export') finishOld({ id: 'old-export', path: '/old-export' });
+      else finishOld(previewPlan);
+    });
+    expect(screen.queryByRole('heading', { name: previewPlan.title })).toBeNull();
+    expect(screen.queryByText('旧方案错误')).toBeNull();
+    expect(generate.matches(':disabled')).toBe(true);
+    expect(vi.mocked(request).mock.calls.some(([url]) => url.endsWith('/open-folder'))).toBe(false);
+    await act(async () => finishNew(newPlan));
+    expect(screen.getByRole('heading', { name: newPlan.title })).toBeTruthy();
+    expect(screen.queryByText('/old-export')).toBeNull();
+    expect(generate.disabled).toBe(false);
+  },
+);

@@ -479,6 +479,15 @@ mod layout_tests {
     use pdf_document::Span;
 
     #[test]
+    fn print_layout_uses_the_same_subtitle_normalization_as_saved_plans() {
+        let subtitle = "\u{feff}班级\u{200b}";
+        let plan = json!({"layout": {"subtitle": format!(" \u{3000}{subtitle} ")}});
+        assert_eq!(Layout::read(&plan).unwrap().subtitle, subtitle);
+        let invalid = json!({"layout": {"subtitle": "班\u{7f}级"}});
+        assert!(Layout::read(&invalid).is_err());
+    }
+
+    #[test]
     fn shipped_paper_formats_control_answer_space_even_when_a_pack_recommends_lines() {
         let doc = Document {
             path: PathBuf::new(),

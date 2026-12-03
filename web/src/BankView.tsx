@@ -149,33 +149,31 @@ export function BankView({
     };
   }, [applied, offset]);
   useEffect(() => {
-    let current = true;
+    const ctrl = new AbortController();
     setBasketReady(false);
     setBasketError('');
     Promise.all(
-      packs
-        .map((p) => p.id)
-        .map(
-          async (subject) =>
-            [
-              subject,
-              (await request<{ questions: Question[] }>('/api/basket?subject=' + subject))
-                .questions || [],
-            ] as const,
-        ),
+      packs.map(async ({ id }) => {
+        const { questions } = await request<{ questions: Question[] }>(
+          '/api/basket?subject=' + id,
+          { signal: ctrl.signal },
+        );
+        return [id, questions || []] as const;
+      }),
     )
       .then((pairs) => {
-        if (current) {
+        if (!ctrl.signal.aborted) {
           setBaskets(Object.fromEntries(pairs));
           setBasketReady(true);
         }
       })
       .catch((e) => {
-        if (current) setBasketError((e instanceof Error && e.message) || '暂时无法读取试卷篮');
+        if (ctrl.signal.aborted) return;
+        // One failed GET invalidates the batch; stop any siblings still in flight.
+        ctrl.abort();
+        setBasketError((e instanceof Error && e.message) || '暂时无法读取试卷篮');
       });
-    return () => {
-      current = false;
-    };
+    return () => ctrl.abort();
   }, [packs, basketAttempt]);
   const basketAlert = basketError && (
     <p className="warning" role="alert">
@@ -593,19 +591,23 @@ export function BankView({
                   <div>
                     <button
                       aria-label={'上移 ' + q.id}
-                      disabled={i === 0 || busy}
+                      disabled={i === 0 || busy || !basketReady}
                       onClick={() => move(i, -1)}
                     >
                       <ArrowUp size={14} />
                     </button>
                     <button
                       aria-label={'下移 ' + q.id}
-                      disabled={i === basket.length - 1 || busy}
+                      disabled={i === basket.length - 1 || busy || !basketReady}
                       onClick={() => move(i, 1)}
                     >
                       <ArrowDown size={14} />
                     </button>
-                    <button aria-label={'移除 ' + q.id} disabled={busy} onClick={() => toggle(q)}>
+                    <button
+                      aria-label={'移除 ' + q.id}
+                      disabled={busy || !basketReady}
+                      onClick={() => toggle(q)}
+                    >
                       <X size={14} />
                     </button>
                   </div>

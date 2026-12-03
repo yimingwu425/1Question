@@ -180,3 +180,63 @@ test('basket load failure can be retried without a reload or lost saved picks', 
   expect(remove.disabled).toBe(false);
   expect(screen.queryByText('读取失败')).toBeNull();
 });
+
+test('basket reload aborts failed siblings, disables stale controls, and aborts the retry on unmount', async () => {
+  const module = await import('./subjectPacks');
+  const { packFor } = module;
+  let list = [packFor('9702')!, packFor('9708')!];
+  const usePacks = vi.spyOn(module, 'usePacks').mockImplementation(() => list);
+  const q = { id: 'q1', subject: '9702', source: 'p', question_no: '1', marks: 1 };
+  let reload = false;
+  let retry = false;
+  const failedSiblings: AbortSignal[] = [];
+  const activeRetry: AbortSignal[] = [];
+  vi.mocked(request).mockImplementation(async (path, options) => {
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 };
+    if (!path.startsWith('/api/basket?')) return {};
+    const physics = path.endsWith('9702');
+    if (!reload) return { questions: physics ? [q, { ...q, id: 'q2' }] : [] };
+    if (!retry && physics) throw Error('重载失败');
+    const signal = options?.signal!;
+    (retry ? activeRetry : failedSiblings).push(signal);
+    return new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    });
+  });
+  const props = {
+    subject: '9702',
+    query: '',
+    onSubject: vi.fn(),
+    onQuery: vi.fn(),
+    onOpen: vi.fn(),
+  };
+  try {
+    const { rerender, unmount } = render(<BankView {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: /^试卷篮 / }));
+    const controls = ['下移 q1', '上移 q2', '移除 q1'];
+    await screen.findByRole('button', { name: controls[0] });
+    for (const name of controls)
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(false);
+
+    reload = true;
+    list = [...list]; // refreshed pack catalog supersedes the initial list
+    rerender(<BankView {...props} />);
+    const retryButton = await screen.findByRole('button', { name: '重试读取试卷篮' });
+    expect(failedSiblings.map((signal) => signal.aborted)).toEqual([true]);
+    for (const name of controls)
+      expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
+
+    retry = true;
+    fireEvent.click(retryButton);
+    await waitFor(() =>
+      expect(activeRetry.map((signal) => signal.aborted)).toEqual([false, false]),
+    );
+    unmount();
+    expect(activeRetry.map((signal) => signal.aborted)).toEqual([true, true]);
+    expect(vi.mocked(request).mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(
+      false,
+    );
+  } finally {
+    usePacks.mockRestore();
+  }
+});

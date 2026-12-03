@@ -323,6 +323,8 @@ pub async fn compose(
     store_plan(&app, plan)
 }
 
+// Keep the Unicode White_Space trim in sync with the composer form. Format
+// characters (including BOM and ZWJ) are not whitespace or control characters.
 pub(crate) fn layout_subtitle(value: &Value) -> Result<&str, ApiError> {
     let raw = match value {
         Value::Null => "",
@@ -616,6 +618,30 @@ pub async fn edit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layout_subtitle_trims_before_counting_and_preserves_format_characters() {
+        let subtitle = "\u{feff}Class\u{200b} A\u{200d}";
+        let input = json!({"subtitle": format!(" \u{3000}{subtitle}\u{a0} ")});
+        let layout = composition_layout(&input).unwrap();
+        assert_eq!(layout["subtitle"], subtitle);
+        assert_eq!(composition_layout(&layout).unwrap(), layout);
+
+        let boundary = "𠮷".repeat(100);
+        let padded = json!(format!(" {boundary} "));
+        assert_eq!(layout_subtitle(&padded).unwrap(), boundary);
+        for invalid in [
+            json!(format!("{boundary}X")),
+            json!("\tClass A"),
+            json!("A\u{85}"),
+        ] {
+            assert_eq!(
+                layout_subtitle(&invalid).unwrap_err().0,
+                StatusCode::BAD_REQUEST
+            );
+        }
+    }
+
     #[tokio::test]
     async fn locked_items_require_explicit_edits_and_never_change_the_basket() {
         let dir = tempfile::tempdir().unwrap();

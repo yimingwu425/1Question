@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, BarChart3, Download, FileStack, Lock } from 'lucide-react';
 import { request, type Question } from './api';
 import {
@@ -52,6 +52,16 @@ const startYear = String(new Date().getFullYear() - 6);
 const currentYear = String(new Date().getFullYear());
 const defaultLayout: Layout = { style: 'exam', subtitle: '', cover: true, minutes: null };
 
+// Rust str::trim uses Unicode White_Space, not ECMAScript trim (which also
+// strips BOM but omits NEL). Preserve format characters such as ZWJ and BOM.
+const trimHeader = (text: string) => text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
+const normalizeSubtitle = (text: string) => trimHeader(text.replace(/\p{Cc}/gu, ''));
+function subtitleDraft(text: string) {
+  const withoutControls = text.replace(/\p{Cc}/gu, '');
+  const chars = Array.from(trimHeader(withoutControls));
+  return chars.length > 100 ? chars.slice(0, 100).join('') : withoutControls;
+}
+
 export function ComposerView({
   onOpen,
   seed,
@@ -76,7 +86,10 @@ export function ComposerView({
   const [layout, setLayout] = useState(defaultLayout);
   // Keep the browser draft (including badInput) separate from the last valid layout.
   const [minutesDraft, setMinutesDraft] = useState({ text: '', invalid: false });
+  const minutesInput = useRef<HTMLInputElement>(null);
   const minutesInvalid = minutesDraft.invalid;
+  const invalidMinutes = () => minutesInvalid || minutesInput.current?.validity.valid === false;
+  const selectionEpoch = useRef(0);
   const lastAutoSave = useRef('');
   const [keyword, setKeyword] = useState('');
   const [includeSpecimen, setIncludeSpecimen] = useState(false);
@@ -110,7 +123,20 @@ export function ComposerView({
   const undoPlan = undoPlans.at(-1);
   const [replacement, setReplacement] = useState<number | null>(null);
 
+  function updateMinutes(e: FormEvent<HTMLInputElement>) {
+    const { value, validity } = e.currentTarget;
+    setMinutesDraft({ text: value, invalid: !validity.valid });
+    if (validity.valid)
+      setLayout((old) => ({ ...old, minutes: value === '' ? null : Number(value) }));
+  }
+
   function clearSelectionResult() {
+    selectionEpoch.current++;
+    lastAutoSave.current = '';
+    setBusy(false);
+    setEditBusy(false);
+    setExportBusy(false);
+    setTab('list');
     setResult(null);
     setError('');
     setExportError('');
@@ -120,7 +146,9 @@ export function ComposerView({
     setMinutesDraft({ text: layout.minutes?.toString() ?? '', invalid: false });
   }
 
-  useEffect(() => {
+  // Invalidate before paint, so old promises cannot commit after the seed changes.
+  useLayoutEffect(() => {
+    clearSelectionResult();
     if (!seed) return;
     setSubject(seed.subject);
     setPaper(seed.paper || Object.keys(packFor(seed.subject)?.papers || {})[0] || 'paper1');
@@ -129,8 +157,13 @@ export function ComposerView({
     setPicked(seed.tagIds);
     setWeights({});
     setWeightMode('frequency');
-    clearSelectionResult();
   }, [seed]);
+  useLayoutEffect(
+    () => () => {
+      selectionEpoch.current++;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -201,18 +234,22 @@ export function ComposerView({
   const openingMinutes =
     layout.minutes || (mode === 'paper' ? rule?.durationMinutes : undefined) || estimatedMinutes;
   const appliedLayout = result?.layout || defaultLayout;
+  const normalizedTitle = trimHeader(title);
+  const normalizedSubtitle = normalizeSubtitle(layout.subtitle);
+  const layoutPayload = () => ({ ...layout, subtitle: normalizedSubtitle });
   const pendingLayout =
     !!result &&
     (appliedLayout.style !== layout.style ||
       appliedLayout.cover !== layout.cover ||
-      appliedLayout.subtitle !== layout.subtitle.trim() ||
+      appliedLayout.subtitle !== normalizedSubtitle ||
       appliedLayout.minutes !== layout.minutes ||
-      (!!title.trim() && title.trim() !== result.title));
+      (!!normalizedTitle && normalizedTitle !== result.title));
   const actionBusy = busy || editBusy || exportBusy;
   const exportBlocked = actionBusy || minutesInvalid || basketUnverified || basketStale;
 
   async function generate() {
-    if (actionBusy || minutesInvalid || basketUnverified) return;
+    if (actionBusy || invalidMinutes() || basketUnverified) return;
+    const epoch = selectionEpoch.current;
     setBusy(true);
     setError('');
     setExportError('');
@@ -227,12 +264,12 @@ export function ComposerView({
           ...(target ? { targetMarks: Number(target) } : {}),
           yearFrom: Number(from),
           yearTo: Number(to),
-          title,
+          title: normalizedTitle,
           keyword,
           includeSpecimen,
           includeReview,
           preventVariants,
-          layout,
+          layout: layoutPayload(),
           syllabusTagIds: picked,
           weightMode,
           ...(weightMode === 'manual'
@@ -241,43 +278,47 @@ export function ComposerView({
           lockedQuestionIds,
         }),
       });
+      if (epoch !== selectionEpoch.current) return;
       setGeneratedBasketKey(basketKey);
       setResult(next);
       setUndoPlans([]);
       setReplacement(null);
       setTab('list');
     } catch (e) {
-      setError(e instanceof Error ? e.message : '暂时无法组卷，请重试');
+      if (epoch === selectionEpoch.current)
+        setError(e instanceof Error ? e.message : '暂时无法组卷，请重试');
     } finally {
-      setBusy(false);
+      if (epoch === selectionEpoch.current) setBusy(false);
     }
   }
 
-  async function savedLayout(plan: Composition) {
+  async function savedLayout(plan: Composition, epoch: number) {
     if (!pendingLayout) return plan;
     const saved = await request<Composition>('/api/compositions/' + plan.id, {
       method: 'PATCH',
-      body: JSON.stringify({ action: 'layout', title, layout }),
+      body: JSON.stringify({ action: 'layout', title: normalizedTitle, layout: layoutPayload() }),
     });
-    setResult(saved);
+    if (epoch === selectionEpoch.current) setResult(saved);
     return saved;
   }
 
   async function showTab(next: 'list' | 'preview') {
-    if (!result || actionBusy || (next === 'preview' && minutesInvalid)) return;
+    if (!result || actionBusy || (next === 'preview' && invalidMinutes())) return;
     if (next === 'list' || !pendingLayout) {
       setTab(next);
       return;
     }
+    const epoch = selectionEpoch.current;
     setEditBusy(true);
     setExportError('');
     try {
-      await savedLayout(result);
-      setTab(next);
+      await savedLayout(result, epoch);
+      if (epoch === selectionEpoch.current) setTab(next);
     } catch (e) {
-      setExportError(e instanceof Error ? e.message : '排版更新失败，请重试');
+      if (epoch === selectionEpoch.current)
+        setExportError(e instanceof Error ? e.message : '排版更新失败，请重试');
     } finally {
-      setEditBusy(false);
+      if (epoch === selectionEpoch.current) setEditBusy(false);
     }
   }
 
@@ -289,21 +330,29 @@ export function ComposerView({
       return;
     }
     if (actionBusy || minutesInvalid) return;
-    const key = JSON.stringify([result.id, layout, title]);
+    const key = JSON.stringify([result.id, layoutPayload(), normalizedTitle]);
     if (key === lastAutoSave.current) return;
+    const epoch = selectionEpoch.current;
     const timer = window.setTimeout(() => {
+      if (epoch !== selectionEpoch.current || invalidMinutes()) return;
       lastAutoSave.current = key;
       setEditBusy(true);
       setExportError('');
-      void savedLayout(result)
-        .catch((e) => setExportError(e instanceof Error ? e.message : '排版更新失败，请重试'))
-        .finally(() => setEditBusy(false));
+      void savedLayout(result, epoch)
+        .catch((e) => {
+          if (epoch === selectionEpoch.current)
+            setExportError(e instanceof Error ? e.message : '排版更新失败，请重试');
+        })
+        .finally(() => {
+          if (epoch === selectionEpoch.current) setEditBusy(false);
+        });
     }, 320);
     return () => window.clearTimeout(timer);
-  }, [tab, pendingLayout, result, layout, title, actionBusy, minutesInvalid]);
+  }, [tab, pendingLayout, result, layout, normalizedTitle, actionBusy, minutesInvalid]);
 
   async function editPlan(index: number, edit: CompositionEdit) {
     if (!result || actionBusy) return;
+    const epoch = selectionEpoch.current;
     setEditBusy(true);
     setExportError('');
     setSavedPath('');
@@ -312,27 +361,33 @@ export function ComposerView({
         method: 'PATCH',
         body: JSON.stringify({ ...edit, index }),
       });
+      if (epoch !== selectionEpoch.current) return;
       setUndoPlans((old) => [...old.slice(-19), result]);
       setResult(next);
       setReplacement(null);
     } catch (e) {
-      setExportError(e instanceof Error ? e.message : '选题调整失败，请重试');
-      setReplacement(null);
+      if (epoch === selectionEpoch.current) {
+        setExportError(e instanceof Error ? e.message : '选题调整失败，请重试');
+        setReplacement(null);
+      }
     } finally {
-      setEditBusy(false);
+      if (epoch === selectionEpoch.current) setEditBusy(false);
     }
   }
 
   async function exportPlan(format: 'zip' | 'folder') {
-    if (!result || exportBlocked) return;
+    if (!result || exportBlocked || invalidMinutes()) return;
+    const epoch = selectionEpoch.current;
     setExportBusy(true);
     setExportError('');
     try {
-      const plan = await savedLayout(result);
+      const plan = await savedLayout(result, epoch);
+      if (epoch !== selectionEpoch.current) return;
       const saved = await request<{ id: string; path: string; url: string }>(
         '/api/compositions/' + plan.id + '/export',
         { method: 'POST', body: JSON.stringify({ format }) },
       );
+      if (epoch !== selectionEpoch.current) return;
       setSavedPath(saved.path);
       if (format === 'folder') {
         await request('/api/compositions/' + plan.id + '/open-folder', {
@@ -346,9 +401,10 @@ export function ComposerView({
         a.click();
       }
     } catch (e) {
-      setExportError(e instanceof Error ? e.message : '导出失败，请调整选题后重试');
+      if (epoch === selectionEpoch.current)
+        setExportError(e instanceof Error ? e.message : '导出失败，请调整选题后重试');
     } finally {
-      setExportBusy(false);
+      if (epoch === selectionEpoch.current) setExportBusy(false);
     }
   }
 
@@ -629,9 +685,7 @@ export function ComposerView({
                     onChange={(e) =>
                       setLayout({
                         ...layout,
-                        subtitle: Array.from(e.target.value.replace(/\p{Cc}/gu, ''))
-                          .slice(0, 100)
-                          .join(''),
+                        subtitle: subtitleDraft(e.target.value),
                       })
                     }
                   />
@@ -639,6 +693,7 @@ export function ComposerView({
                 <label>
                   整卷计时（分钟）
                   <input
+                    ref={minutesInput}
                     type="number"
                     min={1}
                     max={480}
@@ -646,12 +701,9 @@ export function ComposerView({
                     aria-invalid={minutesInvalid}
                     aria-describedby={minutesInvalid ? 'composer-minutes-error' : undefined}
                     placeholder={String(estimatedMinutes)}
-                    onChange={(e) => {
-                      const { value, validity } = e.currentTarget;
-                      setMinutesDraft({ text: value, invalid: !validity.valid });
-                      if (validity.valid)
-                        setLayout({ ...layout, minutes: value === '' ? null : Number(value) });
-                    }}
+                    // onChange can miss badInput transitions when both exposed values are ''.
+                    onInput={updateMinutes}
+                    onChange={updateMinutes}
                   />
                 </label>
                 {minutesInvalid && (
