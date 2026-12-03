@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "id": "9708",
+  "name": "Cambridge International AS & A Level Economics (9708)",
+  "nameCn": "经济",
+  "filenameRegex": "(?i)^(9708)_([msw])(\\d{2})_(qp|ms)_(\\d{2})\\.pdf$",
+  "papers": {
+    "paper1": {
+      "label": "Paper 1 (AS Multiple Choice)",
+      "durationMinutes": 75,
+      "targetMarks": 30,
+      "formatType": "mcq_omr",
+      "components": [
+        "1",
+        "11",
+        "12",
+        "13",
+        "14"
+      ]
+    },
+    "paper2": {
+      "label": "Paper 2 · Data Response + Essays",
+      "durationMinutes": 120,
+      "targetMarks": 60,
+      "formatType": "essay_booklet",
+      "components": [
+        "2",
+        "21",
+        "22",
+        "23",
+        "24"
+      ]
+    },
+    "paper2dr": {
+      "label": "Paper 2 · Data Response",
+      "durationMinutes": 120,
+      "targetMarks": 20,
+      "formatType": "structured_write_on",
+      "components": [
+        "2",
+        "21",
+        "22",
+        "23",
+        "24"
+      ]
+    },
+    "paper2essay": {
+      "label": "Paper 2 · Essays",
+      "durationMinutes": 120,
+      "targetMarks": 40,
+      "formatType": "essay_booklet",
+      "components": [
+        "2",
+        "21",
+        "22",
+        "23",
+        "24"
+      ]
+    },
+    "paper3": {
+      "label": "Paper 3 · A Level Multiple Choice",
+      "durationMinutes": 75,
+      "targetMarks": 30,
+      "formatType": "mcq_omr",
+      "components": [
+        "3",
+        "31",
+        "32",
+        "33",
+        "34"
+      ]
+    },
+    "paper4": {
+      "label": "Paper 4 · A Level Data Response and Essays",
+      "durationMinutes": 120,
+      "targetMarks": 60,
+      "formatType": "essay_booklet",
+      "components": [
+        "4",
+        "41",
+        "42",
+        "43",
+        "44"
+      ]
+    }
+  },
+  "definitions": true
+}

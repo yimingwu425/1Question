@@ -1,4 +1,4 @@
-name: Verify source-only study app
+name: Verify 1Question
 on:
   push:
     branches: [main, 'cloud-review-*']
@@ -25,9 +25,11 @@ jobs:
           python-version: '3.12'
       - name: Install test dependencies
         run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
           rustup update stable --no-self-update
           rustup default stable
-          python -m pip install -r requirements.txt
+          python -m pip install -r tools/qpack_pipeline/requirements.txt
           npm --prefix web ci
       - name: Install verified official PDF engine
         run: |

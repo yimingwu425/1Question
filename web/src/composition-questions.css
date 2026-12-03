@@ -1,0 +1,91 @@
+.compose-question-list > .compose-question-row {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+  border-bottom: 1px solid var(--1m-line);
+  padding-block: 0.9rem;
+}
+
+.compose-row-content {
+  display: grid;
+  grid-template-columns: auto minmax(6rem, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.compose-row-title {
+  overflow-wrap: anywhere;
+}
+
+.compose-row-tools,
+.compose-unlock-actions,
+.compose-preview-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+}
+
+.compose-row-tools {
+  justify-content: end;
+}
+
+.compose-unlock-actions {
+  font-size: 0.8rem;
+  color: var(--1m-text-secondary);
+}
+
+.compose-unlock-actions > span {
+  margin-inline-end: auto;
+}
+
+.compose-row-preview-body {
+  min-width: 0;
+}
+
+.compose-row-preview-body[hidden] {
+  display: none;
+}
+
+.compose-row-previews {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.6rem;
+}
+
+.compose-row-previews section {
+  min-width: 0;
+  padding: 0.65rem;
+  border: 1px solid var(--1m-line);
+  border-radius: var(--1m-radius, 0.75rem);
+  background: var(--1m-surface);
+}
+
+.compose-row-previews h4 {
+  font-size: 0.8rem;
+  margin: 0 0 0.4rem;
+}
+
+.compose-preview-source {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block: 0.25rem 0.75rem;
+}
+
+@media (max-width: 750px) {
+  .compose-row-content {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .compose-row-tools {
+    grid-column: 2;
+    justify-content: start;
+  }
+
+  .compose-row-previews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

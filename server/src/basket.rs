@@ -4,8 +4,8 @@ use std::collections::HashSet;
 fn subject(v: &Value) -> Result<&str, ApiError> {
     v["subject"]
         .as_str()
-        .filter(|s| ["9702", "9708"].contains(s))
-        .ok_or_else(|| bad("请选择物理或经济"))
+        .filter(|s| packs::get(s).is_some())
+        .ok_or_else(|| bad("请选择已安装学科"))
 }
 fn ids(v: &Value) -> Result<Vec<String>, ApiError> {
     let ids = v["ids"].as_array().ok_or_else(|| bad("试卷篮格式无效"))?;
@@ -43,15 +43,19 @@ pub async fn get(
     State(app): State<App>,
     Query(query): Query<bank::Filters>,
 ) -> Result<Json<Value>, ApiError> {
-    let s = query.get("subject").map(String::as_str).unwrap_or("9702");
+    let default_subject = packs::default_code();
+    let s = query
+        .get("subject")
+        .map(String::as_str)
+        .unwrap_or(&default_subject);
     subject(&json!({"subject":s}))?;
     let raw: Option<String> = app
         .db
         .lock()
         .unwrap()
         .query_row(
-            "SELECT value FROM settings WHERE key=?1",
-            [format!("basket:{s}")],
+            "SELECT ids FROM baskets WHERE subject=?1 UNION ALL SELECT value FROM settings WHERE key='basket:'||?1 LIMIT 1",
+            [s],
             |r| r.get(0),
         )
         .optional()
@@ -73,7 +77,7 @@ pub async fn save(
     let s = subject(&input)?;
     let ids = ids(&input)?;
     hydrate(&app, s, &ids)?;
-    app.db.lock().unwrap().execute("INSERT INTO settings(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",params![format!("basket:{s}"),serde_json::to_string(&ids).map_err(internal)?]).map_err(internal)?;
+    app.db.lock().unwrap().execute("INSERT INTO baskets(subject,ids) VALUES(?1,?2) ON CONFLICT(subject) DO UPDATE SET ids=excluded.ids",params![s,serde_json::to_string(&ids).map_err(internal)?]).map_err(internal)?;
     Ok(Json(json!({"saved":true,"ids":ids})))
 }
 pub async fn export(
@@ -156,11 +160,17 @@ mod tests {
             .unwrap();
         }
         let app = App {
-            siwc: Arc::new(siwc::Service::new(dir.path())),
             db: Arc::new(Mutex::new(db)),
             data: dir.path().into(),
             root: dir.path().into(),
         };
+        let Json(empty) = get(
+            State(app.clone()),
+            Query(bank::Filters::from([("subject".into(), "9702".into())])),
+        )
+        .await
+        .unwrap();
+        assert_eq!(empty["ids"], json!([]));
         let _ = save(
             State(app.clone()),
             Json(json!({"subject":"9702","ids":["b","a"]})),

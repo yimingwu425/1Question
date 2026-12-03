@@ -12,9 +12,9 @@ PDFCRAFT="${STUDY_PDFCRAFT_BIN:-$ROOT/.toolchain/pdfcraft-cli/bin/pdfcraft-cli-0
 export STUDY_PDFCRAFT_BIN="$PDFCRAFT"
 if [[ ! -d web/node_modules ]]; then npm --prefix web ci --cache "${TMPDIR:-/tmp}/study-npm"; fi
 npm --prefix web run build
-"$CARGO" build --manifest-path server/Cargo.toml
+"$CARGO" build --locked --manifest-path server/Cargo.toml
 export STUDY_ROOT="$ROOT"
 export STUDY_DATA_DIR="${STUDY_DATA_DIR:-$ROOT/data}"
 export STUDY_PORT="${STUDY_PORT:-4317}"
 echo "打开 http://127.0.0.1:$STUDY_PORT 。按 Ctrl+C 退出。数据：$STUDY_DATA_DIR"
-exec "$ROOT/server/target/debug/study-core"
+exec "$ROOT/server/target/debug/onequestion-core"

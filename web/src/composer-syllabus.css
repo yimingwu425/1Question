@@ -1,0 +1,90 @@
+.composer-basket,
+.composer-syllabus {
+  padding: 0.66rem;
+  border: 1px solid var(--1m-line);
+  border-radius: var(--1m-radius-control);
+  background: var(--1m-inset);
+}
+:is(.composer-basket, .composer-syllabus) p {
+  margin-block: 0.26rem;
+  color: var(--1m-text-secondary);
+  font-size: 0.82rem;
+}
+.composer-basket ul {
+  padding-inline-start: 1.2rem;
+  margin-block: 0.2rem;
+}
+.composer-basket li button {
+  font-size: 0.82rem;
+  text-align: start;
+  padding-inline: 0.12rem;
+  min-height: 1.85rem;
+}
+.syllabus-check {
+  display: flex;
+  align-items: start;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+}
+.syllabus-check input {
+  flex: none;
+  margin: 0.25rem 0 0;
+}
+.syllabus-tree {
+  max-height: min(45dvh, 24rem);
+  overflow: auto;
+}
+.syllabus-chapter {
+  border-block-end: 1px solid var(--1m-line);
+  padding-block: 0.3rem;
+}
+.syllabus-chapter summary {
+  font-weight: 640;
+  padding-inline-start: 0.12rem;
+  font-size: 0.87rem;
+}
+.syllabus-section {
+  padding-inline-start: 0.5rem;
+  border-inline-start: 1px solid var(--1m-line);
+  margin-block-start: 0.3rem;
+}
+.syllabus-section label + label {
+  margin-block-start: 0.24rem;
+}
+.syllabus-weights {
+  display: grid;
+  gap: 0.45rem;
+  margin-block-start: 0.55rem;
+}
+.syllabus-weights-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.36rem;
+  font-size: 0.78rem;
+}
+.syllabus-weights-rows {
+  max-height: 17rem;
+  overflow: auto;
+}
+.syllabus-weight-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.18rem 0.4rem;
+  padding-block: 0.32rem;
+  border-block-start: 1px solid var(--1m-line);
+  font-size: 0.76rem;
+}
+.syllabus-weight-row input {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.syllabus-weight-row output {
+  grid-row: 1;
+  grid-column: 2;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

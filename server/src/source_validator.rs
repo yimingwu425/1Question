@@ -89,6 +89,7 @@ pub fn schema_only(proposal: &Value) -> Result<Value, ApiError> {
     let mut seen = BTreeSet::new();
     let mut digests = vec![];
     for q in proposal["questions"].as_array().unwrap() {
+        if packs::get(q["exam_key"].as_str().unwrap().split('/').next().unwrap_or("")).is_none(){return Err(bad("来源学科包未安装"))}
         if !seen.insert((
             q["exam_key"].as_str().unwrap(),
             q["question_no"].as_str().unwrap(),
@@ -367,7 +368,6 @@ mod engine_tests {
     fn setup(root: &std::path::Path, data: &std::path::Path) -> App {
         std::fs::create_dir_all(data.join("exports")).unwrap();
         App {
-            siwc: Arc::new(siwc::Service::new(data)),
             root: root.into(),
             data: data.into(),
             db: Arc::new(Mutex::new(Connection::open_in_memory().unwrap())),

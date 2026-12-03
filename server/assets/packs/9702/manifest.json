@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "id": "9702",
+  "name": "Cambridge International AS & A Level Physics (9702)",
+  "nameCn": "物理",
+  "filenameRegex": "(?i)^(9702)_([msw])(\\d{2})_(qp|ms)_(\\d{2})\\.pdf$",
+  "papers": {
+    "paper1": {
+      "label": "Paper 1 (AS Multiple Choice)",
+      "durationMinutes": 75,
+      "targetMarks": 40,
+      "formatType": "mcq_omr",
+      "components": [
+        "1",
+        "11",
+        "12",
+        "13",
+        "14"
+      ]
+    },
+    "paper2": {
+      "label": "Paper 2 (AS Structured Questions)",
+      "durationMinutes": 75,
+      "targetMarks": 60,
+      "formatType": "structured_write_on",
+      "components": [
+        "2",
+        "21",
+        "22",
+        "23",
+        "24"
+      ]
+    },
+    "paper3": {
+      "label": "Paper 3 (Advanced Practical Skills)",
+      "durationMinutes": 120,
+      "targetMarks": 40,
+      "formatType": "practical_lab",
+      "components": [
+        "3",
+        "31",
+        "32",
+        "33",
+        "34",
+        "35",
+        "36",
+        "37",
+        "38"
+      ]
+    },
+    "paper4": {
+      "label": "Paper 4 · A Level Structured Questions",
+      "durationMinutes": 120,
+      "targetMarks": 100,
+      "formatType": "structured_write_on",
+      "components": [
+        "4",
+        "41",
+        "42",
+        "43",
+        "44"
+      ]
+    },
+    "paper5": {
+      "label": "Paper 5 · Planning, Analysis and Evaluation",
+      "durationMinutes": 75,
+      "targetMarks": 30,
+      "formatType": "structured_write_on",
+      "components": [
+        "5",
+        "51",
+        "52",
+        "53",
+        "54"
+      ]
+    }
+  },
+  "definitions": true,
+  "default": true
+}

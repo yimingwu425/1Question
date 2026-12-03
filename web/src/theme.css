@@ -1,0 +1,56 @@
+@import './product-design.tokens.css';
+
+/* Product-wide tokens are immutable mirrors. Workbench roles are defined only here. */
+:root {
+  color-scheme: light dark;
+  --1m-workspace: light-dark(var(--pd-paper), #111826);
+  --1m-navigation-surface: light-dark(#f2f3f8, #171f30);
+  --1m-surface: light-dark(var(--pd-white), #192338);
+  --1m-surface-subtle: light-dark(#eef2fa, #26354e);
+  --1m-inset: light-dark(#f5f7fc, #141e30);
+  --1m-text: light-dark(#192234, #f2f5fa);
+  --1m-text-secondary: light-dark(#526279, #b9c8de);
+  --1m-line: light-dark(#d9e0ec, #364864);
+  --1m-accent: light-dark(#214fc8, #aac8ff);
+  --1m-on-accent: light-dark(var(--pd-white), #102650);
+  --1m-accent-subtle: light-dark(#e6edff, #294372);
+  --1m-on-accent-subtle: light-dark(#1d47a9, #c8d9ff);
+  --1m-focus: light-dark(var(--pd-brand), #a8c8ff);
+  --1m-warning: light-dark(#834412, #ffcd9a);
+  --1m-warning-bg: light-dark(#fff4e7, #392a21);
+  --1m-positive: light-dark(#185839, #a9e3c3);
+  --1m-positive-bg: light-dark(#e9f7f0, #143128);
+  --1m-document: var(--pd-white);
+  --1m-radius-control: var(--pd-radius-input);
+  --1m-radius-panel: var(--pd-radius-panel);
+  --1m-backdrop: rgb(8 9 12 / 66%);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+/* A readable fallback for older embedded WebKit without CSS Color 5. */
+@supports not (color: light-dark(white, black)) {
+  :root {
+    color-scheme: light;
+    --1m-workspace: var(--pd-paper);
+    --1m-navigation-surface: #f2f3f8;
+    --1m-surface: var(--pd-white);
+    --1m-surface-subtle: #eef2fa;
+    --1m-inset: #f5f7fc;
+    --1m-text: #192234;
+    --1m-text-secondary: #526279;
+    --1m-line: #d9e0ec;
+    --1m-accent: #214fc8;
+    --1m-on-accent: var(--pd-white);
+    --1m-accent-subtle: #e6edff;
+    --1m-on-accent-subtle: #1d47a9;
+    --1m-focus: var(--pd-brand);
+    --1m-warning: #834412;
+    --1m-warning-bg: #fff4e7;
+    --1m-positive: #185839;
+    --1m-positive-bg: #e9f7f0;
+  }
+}

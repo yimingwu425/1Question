@@ -1,76 +1,6 @@
 use super::*;
 use std::collections::{BTreeMap, HashSet};
 
-pub async fn memory(State(app): State<App>) -> Result<Json<Value>, ApiError> {
-    let raw: Option<String> = app
-        .db
-        .lock()
-        .unwrap()
-        .query_row(
-            "SELECT value FROM settings WHERE key='study_memory'",
-            [],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(internal)?;
-    let value = raw
-        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
-        .unwrap_or_else(|| json!({"questions":{}}));
-    Ok(Json(json!({"memory":value})))
-}
-pub async fn save_memory(
-    State(app): State<App>,
-    Json(value): Json<Value>,
-) -> Result<Json<Value>, ApiError> {
-    if !value["questions"].is_object() {
-        return Err(bad("学习草稿格式无效"));
-    }
-    // Read and merge under one lock: a browser that has not seen another
-    // question's draft must not remove it by saving its own changed entries.
-    let db = app.db.lock().unwrap();
-    let previous: Option<String> = db
-        .query_row(
-            "SELECT value FROM settings WHERE key='study_memory'",
-            [],
-            |r| r.get(0),
-        )
-        .optional()
-        .map_err(internal)?;
-    let previous = match previous {
-        Some(raw) => serde_json::from_str::<Value>(&raw).map_err(internal)?,
-        None => json!({"questions":{}}),
-    };
-    let merged = merge_memory(previous, &value)?;
-    let raw = serde_json::to_string(&merged).map_err(internal)?;
-    if raw.len() > 1024 * 1024 {
-        return Err(bad("学习草稿过大，请先整理笔记"));
-    }
-    db.execute("INSERT INTO settings(key,value) VALUES('study_memory',?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value",[raw]).map_err(internal)?;
-    Ok(Json(json!({"saved":true})))
-}
-
-fn merge_memory(mut previous: Value, incoming: &Value) -> Result<Value, ApiError> {
-    let questions = previous["questions"]
-        .as_object_mut()
-        .ok_or_else(|| bad("已有学习草稿格式异常，未修改旧记录"))?;
-    let updates = incoming["questions"]
-        .as_object()
-        .ok_or_else(|| bad("学习草稿格式无效"))?;
-    for (id, draft) in updates {
-        if !draft.is_object() {
-            return Err(bad("题目草稿格式无效"));
-        }
-        questions.insert(id.clone(), draft.clone());
-    }
-    if let Some(id) = incoming.get("lastId") {
-        if !id.is_string() {
-            return Err(bad("继续学习题号无效"));
-        }
-        previous["lastId"] = id.clone();
-    }
-    Ok(previous)
-}
-
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CoverageQuery {
@@ -218,18 +148,131 @@ fn summarize(subject: &str, qs: &[Value], catalog: &[Value], filter: &CoverageQu
     json!({"subject":subject,"sample":{"questions":sample_questions,"papers":papers.len(),"marks":rounded(sample_marks,3),"yearFirst":sample_years.iter().min(),"yearLast":sample_years.iter().max()},"chapters":chapters,"points":rows,"taggedMarks":rounded(grand,3),"unclassifiedQuestions":unmatched,"basis":"原题库标签的加权分值；同一道题可关联多个考点，章节题数不相加。占比是样本分布，不是未来出题概率。"})
 }
 
+fn coverage_sql(
+    db: &Connection,
+    subject: &str,
+    catalog: &[Value],
+    filter: &CoverageQuery,
+) -> Result<Value, ApiError> {
+    let mut args = vec![subject.to_string()];
+    let mut terms = vec!["b.subject=?1".to_string()];
+    for (col, val) in [
+        ("b.paper_type=", filter.paper_type.clone()),
+        ("b.year>=", filter.year_from.map(|n| n.to_string())),
+        ("b.year<=", filter.year_to.map(|n| n.to_string())),
+    ] {
+        if let Some(v) = val {
+            args.push(v);
+            terms.push(format!("{col}?{}", args.len()));
+        }
+    }
+    let cond = terms.join(" AND ");
+    let from = format!("FROM bank_index b WHERE {cond}");
+    let stats=db.query_row(&format!("SELECT count(*),count(distinct source),coalesce(sum(marks),0),min(year),max(year) {from}"),rusqlite::params_from_iter(&args),|r|Ok(json!({"questions":r.get::<_,i64>(0)?,"papers":r.get::<_,i64>(1)?,"marks":rounded(r.get::<_,f64>(2)?,3),"yearFirst":r.get::<_,Option<i64>>(3)?,"yearLast":r.get::<_,Option<i64>>(4)?}))).map_err(internal)?;
+    let joined=format!("FROM bank_index b JOIN question_tags t ON t.question_id=b.id JOIN syllabus_points s ON s.tag_id=t.tag_id AND s.subject=b.subject WHERE {cond}");
+    let classified: i64 = db
+        .query_row(
+            &format!("SELECT count(distinct b.id) {joined}"),
+            rusqlite::params_from_iter(&args),
+            |r| r.get(0),
+        )
+        .map_err(internal)?;
+    let mut st=db.prepare(&format!("SELECT t.tag_id,count(distinct b.id),coalesce(sum(t.weighted_marks),0),min(year),max(year),count(distinct year) {joined} GROUP BY t.tag_id")).map_err(internal)?;
+    let map = st
+        .query_map(rusqlite::params_from_iter(&args), |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                (
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, f64>(2)?,
+                    r.get::<_, Option<i64>>(3)?,
+                    r.get::<_, Option<i64>>(4)?,
+                    r.get::<_, i64>(5)?,
+                ),
+            ))
+        })
+        .map_err(internal)?
+        .collect::<rusqlite::Result<BTreeMap<_, _>>>()
+        .map_err(internal)?;
+    let mut st=db.prepare(&format!("SELECT cast(json_extract(s.data,'$.syllabus_ref') as integer),count(distinct b.id) {joined} GROUP BY 1")).map_err(internal)?;
+    let chapter_counts = st
+        .query_map(rusqlite::params_from_iter(&args), |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
+        })
+        .map_err(internal)?
+        .collect::<rusqlite::Result<BTreeMap<_, _>>>()
+        .map_err(internal)?;
+    let grand = map.values().map(|x| x.1).sum::<f64>();
+    let pct = |m: f64| {
+        if grand > 0. {
+            rounded(m / grand * 100., 2)
+        } else {
+            0.
+        }
+    };
+    // Reuse the shared presentation shape/translated catalogue; no question JSON is loaded.
+    let mut report = summarize(subject, &[], catalog, filter);
+    report["sample"] = stats;
+    report["unclassifiedQuestions"] =
+        json!(report["sample"]["questions"].as_i64().unwrap() - classified);
+    report["taggedMarks"] = json!(rounded(grand, 3));
+    let mut chapters: BTreeMap<i64, (i64, f64)> = BTreeMap::new();
+    let points = report["points"].as_array_mut().unwrap();
+    for row in points.iter_mut() {
+        if let Some(&(count, marks, first, last, years)) =
+            map.get(row["tagId"].as_str().unwrap_or(""))
+        {
+            row["questionCount"] = json!(count);
+            row["marksTotal"] = json!(rounded(marks, 3));
+            row["marksPct"] = json!(pct(marks));
+            row["yearFirst"] = json!(first);
+            row["yearLast"] = json!(last);
+            row["yearsPresent"] = json!(years);
+            let v = chapters
+                .entry(row["chapter"].as_i64().unwrap_or(0))
+                .or_default();
+            v.0 += 1;
+            v.1 += marks;
+        }
+    }
+    points.sort_by(|a, b| {
+        b["marksTotal"]
+            .as_f64()
+            .partial_cmp(&a["marksTotal"].as_f64())
+            .unwrap()
+            .then_with(|| a["tagId"].as_str().cmp(&b["tagId"].as_str()))
+    });
+    let cs = report["chapters"].as_array_mut().unwrap();
+    for c in cs.iter_mut() {
+        let key = c["chapter"].as_i64().unwrap_or(0);
+        let (seen, marks) = chapters.get(&key).copied().unwrap_or_default();
+        c["seenPointCount"] = json!(seen);
+        c["marksTotal"] = json!(rounded(marks, 3));
+        c["marksPct"] = json!(pct(marks));
+        c["questionCount"] = json!(chapter_counts.get(&key).copied().unwrap_or(0));
+    }
+    cs.sort_by(|a, b| {
+        b["marksTotal"]
+            .as_f64()
+            .partial_cmp(&a["marksTotal"].as_f64())
+            .unwrap()
+    });
+    Ok(report)
+}
+
 pub async fn coverage(
     State(app): State<App>,
     Query(filter): Query<CoverageQuery>,
 ) -> Result<Json<Value>, ApiError> {
-    let subject = filter.subject.as_deref().unwrap_or("9702");
-    if !["9702", "9708"].contains(&subject) {
-        return Err(bad("请选择物理或经济"));
+    let default_subject = packs::default_code();
+    let subject = filter.subject.as_deref().unwrap_or(&default_subject);
+    if packs::get(subject).is_none() {
+        return Err(bad("请选择已安装的学科"));
     }
     if filter
         .paper_type
         .as_ref()
-        .is_some_and(|p| !["paper1", "paper2", "paper3"].contains(&p.as_str()))
+        .is_some_and(|p| packs::get(subject).is_none_or(|pack| pack.rules[p].is_null()))
     {
         return Err(bad("卷别无效"));
     }
@@ -253,7 +296,6 @@ pub async fn coverage(
         rows.map(|s| serde_json::from_str(&s.map_err(internal)?).map_err(internal))
             .collect()
     }
-    let qs = read(&db, "SELECT data FROM questions WHERE subject=?1", subject)?;
     let mut catalog = read(
         &db,
         "SELECT data FROM syllabus_points WHERE subject=?1",
@@ -268,15 +310,42 @@ pub async fn coverage(
             "考纲目录尚未迁入，请完成本地迁移",
         ));
     }
-    Ok(Json(summarize(subject, &qs, &catalog, &filter)))
+    Ok(Json(coverage_sql(&db, subject, &catalog, &filter)?))
 }
 
 pub async fn compose(
     State(app): State<App>,
     Json(input): Json<Value>,
 ) -> Result<Json<Value>, ApiError> {
-    let plan = composer::generate(&app, &input).await?;
+    let layout = composition_layout(&input["layout"])?;
+    let mut plan = composer::generate(&app, &input).await?;
+    plan["layout"] = layout;
     store_plan(&app, plan)
+}
+
+fn composition_layout(input: &Value) -> Result<Value, ApiError> {
+    if !input.is_null() && !input.is_object() {
+        return Err(bad("排版配置格式无效"));
+    }
+    let style = input["style"].as_str().unwrap_or("exam");
+    if !["compact", "exam", "wide"].contains(&style)
+        || (!input["style"].is_null() && !input["style"].is_string())
+        || (!input["cover"].is_null() && !input["cover"].is_boolean())
+        || (!input["subtitle"].is_null() && !input["subtitle"].is_string())
+    {
+        return Err(bad("排版模式或封面配置无效"));
+    }
+    let subtitle = input["subtitle"].as_str().unwrap_or("").trim();
+    if subtitle.chars().count() > 120 {
+        return Err(bad("副标题最多 120 字"));
+    }
+    let minutes = input["minutes"].as_u64();
+    if !input["minutes"].is_null() && minutes.is_none_or(|v| !(1..=480).contains(&v)) {
+        return Err(bad("建议时间应为 1–480 分钟的整数"));
+    }
+    Ok(
+        json!({"style":style,"cover":input["cover"].as_bool().unwrap_or(true),"subtitle":subtitle,"minutes":minutes}),
+    )
 }
 
 fn store_plan(app: &App, plan: Value) -> Result<Json<Value>, ApiError> {
@@ -286,29 +355,48 @@ fn store_plan(app: &App, plan: Value) -> Result<Json<Value>, ApiError> {
     let mut ids = BTreeMap::new();
     {
         let db = app.db.lock().unwrap();
-        let mut st = db
-            .prepare("SELECT id,data FROM questions WHERE subject=?1")
-            .map_err(internal)?;
-        let rs = st
-            .query_map(
-                [plan["filters"]["subject"].as_str().unwrap_or("9702")],
-                |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
-            )
-            .map_err(internal)?;
-        for r in rs {
-            let (id, s) = r.map_err(internal)?;
-            let q: Value = serde_json::from_str(&s).map_err(internal)?;
-            ids.insert(
-                format!(
-                    "{}::{}",
-                    q["source"].as_str().unwrap_or(""),
-                    q["question_no"].as_str().unwrap_or("")
-                ),
-                id,
-            );
+        let mut st=db.prepare("SELECT id FROM bank_index WHERE subject=?1 AND source=?2 AND question_no=?3 ORDER BY id LIMIT 1").map_err(internal)?;
+        let subject = plan["filters"]["subject"].as_str().unwrap_or("");
+        for item in plan["questions"].as_array().into_iter().flatten() {
+            let members = item["members"].as_array().into_iter().flatten();
+            let replacements = item["replacementCandidates"]
+                .as_array()
+                .into_iter()
+                .flatten();
+            for q in std::iter::once(&item["question"])
+                .chain(members)
+                .chain(replacements)
+            {
+                if q["id"].is_string() {
+                    continue;
+                }
+                let paper = q["paperId"].as_str().unwrap_or("");
+                let num = q["questionRef"].as_str().unwrap_or("");
+                let key = format!("{paper}::{num}");
+                if ids.contains_key(&key) {
+                    continue;
+                }
+                if let Some(id) = st
+                    .query_row(params![subject, paper, num], |r| r.get::<_, String>(0))
+                    .optional()
+                    .map_err(internal)?
+                {
+                    ids.insert(key, id);
+                }
+            }
         }
     }
-    let brief = |q: &Value| json!({"id":ids.get(&format!("{}::{}",q["paperId"].as_str().unwrap_or(""),q["questionRef"].as_str().unwrap_or(""))),"paperId":q["paperId"],"questionRef":q["questionRef"],"marks":q["marksTotal"],"topic":q["knowledgePointCn"]});
+    let brief = |q: &Value| {
+        let key = format!(
+            "{}::{}",
+            q["paperId"].as_str().unwrap_or(""),
+            q["questionRef"].as_str().unwrap_or("")
+        );
+        let id = q["id"]
+            .as_str()
+            .or_else(|| ids.get(&key).map(String::as_str));
+        json!({"id":id,"paperId":q["paperId"],"questionRef":q["questionRef"],"marks":q["marksTotal"],"year":q["year"],"topic":q["knowledgePointCn"]})
+    };
     let questions: Vec<Value> = plan["questions"]
         .as_array()
         .unwrap()
@@ -316,7 +404,22 @@ fn store_plan(app: &App, plan: Value) -> Result<Json<Value>, ApiError> {
         .map(|item| {
             let mut q = brief(&item["question"]);
             q["key"] = item["key"].clone();
+            q["locked"] = json!(item["locked"] == true);
+            q["section"] = item["section"].clone();
             q["members"] = json!(item["members"].as_array().map_or(0, |m| m.len()));
+            q["previewQuestions"] = json!(item["members"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|member| {
+                    let preview = brief(member);
+                    preview["id"].is_string().then(|| {
+                        json!({
+                            "id":preview["id"], "questionRef":preview["questionRef"],
+                        })
+                    })
+                })
+                .collect::<Vec<_>>());
             q["replacementCandidates"] = json!(item["replacementCandidates"]
                 .as_array()
                 .into_iter()
@@ -335,31 +438,9 @@ fn store_plan(app: &App, plan: Value) -> Result<Json<Value>, ApiError> {
     )
     .map_err(internal)?;
     Ok(Json(
-        json!({"id":id,"mode":plan["mode"],"title":plan["title"],"questions":questions,"actualQuestions":plan["actualQuestions"],"actualMarks":plan["actualMarks"],"printedMarks":plan["printedMarks"],"targetMarks":plan["targetMarks"],"exactTarget":plan["exactTarget"],"answerSections":plan["answerSections"],"warnings":plan["warnings"],"buckets":plan["buckets"],"excludedSummary":plan["excludedSummary"],"selectionEngine":"rust","downloadUrl":format!("/api/compositions/{id}/download")}),
+        json!({"id":id,"mode":plan["mode"],"title":plan["title"],"layout":plan["layout"],"lockedQuestions":plan["lockedQuestions"],"lockedMarks":plan["lockedMarks"],"questions":questions,"actualQuestions":plan["actualQuestions"],"actualMarks":plan["actualMarks"],"printedMarks":plan["printedMarks"],"targetMarks":plan["targetMarks"],"exactTarget":plan["exactTarget"],"answerSections":plan["answerSections"],"warnings":plan["warnings"],"buckets":plan["buckets"],"excludedSummary":plan["excludedSummary"],"selectionEngine":"rust","downloadUrl":format!("/api/compositions/{id}/download")}),
     ))
 }
-pub async fn download(
-    State(app): State<App>,
-    Path(id): Path<String>,
-) -> Result<Response, ApiError> {
-    uuid::Uuid::parse_str(&id).map_err(|_| bad("试卷标识无效"))?;
-    let bytes = std::fs::read(app.data.join("compositions").join(format!("{id}.json")))
-        .map_err(|_| err(StatusCode::NOT_FOUND, "组卷记录不存在，请重新生成"))?;
-    let plan: Value = serde_json::from_slice(&bytes).map_err(internal)?;
-    let bytes = native_assembler::bundle(&app, &plan).await?;
-    Ok((
-        [
-            ("content-type", "application/zip"),
-            (
-                "content-disposition",
-                "attachment; filename=study-paper.zip",
-            ),
-        ],
-        bytes,
-    )
-        .into_response())
-}
-
 /// Edits create another immutable plan, so the reviewed original can always be restored.
 pub async fn edit(
     State(app): State<App>,
@@ -370,6 +451,26 @@ pub async fn edit(
     let bytes = std::fs::read(app.data.join("compositions").join(format!("{id}.json")))
         .map_err(|_| err(StatusCode::NOT_FOUND, "选题方案不存在"))?;
     let mut plan: Value = serde_json::from_slice(&bytes).map_err(internal)?;
+    let action = input["action"].as_str().unwrap_or("");
+    if action == "layout" {
+        plan["layout"] = composition_layout(&input["layout"])?;
+        if let Some(title) = input["title"]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if title.chars().count() > 120 {
+                return Err(bad("试卷标题最多 120 字"));
+            }
+            plan["title"] = json!(title);
+        }
+        plan["parentId"] = json!(id);
+        return store_plan(&app, plan);
+    }
+    let prevent_variants = plan["preventVariants"] != false;
+    let has_sections = plan["answerSections"]
+        .as_array()
+        .is_some_and(|s| !s.is_empty());
     let index = input["index"]
         .as_u64()
         .ok_or_else(|| bad("缺少有效选题位置"))? as usize;
@@ -379,7 +480,38 @@ pub async fn edit(
     if index >= items.len() {
         return Err(bad("选题位置超出范围"));
     }
-    match input["action"].as_str().unwrap_or("") {
+    if items[index]["locked"] == true && matches!(action, "remove" | "replace") {
+        return Err(bad("这是必考锁定题。请先在本方案中解除锁定。"));
+    }
+    match action {
+        "unlock" | "unlock_remove" => {
+            if items[index]["locked"] != true {
+                return Err(bad("这道题未在当前方案锁定"));
+            }
+            if action == "unlock_remove" {
+                if items.len() <= 1 {
+                    return Err(bad("练习至少保留一道题"));
+                }
+                items.remove(index);
+            } else {
+                items[index]["locked"] = json!(false);
+            }
+        }
+        "move" => {
+            let delta = input["delta"]
+                .as_i64()
+                .filter(|v| matches!(v, -1 | 1))
+                .ok_or_else(|| bad("请指定上移或下移一位"))?;
+            let next = (index as i64 + delta)
+                .try_into()
+                .ok()
+                .filter(|&i: &usize| i < items.len())
+                .ok_or_else(|| bad("选题位置超出范围"))?;
+            if has_sections && items[index]["section"] != items[next]["section"] {
+                return Err(bad("模拟试卷仅可在同一选答区内调整顺序"));
+            }
+            items.swap(index, next);
+        }
         "remove" => {
             if items.len() <= 1 {
                 return Err(bad("练习至少保留一道题"));
@@ -418,6 +550,23 @@ pub async fn edit(
                     })
                 })
                 .collect();
+            if prevent_variants {
+                let families: HashSet<_> = items
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| *i != index)
+                    .flat_map(|(_, item)| item["members"].as_array().into_iter().flatten())
+                    .filter_map(composer::variant_family)
+                    .collect();
+                if members
+                    .iter()
+                    .filter_map(composer::variant_family)
+                    .any(|family| families.contains(&family))
+                    || composer::variant_family(&q).is_some_and(|f| families.contains(&f))
+                {
+                    return Err(bad("替换题与目前方案中的题目属于同一变体组"));
+                }
+            }
             if members.iter().any(|m| {
                 keys.contains(&format!(
                     "{}::{}",
@@ -448,49 +597,115 @@ pub async fn edit(
             ));
             items[index]["replacementCandidates"] = json!(candidates);
         }
-        _ => return Err(bad("请选择移除或同条件换题")),
+        _ => return Err(bad("请选择排序、解除锁定、移除或同条件换题")),
     }
     composer::revise(&mut plan);
     plan["parentId"] = json!(id);
     store_plan(&app, plan)
 }
 
-pub async fn save_export(
-    State(app): State<App>,
-    Path(id): Path<String>,
-) -> Result<Json<Value>, ApiError> {
-    let response = download(State(app.clone()), Path(id)).await?;
-    let bytes = axum::body::to_bytes(response.into_body(), 128 * 1024 * 1024)
-        .await
-        .map_err(internal)?;
-    let id = uuid::Uuid::new_v4().to_string();
-    let path = app.data.join("exports").join(format!("{id}.zip"));
-    tokio::fs::write(&path, bytes).await.map_err(internal)?;
-    app.db
-        .lock()
-        .unwrap()
-        .execute(
-            "INSERT INTO exports(id,path,created_at) VALUES(?1,?2,?3)",
-            params![id, path.to_string_lossy(), now()],
-        )
-        .map_err(internal)?;
-    Ok(Json(
-        json!({"id":id,"url":format!("/api/exports/{id}"),"path":path}),
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn memory_updates_preserve_unseen_questions_and_last_location() {
-        let old = json!({"lastId":"q1","questions":{"q1":{"draft":"keep"},"q2":{"draft":"old"}}});
-        let merged = merge_memory(old, &json!({"questions":{"q2":{"draft":"new"}}})).unwrap();
-        assert_eq!(merged["questions"]["q1"]["draft"], "keep");
-        assert_eq!(merged["questions"]["q2"]["draft"], "new");
-        assert_eq!(merged["lastId"], "q1");
-        assert!(merge_memory(json!({"questions":{}}), &json!({"questions":{"q1":null}})).is_err());
+    #[tokio::test]
+    async fn locked_items_require_explicit_edits_and_never_change_the_basket() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Connection::open_in_memory().unwrap();
+        init_db(&db).unwrap();
+        db.execute(
+            "INSERT INTO baskets (subject, ids) VALUES ('9702', ?1)",
+            [r#"["q1","q7"]"#],
+        )
+        .unwrap();
+        let app = App {
+            db: Arc::new(Mutex::new(db)),
+            data: dir.path().into(),
+            root: dir.path().into(),
+        };
+        let make = |n: usize, locked| {
+            let q = json!({"id":format!("q{n}"),"paperId":"paper","questionRef":n.to_string(),"marksTotal":5});
+            json!({"question":q,"members":[q],"key":format!("paper::{n}"),"locked":locked,"section":""})
+        };
+        let plan = json!({"filters":{"subject":"9702"},"paperType":"paper2","title":"Before",
+            "targetMarks":10,"actualMarks":10,"printedMarks":10,"actualQuestions":2,"exactTarget":true,
+            "questions":[make(1,true),make(2,false)],"warnings":[],"buckets":[],"answerSections":[]});
+        let original = store_plan(&app, plan).unwrap().0;
+        let id = original["id"].as_str().unwrap().to_owned();
+        let action = |input| edit(State(app.clone()), Path(id.clone()), Json(input));
+        assert_eq!(
+            action(json!({"action":"remove","index":0}))
+                .await
+                .unwrap_err()
+                .0,
+            StatusCode::BAD_REQUEST
+        );
+        let updated = action(json!({"action":"move","index":0,"delta":1}))
+            .await
+            .unwrap()
+            .0;
+        assert_ne!(updated["id"], id);
+        assert_eq!(updated["lockedQuestions"], 1);
+        assert_eq!(updated["lockedMarks"], 5.0);
+        assert_eq!(updated["questions"][0]["id"], "q2");
+        assert_eq!(updated["questions"][1]["id"], "q1");
+        assert_eq!(updated["questions"][1]["locked"], true);
+        assert_eq!(
+            updated["questions"][1]["previewQuestions"],
+            json!([{"id":"q1","questionRef":"1"}])
+        );
+        let unlocked = action(json!({"action":"unlock","index":0}))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(unlocked["lockedQuestions"], 0);
+        assert_eq!(unlocked["lockedMarks"], 0.0);
+        assert_eq!(unlocked["questions"][0]["locked"], false);
+        assert_eq!(unlocked["actualMarks"], 10.0);
+        let removed = action(json!({"action":"unlock_remove","index":0}))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(removed["actualMarks"], 5.0);
+        assert_eq!(removed["lockedQuestions"], 0);
+        assert_eq!(removed["questions"].as_array().unwrap().len(), 1);
+        assert_eq!(removed["exactTarget"], false);
+        assert_eq!(
+            action(json!({"action":"unlock_remove","index":1}))
+                .await
+                .unwrap_err()
+                .0,
+            StatusCode::BAD_REQUEST
+        );
+        let basket: String = app
+            .db
+            .lock()
+            .unwrap()
+            .query_row("SELECT ids FROM baskets WHERE subject='9702'", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(basket, r#"["q1","q7"]"#);
+        let original =
+            std::fs::read(dir.path().join("compositions").join(format!("{id}.json"))).unwrap();
+        let original: Value = serde_json::from_slice(&original).unwrap();
+        assert_eq!(original["questions"][0]["question"]["id"], "q1");
+        assert_eq!(original["questions"][0]["locked"], true);
+        let mut one = original.clone();
+        one["questions"].as_array_mut().unwrap().pop();
+        let single = store_plan(&app, one).unwrap().0;
+        assert_eq!(
+            edit(
+                State(app),
+                Path(single["id"].as_str().unwrap().into()),
+                Json(json!({"action":"unlock_remove","index":0}))
+            )
+            .await
+            .unwrap_err()
+            .0,
+            StatusCode::BAD_REQUEST
+        );
     }
+
     #[test]
     fn weights_and_unique_chapter_counts() {
         let catalog = vec![

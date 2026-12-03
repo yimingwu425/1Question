@@ -1,0 +1,950 @@
+{
+  "source": "https://www.cambridgeinternational.org/Images/697423-2026-2028-syllabus.pdf",
+  "sourceSha256": "0f02e7efdc1175b58b165665f08a54c0c4a82226a3b79492ea9c681dca7db0d8",
+  "translationNote": "中文为对照英文考纲核对的学习释义，并非 Cambridge 官方译文。公式的独立字形转写为可读文字。",
+  "points": {
+    "KP001": {
+      "en": "fundamental economic problem of scarcity",
+      "cn": "稀缺性这一基本经济问题",
+      "page": 15,
+      "syllabusRef": "1.1.1"
+    },
+    "KP002": {
+      "en": "need to make choices at all levels (individuals, firms, governments)",
+      "cn": "个人、企业和政府等各个层面都需要作出选择",
+      "page": 15,
+      "syllabusRef": "1.1.2"
+    },
+    "KP003": {
+      "en": "nature and definition of opportunity cost, arising from choices",
+      "cn": "选择所产生的机会成本：性质与定义",
+      "page": 15,
+      "syllabusRef": "1.1.3"
+    },
+    "KP004": {
+      "en": "basic questions of resource allocation • what to produce • how to produce • for whom to produce",
+      "cn": "资源配置的三个基本问题：生产什么、如何生产、为谁生产",
+      "page": 15,
+      "syllabusRef": "1.1.4"
+    },
+    "KP005": {
+      "en": "economics as a social science",
+      "cn": "经济学作为一门社会科学",
+      "page": 15,
+      "syllabusRef": "1.2.1"
+    },
+    "KP006": {
+      "en": "positive and normative statements (the distinction between facts and value judgements)",
+      "cn": "实证陈述与规范陈述：事实与价值判断的区别",
+      "page": 15,
+      "syllabusRef": "1.2.2"
+    },
+    "KP007": {
+      "en": "meaning of the term ceteris paribus",
+      "cn": "“其他条件不变”（ceteris paribus）的含义",
+      "page": 15,
+      "syllabusRef": "1.2.3"
+    },
+    "KP008": {
+      "en": "importance of the time period (short run, long run, very long run)",
+      "cn": "时间跨度的重要性：短期、长期与超长期",
+      "page": 15,
+      "syllabusRef": "1.2.4"
+    },
+    "KP009": {
+      "en": "nature and definition of factors of production: land, labour, capital and enterprise",
+      "cn": "生产要素的性质与定义：土地、劳动、资本与企业家才能",
+      "page": 16,
+      "syllabusRef": "1.3.1"
+    },
+    "KP010": {
+      "en": "difference between human capital and physical capital",
+      "cn": "人力资本与实物资本的区别",
+      "page": 16,
+      "syllabusRef": "1.3.2"
+    },
+    "KP011": {
+      "en": "rewards to the factors of production",
+      "cn": "各生产要素获得的报酬",
+      "page": 16,
+      "syllabusRef": "1.3.3"
+    },
+    "KP012": {
+      "en": "division of labour and specialisation",
+      "cn": "劳动分工与专业化",
+      "page": 16,
+      "syllabusRef": "1.3.4"
+    },
+    "KP013": {
+      "en": "role of the entrepreneur in contemporary economies: risk and organisation of the other factors of production",
+      "cn": "现代经济中企业家的作用：承担风险并组织其他生产要素",
+      "page": 16,
+      "syllabusRef": "1.3.5"
+    },
+    "KP014": {
+      "en": "decision-making in market, planned and mixed economies",
+      "cn": "市场经济、计划经济和混合经济中的决策方式",
+      "page": 16,
+      "syllabusRef": "1.4.1"
+    },
+    "KP015": {
+      "en": "resource allocation in these economic systems",
+      "cn": "不同经济体制中的资源配置",
+      "page": 16,
+      "syllabusRef": "1.4.2"
+    },
+    "KP016": {
+      "en": "nature and meaning of a production possibility curve (PPC)",
+      "cn": "生产可能性曲线（PPC）的性质与含义",
+      "page": 16,
+      "syllabusRef": "1.5.1"
+    },
+    "KP017": {
+      "en": "shape of the PPC: constant and increasing opportunity costs",
+      "cn": "PPC 的形状：机会成本不变与机会成本递增",
+      "page": 16,
+      "syllabusRef": "1.5.2"
+    },
+    "KP018": {
+      "en": "causes and consequences of shifts in a PPC",
+      "cn": "PPC 移动的原因与后果",
+      "page": 16,
+      "syllabusRef": "1.5.3"
+    },
+    "KP019": {
+      "en": "significance of a position within a PPC",
+      "cn": "PPC 内部某一点所表示的意义",
+      "page": 16,
+      "syllabusRef": "1.5.4"
+    },
+    "KP020": {
+      "en": "nature and definition of free goods and private goods (economic goods)",
+      "cn": "自由物品与私人物品（经济物品）的性质与定义",
+      "page": 16,
+      "syllabusRef": "1.6.1"
+    },
+    "KP021": {
+      "en": "nature and definition of public goods",
+      "cn": "公共物品的性质与定义",
+      "page": 16,
+      "syllabusRef": "1.6.2"
+    },
+    "KP022": {
+      "en": "nature and definition of merit goods: under-consumption as a result of imperfect information in the market",
+      "cn": "优值品的性质与定义：市场信息不完全导致消费不足",
+      "page": 16,
+      "syllabusRef": "1.6.3"
+    },
+    "KP023": {
+      "en": "nature and definition of demerit goods: over-consumption as a result of imperfect information in the market",
+      "cn": "劣值品的性质与定义：市场信息不完全导致过度消费",
+      "page": 16,
+      "syllabusRef": "1.6.4"
+    },
+    "KP024": {
+      "en": "effective demand",
+      "cn": "有效需求",
+      "page": 17,
+      "syllabusRef": "2.1.1"
+    },
+    "KP025": {
+      "en": "individual and market demand and supply",
+      "cn": "个人与市场的需求和供给",
+      "page": 17,
+      "syllabusRef": "2.1.2"
+    },
+    "KP026": {
+      "en": "determinants of demand",
+      "cn": "需求的决定因素",
+      "page": 17,
+      "syllabusRef": "2.1.3"
+    },
+    "KP027": {
+      "en": "determinants of supply",
+      "cn": "供给的决定因素",
+      "page": 17,
+      "syllabusRef": "2.1.4"
+    },
+    "KP028": {
+      "en": "causes of a shift in the demand curve (D)",
+      "cn": "需求曲线（D）移动的原因",
+      "page": 17,
+      "syllabusRef": "2.1.5"
+    },
+    "KP029": {
+      "en": "causes of a shift in the supply curve (S)",
+      "cn": "供给曲线（S）移动的原因",
+      "page": 17,
+      "syllabusRef": "2.1.6"
+    },
+    "KP030": {
+      "en": "distinction between the shift in the demand or supply curve and the movement along these curves",
+      "cn": "需求或供给曲线整体移动与沿曲线移动的区别",
+      "page": 17,
+      "syllabusRef": "2.1.7"
+    },
+    "KP031": {
+      "en": "definition of price elasticity, income elasticity and cross elasticity of demand (PED, YED, XED)",
+      "cn": "需求价格弹性、收入弹性和交叉弹性的定义（PED、YED、XED）",
+      "page": 17,
+      "syllabusRef": "2.2.1"
+    },
+    "KP032": {
+      "en": "formulae for and calculation of price elasticity, income elasticity and cross elasticity of demand",
+      "cn": "需求价格弹性、收入弹性和交叉弹性的公式与计算",
+      "page": 17,
+      "syllabusRef": "2.2.2"
+    },
+    "KP033": {
+      "en": "significance of relative percentage changes, the size and sign of the coefficient of: • price elasticity of demand • income elasticity of demand • cross elasticity of demand",
+      "cn": "相对百分比变动以及 PED、YED、XED 系数大小和正负号的意义",
+      "page": 17,
+      "syllabusRef": "2.2.3"
+    },
+    "KP034": {
+      "en": "descriptions of elasticity values: perfectly elastic, (highly) elastic, unitary elasticity, (highly) inelastic, perfectly inelastic",
+      "cn": "弹性取值的描述：完全弹性、富有弹性、单位弹性、缺乏弹性、完全无弹性",
+      "page": 17,
+      "syllabusRef": "2.2.4"
+    },
+    "KP035": {
+      "en": "variation in price elasticity of demand along the length of a straight-line demand curve",
+      "cn": "沿直线需求曲线的需求价格弹性如何变化",
+      "page": 17,
+      "syllabusRef": "2.2.5"
+    },
+    "KP036": {
+      "en": "factors affecting: • price elasticity of demand • income elasticity of demand • cross elasticity of demand",
+      "cn": "影响需求价格弹性、收入弹性和交叉弹性的因素",
+      "page": 17,
+      "syllabusRef": "2.2.6"
+    },
+    "KP037": {
+      "en": "relationship between price elasticity of demand and total expenditure on a product",
+      "cn": "需求价格弹性与某产品总支出的关系",
+      "page": 17,
+      "syllabusRef": "2.2.7"
+    },
+    "KP038": {
+      "en": "implications for decision-making of price elasticity, income elasticity and cross elasticity of demand",
+      "cn": "需求价格弹性、收入弹性和交叉弹性对决策的启示",
+      "page": 17,
+      "syllabusRef": "2.2.8"
+    },
+    "KP039": {
+      "en": "definition of price elasticity of supply (PES)",
+      "cn": "供给价格弹性（PES）的定义",
+      "page": 18,
+      "syllabusRef": "2.3.1"
+    },
+    "KP040": {
+      "en": "formula for and calculation of price elasticity of supply",
+      "cn": "供给价格弹性的公式与计算",
+      "page": 18,
+      "syllabusRef": "2.3.2"
+    },
+    "KP041": {
+      "en": "significance of relative percentage changes, the size and sign of the coefficient of price elasticity of supply",
+      "cn": "相对百分比变动以及供给价格弹性系数大小和正负号的意义",
+      "page": 18,
+      "syllabusRef": "2.3.3"
+    },
+    "KP042": {
+      "en": "factors affecting price elasticity of supply",
+      "cn": "影响供给价格弹性的因素",
+      "page": 18,
+      "syllabusRef": "2.3.4"
+    },
+    "KP043": {
+      "en": "implications for speed and ease with which firms react to changed market conditions",
+      "cn": "企业应对市场条件变化的速度和难易程度",
+      "page": 18,
+      "syllabusRef": "2.3.5"
+    },
+    "KP044": {
+      "en": "definition of market equilibrium and disequilibrium",
+      "cn": "市场均衡与非均衡的定义",
+      "page": 18,
+      "syllabusRef": "2.4.1"
+    },
+    "KP045": {
+      "en": "effects of shifts in demand and supply curves on equilibrium price and quantity",
+      "cn": "需求和供给曲线移动对均衡价格与均衡数量的影响",
+      "page": 18,
+      "syllabusRef": "2.4.2"
+    },
+    "KP046": {
+      "en": "relationships between different markets: • joint demand (complements) • alternative demand (substitutes) • derived demand • joint supply",
+      "cn": "不同市场之间的关系：联合需求（互补品）、替代需求（替代品）、派生需求、联合供给",
+      "page": 18,
+      "syllabusRef": "2.4.3"
+    },
+    "KP047": {
+      "en": "functions of price in resource allocation; rationing, signalling (transmission of preferences) and incentivising",
+      "cn": "价格在资源配置中的作用：配给、传递信号（反映偏好）和提供激励",
+      "page": 18,
+      "syllabusRef": "2.4.4"
+    },
+    "KP048": {
+      "en": "meaning and significance of consumer surplus",
+      "cn": "消费者剩余的含义与意义",
+      "page": 18,
+      "syllabusRef": "2.5.1"
+    },
+    "KP049": {
+      "en": "meaning and significance of producer surplus",
+      "cn": "生产者剩余的含义与意义",
+      "page": 18,
+      "syllabusRef": "2.5.2"
+    },
+    "KP050": {
+      "en": "causes of changes in consumer and producer surplus",
+      "cn": "消费者剩余与生产者剩余发生变化的原因",
+      "page": 18,
+      "syllabusRef": "2.5.3"
+    },
+    "KP051": {
+      "en": "significance of price elasticity of demand and of supply in determining the extent of these changes",
+      "cn": "需求与供给价格弹性如何决定这些剩余变化的幅度",
+      "page": 18,
+      "syllabusRef": "2.5.4"
+    },
+    "KP052": {
+      "en": "addressing the non-provision of public goods",
+      "cn": "解决公共物品供给缺失的问题",
+      "page": 18,
+      "syllabusRef": "3.1.1"
+    },
+    "KP053": {
+      "en": "addressing the over-consumption of demerit goods and the under-consumption of merit goods",
+      "cn": "解决劣值品过度消费与优值品消费不足的问题",
+      "page": 18,
+      "syllabusRef": "3.1.2"
+    },
+    "KP054": {
+      "en": "controlling prices in markets",
+      "cn": "对市场价格进行管制",
+      "page": 18,
+      "syllabusRef": "3.1.3"
+    },
+    "KP055": {
+      "en": "impact and incidence of specific indirect taxes",
+      "cn": "从量间接税的影响与税负归宿",
+      "page": 19,
+      "syllabusRef": "3.2.1"
+    },
+    "KP056": {
+      "en": "impact and incidence of subsidies",
+      "cn": "补贴的影响与补贴利益的归属",
+      "page": 19,
+      "syllabusRef": "3.2.2"
+    },
+    "KP057": {
+      "en": "direct provision of goods and services",
+      "cn": "政府直接提供商品与服务",
+      "page": 19,
+      "syllabusRef": "3.2.3"
+    },
+    "KP058": {
+      "en": "maximum and minimum prices",
+      "cn": "最高限价与最低限价",
+      "page": 19,
+      "syllabusRef": "3.2.4"
+    },
+    "KP059": {
+      "en": "buffer stock schemes",
+      "cn": "缓冲存货计划",
+      "page": 19,
+      "syllabusRef": "3.2.5"
+    },
+    "KP060": {
+      "en": "provision of information",
+      "cn": "提供信息",
+      "page": 19,
+      "syllabusRef": "3.2.6"
+    },
+    "KP061": {
+      "en": "difference between income as a flow concept and wealth as a stock concept",
+      "cn": "收入这一流量概念与财富这一存量概念的区别",
+      "page": 19,
+      "syllabusRef": "3.3.1"
+    },
+    "KP062": {
+      "en": "measuring income and wealth inequality: • Gini coefficient (calculation not required)",
+      "cn": "衡量收入与财富不平等：基尼系数（不要求计算）",
+      "page": 19,
+      "syllabusRef": "3.3.2"
+    },
+    "KP063": {
+      "en": "economic reasons for inequality of income and wealth",
+      "cn": "收入与财富不平等的经济原因",
+      "page": 19,
+      "syllabusRef": "3.3.3"
+    },
+    "KP064": {
+      "en": "policies to redistribute income and wealth: • minimum wage • transfer payments • progressive income taxes, inheritance and capital taxes • state provision of essential goods and services",
+      "cn": "再分配收入与财富的政策：最低工资、转移支付、累进所得税、遗产税和资本税，以及政府提供基本商品与服务",
+      "page": 19,
+      "syllabusRef": "3.3.4"
+    },
+    "KP065": {
+      "en": "meaning of national income",
+      "cn": "国民收入的含义",
+      "page": 19,
+      "syllabusRef": "4.1.1"
+    },
+    "KP066": {
+      "en": "measurement of national income: • Gross Domestic Product (GDP) • Gross National Income (GNI) • Net National Income (NNI)",
+      "cn": "国民收入的衡量：国内生产总值（GDP）、国民总收入（GNI）、国民净收入（NNI）",
+      "page": 19,
+      "syllabusRef": "4.1.2"
+    },
+    "KP067": {
+      "en": "adjustment of measures from market prices to basic prices",
+      "cn": "将按市场价格计算的指标调整为按基本价格计算",
+      "page": 19,
+      "syllabusRef": "4.1.3"
+    },
+    "KP068": {
+      "en": "adjustment of measures from gross values to net values",
+      "cn": "将总值指标调整为净值指标",
+      "page": 19,
+      "syllabusRef": "4.1.4"
+    },
+    "KP069": {
+      "en": "circular flow of income in a closed economy and an open economy: the flow of income between households, firms and government and the international economy",
+      "cn": "封闭与开放经济中的收入循环：家庭、企业、政府及国际经济之间的收入流动",
+      "page": 20,
+      "syllabusRef": "4.2.1"
+    },
+    "KP070": {
+      "en": "injections and leakages (multiplier not required)",
+      "cn": "收入循环中的注入与漏出（不要求乘数）",
+      "page": 20,
+      "syllabusRef": "4.2.2"
+    },
+    "KP071": {
+      "en": "equilibrium and disequilibrium (marginal and average propensities not required)",
+      "cn": "收入循环中的均衡与非均衡（不要求边际和平均倾向）",
+      "page": 20,
+      "syllabusRef": "4.2.3"
+    },
+    "KP072": {
+      "en": "definition of Aggregate Demand (AD)",
+      "cn": "总需求（AD）的定义",
+      "page": 20,
+      "syllabusRef": "4.3.1"
+    },
+    "KP073": {
+      "en": "components of AD and their meanings: AD = C + I + G + (X – M)",
+      "cn": "总需求的构成及含义：AD = C + I + G + (X − M)",
+      "page": 20,
+      "syllabusRef": "4.3.2"
+    },
+    "KP074": {
+      "en": "determinants of AD (detailed knowledge of the components of AD is not required)",
+      "cn": "总需求的决定因素（不要求详细掌握各组成部分）",
+      "page": 20,
+      "syllabusRef": "4.3.3"
+    },
+    "KP075": {
+      "en": "shape of the AD curve (downward sloping)",
+      "cn": "总需求曲线的形状：向下倾斜",
+      "page": 20,
+      "syllabusRef": "4.3.4"
+    },
+    "KP076": {
+      "en": "causes of a shift in the AD curve",
+      "cn": "总需求曲线移动的原因",
+      "page": 20,
+      "syllabusRef": "4.3.5"
+    },
+    "KP077": {
+      "en": "definition of Aggregate Supply (AS)",
+      "cn": "总供给（AS）的定义",
+      "page": 20,
+      "syllabusRef": "4.3.6"
+    },
+    "KP078": {
+      "en": "determinants of AS",
+      "cn": "总供给的决定因素",
+      "page": 20,
+      "syllabusRef": "4.3.7"
+    },
+    "KP079": {
+      "en": "shape of the AS curve in the short run (SRAS, upward sloping line or sweeping curve) and the long run (LRAS, either a vertical line or in three sections – highly elastic, upward sloping, vertical)",
+      "cn": "短期总供给（SRAS）的形状：向上倾斜的直线或曲线；长期总供给（LRAS）：垂直线，或依次为高弹性、向上倾斜和垂直的三段曲线",
+      "page": 20,
+      "syllabusRef": "4.3.8"
+    },
+    "KP080": {
+      "en": "causes of a shift in the AS curve in the short run (SRAS) and in the long run (LRAS)",
+      "cn": "短期与长期总供给曲线移动的原因",
+      "page": 20,
+      "syllabusRef": "4.3.9"
+    },
+    "KP081": {
+      "en": "distinction between a movement along and a shift in AD and AS",
+      "cn": "沿总需求／总供给曲线移动与曲线整体移动的区别",
+      "page": 20,
+      "syllabusRef": "4.3.10"
+    },
+    "KP082": {
+      "en": "establishment of equilibrium in the AD/AS model and the determination of the level of real output, the price level and employment",
+      "cn": "AD/AS 模型中均衡的形成，以及实际产出、物价水平和就业水平的决定",
+      "page": 20,
+      "syllabusRef": "4.3.11"
+    },
+    "KP083": {
+      "en": "effects of shifts in the AD curve and the AS curve on the level of real output, the price level and employment",
+      "cn": "AD 与 AS 曲线移动对实际产出、物价水平和就业水平的影响",
+      "page": 20,
+      "syllabusRef": "4.3.12"
+    },
+    "KP084": {
+      "en": "meaning of economic growth",
+      "cn": "经济增长的含义",
+      "page": 20,
+      "syllabusRef": "4.4.1"
+    },
+    "KP085": {
+      "en": "measurement of economic growth",
+      "cn": "经济增长的衡量",
+      "page": 20,
+      "syllabusRef": "4.4.2"
+    },
+    "KP086": {
+      "en": "distinction between growth in nominal GDP and real GDP",
+      "cn": "名义 GDP 增长与实际 GDP 增长的区别",
+      "page": 20,
+      "syllabusRef": "4.4.3"
+    },
+    "KP087": {
+      "en": "causes of economic growth",
+      "cn": "经济增长的原因",
+      "page": 20,
+      "syllabusRef": "4.4.4"
+    },
+    "KP088": {
+      "en": "consequences of economic growth",
+      "cn": "经济增长的后果",
+      "page": 20,
+      "syllabusRef": "4.4.5"
+    },
+    "KP089": {
+      "en": "meaning of unemployment",
+      "cn": "失业的含义",
+      "page": 20,
+      "syllabusRef": "4.5.1"
+    },
+    "KP090": {
+      "en": "measures of unemployment, with reference to possible difficulties in measurement",
+      "cn": "失业的衡量方法及可能遇到的衡量困难",
+      "page": 20,
+      "syllabusRef": "4.5.2"
+    },
+    "KP091": {
+      "en": "causes and types of unemployment: frictional, structural, cyclical, seasonal and technological",
+      "cn": "失业的原因与类型：摩擦性、结构性、周期性、季节性和技术性失业",
+      "page": 20,
+      "syllabusRef": "4.5.3"
+    },
+    "KP092": {
+      "en": "consequences of unemployment",
+      "cn": "失业的后果",
+      "page": 20,
+      "syllabusRef": "4.5.4"
+    },
+    "KP093": {
+      "en": "definition of inflation, deflation and disinflation",
+      "cn": "通货膨胀、通货紧缩与通胀放缓的定义",
+      "page": 21,
+      "syllabusRef": "4.6.1"
+    },
+    "KP094": {
+      "en": "measurement of changes in the price level: • consumer price index (CPI) • possible difficulties in measurement",
+      "cn": "物价水平变动的衡量：消费者价格指数（CPI）及可能遇到的衡量困难",
+      "page": 21,
+      "syllabusRef": "4.6.2"
+    },
+    "KP095": {
+      "en": "distinction between money values (nominal) and real data",
+      "cn": "货币金额（名义数值）与实际数值的区别",
+      "page": 21,
+      "syllabusRef": "4.6.3"
+    },
+    "KP096": {
+      "en": "causes of inflation: cost-push and demand-pull inflation",
+      "cn": "通胀的原因：成本推动型与需求拉动型通胀",
+      "page": 21,
+      "syllabusRef": "4.6.4"
+    },
+    "KP097": {
+      "en": "consequences of inflation",
+      "cn": "通胀的后果",
+      "page": 21,
+      "syllabusRef": "4.6.5"
+    },
+    "KP098": {
+      "en": "use of government policy to achieve macroeconomic objectives: price stability, low unemployment, economic growth (policy conflicts and trade-offs are not required)",
+      "cn": "运用政府政策实现物价稳定、低失业和经济增长等宏观目标（不要求政策冲突和权衡）",
+      "page": 21,
+      "syllabusRef": "5.1.1"
+    },
+    "KP099": {
+      "en": "meaning of government budget",
+      "cn": "政府预算的含义",
+      "page": 21,
+      "syllabusRef": "5.2.1"
+    },
+    "KP100": {
+      "en": "distinction between a government budget deficit and a government budget surplus",
+      "cn": "政府预算赤字与预算盈余的区别",
+      "page": 21,
+      "syllabusRef": "5.2.2"
+    },
+    "KP101": {
+      "en": "meaning and significance of the national debt",
+      "cn": "国债的含义与意义",
+      "page": 21,
+      "syllabusRef": "5.2.3"
+    },
+    "KP102": {
+      "en": "taxation: • types of taxes: direct/indirect, progressive/regressive/proportional • rates of tax: marginal and average rates of taxation (mrt, art) • reasons for taxation",
+      "cn": "税收：直接税／间接税，累进税／累退税／比例税；边际与平均税率（mrt、art）；征税的原因",
+      "page": 21,
+      "syllabusRef": "5.2.4"
+    },
+    "KP103": {
+      "en": "government spending: • types of spending: capital (investment) and current • reasons for government spending",
+      "cn": "政府支出：资本（投资）支出与经常性支出；政府支出的原因",
+      "page": 21,
+      "syllabusRef": "5.2.5"
+    },
+    "KP104": {
+      "en": "distinction between expansionary and contractionary fiscal policy",
+      "cn": "扩张性与紧缩性财政政策的区别",
+      "page": 21,
+      "syllabusRef": "5.2.6"
+    },
+    "KP105": {
+      "en": "AD/AS analysis of the impact of expansionary and contractionary fiscal policy on the equilibrium level of national income and the level of real output, the price level and employment",
+      "cn": "用 AD/AS 分析扩张性与紧缩性财政政策对均衡国民收入、实际产出、物价水平和就业水平的影响",
+      "page": 21,
+      "syllabusRef": "5.2.7"
+    },
+    "KP106": {
+      "en": "definition of monetary policy",
+      "cn": "货币政策的定义",
+      "page": 22,
+      "syllabusRef": "5.3.1"
+    },
+    "KP107": {
+      "en": "tools of monetary policy: interest rates, money supply and credit regulations",
+      "cn": "货币政策工具：利率、货币供给与信贷管制",
+      "page": 22,
+      "syllabusRef": "5.3.2"
+    },
+    "KP108": {
+      "en": "distinction between expansionary and contractionary monetary policy",
+      "cn": "扩张性与紧缩性货币政策的区别",
+      "page": 22,
+      "syllabusRef": "5.3.3"
+    },
+    "KP109": {
+      "en": "AD/AS analysis of the impact of expansionary and contractionary monetary policy on the equilibrium national income and the level of real output, the price level and employment",
+      "cn": "用 AD/AS 分析扩张性与紧缩性货币政策对均衡国民收入、实际产出、物价水平和就业水平的影响",
+      "page": 22,
+      "syllabusRef": "5.3.4"
+    },
+    "KP110": {
+      "en": "meaning of supply-side policy, in terms of its effect on LRAS curves",
+      "cn": "从对 LRAS 曲线的影响理解供给侧政策的含义",
+      "page": 22,
+      "syllabusRef": "5.4.1"
+    },
+    "KP111": {
+      "en": "objectives of supply-side policy: increasing productivity and productive capacity",
+      "cn": "供给侧政策的目标：提高生产率与生产能力",
+      "page": 22,
+      "syllabusRef": "5.4.2"
+    },
+    "KP112": {
+      "en": "tools of supply-side policy, for example training, infrastructure development, support for technological improvement",
+      "cn": "供给侧政策工具，例如培训、基础设施建设和支持技术改进",
+      "page": 22,
+      "syllabusRef": "5.4.3"
+    },
+    "KP113": {
+      "en": "AD/AS analysis of the impact of supply-side policy on the equilibrium national income and the level of real output, the price level and employment",
+      "cn": "用 AD/AS 分析供给侧政策对均衡国民收入、实际产出、物价水平和就业水平的影响",
+      "page": 22,
+      "syllabusRef": "5.4.4"
+    },
+    "KP114": {
+      "en": "distinction between absolute and comparative advantage",
+      "cn": "绝对优势与比较优势的区别",
+      "page": 22,
+      "syllabusRef": "6.1.1"
+    },
+    "KP115": {
+      "en": "benefits of specialisation and free trade (trade liberalisation), including the trading possibility curve",
+      "cn": "专业化与自由贸易（贸易自由化）的好处，包括贸易可能性曲线",
+      "page": 22,
+      "syllabusRef": "6.1.2"
+    },
+    "KP116": {
+      "en": "exports, imports and the terms of trade: • measurement of the terms of trade • causes of changes in the terms of trade • impact of changes in the terms of trade",
+      "cn": "出口、进口与贸易条件：贸易条件的衡量、变动原因及影响",
+      "page": 22,
+      "syllabusRef": "6.1.3"
+    },
+    "KP117": {
+      "en": "limitations of the theories of absolute and comparative advantage",
+      "cn": "绝对优势与比较优势理论的局限",
+      "page": 22,
+      "syllabusRef": "6.1.4"
+    },
+    "KP118": {
+      "en": "meaning of protectionism in the context of international trade",
+      "cn": "国际贸易中保护主义的含义",
+      "page": 22,
+      "syllabusRef": "6.2.1"
+    },
+    "KP119": {
+      "en": "different tools of protection and their impact: • tariffs • import quotas • export subsidies • embargoes • excessive administrative burdens (‘red tape’)",
+      "cn": "不同贸易保护工具及其影响：关税、进口配额、出口补贴、禁运及过度行政程序（“繁文缛节”）",
+      "page": 22,
+      "syllabusRef": "6.2.2"
+    },
+    "KP120": {
+      "en": "arguments for and against protectionism",
+      "cn": "支持与反对贸易保护主义的论据",
+      "page": 22,
+      "syllabusRef": "6.2.3"
+    },
+    "KP121": {
+      "en": "components of the current account of the balance of payments: • current account: trade in goods, trade in services, primary income and secondary income • definition of balance and imbalances (deficit and surplus) in the current account of the balance of payments",
+      "cn": "国际收支经常账户的构成：货物贸易、服务贸易、初次收入和二次收入；经常账户平衡及失衡（赤字与盈余）的定义",
+      "page": 23,
+      "syllabusRef": "6.3.1"
+    },
+    "KP122": {
+      "en": "calculation of: • balance of trade in goods • balance of trade in services • balance of trade in goods and services • current account balance (CAB)",
+      "cn": "计算货物贸易差额、服务贸易差额、货物与服务贸易差额及经常账户余额（CAB）",
+      "page": 23,
+      "syllabusRef": "6.3.2"
+    },
+    "KP123": {
+      "en": "causes of imbalances in the current account of the balance of payments",
+      "cn": "国际收支经常账户失衡的原因",
+      "page": 23,
+      "syllabusRef": "6.3.3"
+    },
+    "KP124": {
+      "en": "consequences of imbalances in the current account of the balance of payments for the domestic and external economy",
+      "cn": "经常账户失衡对国内经济和对外经济的影响",
+      "page": 23,
+      "syllabusRef": "6.3.4"
+    },
+    "KP125": {
+      "en": "definition of exchange rate",
+      "cn": "汇率的定义",
+      "page": 23,
+      "syllabusRef": "6.4.1"
+    },
+    "KP126": {
+      "en": "determination of a floating exchange rate",
+      "cn": "浮动汇率的决定",
+      "page": 23,
+      "syllabusRef": "6.4.2"
+    },
+    "KP127": {
+      "en": "distinction between depreciation and appreciation of a floating exchange rate",
+      "cn": "浮动汇率贬值与升值的区别",
+      "page": 23,
+      "syllabusRef": "6.4.3"
+    },
+    "KP128": {
+      "en": "causes of changes in a floating exchange rate: demand and supply of the currency",
+      "cn": "浮动汇率变动的原因：货币的需求与供给",
+      "page": 23,
+      "syllabusRef": "6.4.4"
+    },
+    "KP129": {
+      "en": "AD/AS analysis of the impact of exchange rate changes on the domestic economy’s equilibrium national income and the level of real output, the price level and employment",
+      "cn": "用 AD/AS 分析汇率变动对本国均衡国民收入、实际产出、物价水平和就业水平的影响",
+      "page": 23,
+      "syllabusRef": "6.4.5"
+    },
+    "KP130": {
+      "en": "government policy objective of stability of the current account",
+      "cn": "政府维持经常账户稳定的政策目标",
+      "page": 23,
+      "syllabusRef": "6.5.1"
+    },
+    "KP131": {
+      "en": "effect of fiscal, monetary, supply-side and protectionist policies on the current account",
+      "cn": "财政政策、货币政策、供给侧政策和贸易保护政策对经常账户的影响",
+      "page": 23,
+      "syllabusRef": "6.5.2"
+    },
+    "9708-7.1": {
+      "syllabusRef": "7.1",
+      "cn": "效用",
+      "en": "Utility",
+      "page": 24
+    },
+    "9708-7.2": {
+      "syllabusRef": "7.2",
+      "cn": "无差异曲线与预算线",
+      "en": "Indifference curves and budget lines",
+      "page": 24
+    },
+    "9708-7.3": {
+      "syllabusRef": "7.3",
+      "cn": "效率与市场失灵",
+      "en": "Efficiency and market failure",
+      "page": 24
+    },
+    "9708-7.4": {
+      "syllabusRef": "7.4",
+      "cn": "私人成本、私人收益、外部性及社会成本和收益",
+      "en": "Private costs and benefits, externalities and social costs and benefits",
+      "page": 24
+    },
+    "9708-7.5": {
+      "syllabusRef": "7.5",
+      "cn": "成本、收益与利润；短期和长期生产",
+      "en": "Types of cost, revenue and profit, short-run and long-run production",
+      "page": 25
+    },
+    "9708-7.6": {
+      "syllabusRef": "7.6",
+      "cn": "市场结构",
+      "en": "Different market structures",
+      "page": 25
+    },
+    "9708-7.7": {
+      "syllabusRef": "7.7",
+      "cn": "企业增长与生存",
+      "en": "Growth and survival of firms",
+      "page": 26
+    },
+    "9708-7.8": {
+      "syllabusRef": "7.8",
+      "cn": "企业目标与政策",
+      "en": "Differing objectives and policies of firms",
+      "page": 27
+    },
+    "9708-8.1": {
+      "syllabusRef": "8.1",
+      "cn": "改善资源配置并纠正市场失灵的政策",
+      "en": "Government policies to achieve efficient resource allocation and correct market failure",
+      "page": 27
+    },
+    "9708-8.2": {
+      "syllabusRef": "8.2",
+      "cn": "公平和收入、财富再分配",
+      "en": "Equity and redistribution of income and wealth",
+      "page": 28
+    },
+    "9708-8.3": {
+      "syllabusRef": "8.3",
+      "cn": "劳动力市场与政府干预",
+      "en": "Labour market forces and government intervention",
+      "page": 28
+    },
+    "9708-9.1": {
+      "syllabusRef": "9.1",
+      "cn": "收入循环流",
+      "en": "The circular flow of income",
+      "page": 29
+    },
+    "9708-9.2": {
+      "syllabusRef": "9.2",
+      "cn": "经济增长与可持续性",
+      "en": "Economic growth and sustainability",
+      "page": 30
+    },
+    "9708-9.3": {
+      "syllabusRef": "9.3",
+      "cn": "就业与失业",
+      "en": "Employment/unemployment",
+      "page": 30
+    },
+    "9708-9.4": {
+      "syllabusRef": "9.4",
+      "cn": "货币与银行",
+      "en": "Money and banking",
+      "page": 31
+    },
+    "9708-10.1": {
+      "syllabusRef": "10.1",
+      "cn": "政府宏观经济政策目标",
+      "en": "Government macroeconomic policy objectives",
+      "page": 31
+    },
+    "9708-10.2": {
+      "syllabusRef": "10.2",
+      "cn": "宏观经济问题及其相互联系",
+      "en": "Links between macroeconomic problems and their interrelatedness",
+      "page": 31
+    },
+    "9708-10.3": {
+      "syllabusRef": "10.3",
+      "cn": "政策组合与目标实现",
+      "en": "Effectiveness of policy options to meet all macroeconomic objectives",
+      "page": 32
+    },
+    "9708-11.1": {
+      "syllabusRef": "11.1",
+      "cn": "国际收支失衡的纠正政策",
+      "en": "Policies to correct disequilibrium in the balance of payments",
+      "page": 32
+    },
+    "9708-11.2": {
+      "syllabusRef": "11.2",
+      "cn": "汇率",
+      "en": "Exchange rates",
+      "page": 32
+    },
+    "9708-11.3": {
+      "syllabusRef": "11.3",
+      "cn": "经济发展",
+      "en": "Economic development",
+      "page": 33
+    },
+    "9708-11.4": {
+      "syllabusRef": "11.4",
+      "cn": "不同发展水平国家的特点",
+      "en": "Characteristics of countries at different levels of development",
+      "page": 33
+    },
+    "9708-11.5": {
+      "syllabusRef": "11.5",
+      "cn": "不同发展水平国家之间的关系",
+      "en": "Relationship between countries at different levels of development",
+      "page": 34
+    },
+    "9708-11.6": {
+      "syllabusRef": "11.6",
+      "cn": "全球化",
+      "en": "Globalisation",
+      "page": 34
+    }
+  },
+  "chapters": {
+    "1": "基本经济概念与资源配置",
+    "2": "价格体系与微观经济",
+    "3": "政府微观经济干预",
+    "4": "宏观经济",
+    "5": "政府宏观经济干预",
+    "6": "国际经济问题",
+    "7": "价格体系与微观经济（A Level）",
+    "8": "政府微观经济干预（A Level）",
+    "9": "宏观经济（A Level）",
+    "10": "政府宏观经济干预（A Level）",
+    "11": "国际经济问题（A Level）"
+  }
+}

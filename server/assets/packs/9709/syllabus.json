@@ -1,0 +1,243 @@
+{
+  "source": "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
+  "translationNote": "章节级工作译名；页码指向 2026–2027 官方考纲。",
+  "chapters": {
+    "1": "纯数学 1",
+    "2": "纯数学 2",
+    "3": "纯数学 3",
+    "4": "力学",
+    "5": "概率与统计 1",
+    "6": "概率与统计 2"
+  },
+  "points": {
+    "1.1": {
+      "en": "Quadratics",
+      "cn": "二次式",
+      "page": 19,
+      "syllabusRef": "1.1"
+    },
+    "1.2": {
+      "en": "Functions",
+      "cn": "函数",
+      "page": 19,
+      "syllabusRef": "1.2"
+    },
+    "1.3": {
+      "en": "Coordinate geometry",
+      "cn": "坐标几何",
+      "page": 20,
+      "syllabusRef": "1.3"
+    },
+    "1.4": {
+      "en": "Circular measure",
+      "cn": "弧度制",
+      "page": 20,
+      "syllabusRef": "1.4"
+    },
+    "1.5": {
+      "en": "Trigonometry",
+      "cn": "三角学",
+      "page": 21,
+      "syllabusRef": "1.5"
+    },
+    "1.6": {
+      "en": "Series",
+      "cn": "数列与级数",
+      "page": 21,
+      "syllabusRef": "1.6"
+    },
+    "1.7": {
+      "en": "Differentiation",
+      "cn": "微分",
+      "page": 22,
+      "syllabusRef": "1.7"
+    },
+    "1.8": {
+      "en": "Integration",
+      "cn": "积分",
+      "page": 22,
+      "syllabusRef": "1.8"
+    },
+    "2.1": {
+      "en": "Algebra",
+      "cn": "代数",
+      "page": 23,
+      "syllabusRef": "2.1"
+    },
+    "2.2": {
+      "en": "Logarithmic and exponential functions",
+      "cn": "对数与指数函数",
+      "page": 23,
+      "syllabusRef": "2.2"
+    },
+    "2.3": {
+      "en": "Trigonometry",
+      "cn": "三角学",
+      "page": 24,
+      "syllabusRef": "2.3"
+    },
+    "2.4": {
+      "en": "Differentiation",
+      "cn": "微分",
+      "page": 24,
+      "syllabusRef": "2.4"
+    },
+    "2.5": {
+      "en": "Integration",
+      "cn": "积分",
+      "page": 25,
+      "syllabusRef": "2.5"
+    },
+    "2.6": {
+      "en": "Numerical solution of equations",
+      "cn": "方程的数值解",
+      "page": 25,
+      "syllabusRef": "2.6"
+    },
+    "3.1": {
+      "en": "Algebra",
+      "cn": "代数",
+      "page": 26,
+      "syllabusRef": "3.1"
+    },
+    "3.2": {
+      "en": "Logarithmic and exponential functions",
+      "cn": "对数与指数函数",
+      "page": 27,
+      "syllabusRef": "3.2"
+    },
+    "3.3": {
+      "en": "Trigonometry",
+      "cn": "三角学",
+      "page": 27,
+      "syllabusRef": "3.3"
+    },
+    "3.4": {
+      "en": "Differentiation",
+      "cn": "微分",
+      "page": 28,
+      "syllabusRef": "3.4"
+    },
+    "3.5": {
+      "en": "Integration",
+      "cn": "积分",
+      "page": 28,
+      "syllabusRef": "3.5"
+    },
+    "3.6": {
+      "en": "Numerical solution of equations",
+      "cn": "方程的数值解",
+      "page": 29,
+      "syllabusRef": "3.6"
+    },
+    "3.7": {
+      "en": "Vectors",
+      "cn": "向量",
+      "page": 29,
+      "syllabusRef": "3.7"
+    },
+    "3.8": {
+      "en": "Differential equations",
+      "cn": "微分方程",
+      "page": 30,
+      "syllabusRef": "3.8"
+    },
+    "3.9": {
+      "en": "Complex numbers",
+      "cn": "复数",
+      "page": 30,
+      "syllabusRef": "3.9"
+    },
+    "4.1": {
+      "en": "Forces and equilibrium",
+      "cn": "力与平衡",
+      "page": 31,
+      "syllabusRef": "4.1"
+    },
+    "4.2": {
+      "en": "Kinematics of motion in a straight line",
+      "cn": "直线运动学",
+      "page": 32,
+      "syllabusRef": "4.2"
+    },
+    "4.3": {
+      "en": "Momentum",
+      "cn": "动量",
+      "page": 32,
+      "syllabusRef": "4.3"
+    },
+    "4.4": {
+      "en": "Newton’s laws of motion",
+      "cn": "牛顿运动定律",
+      "page": 33,
+      "syllabusRef": "4.4"
+    },
+    "4.5": {
+      "en": "Energy, work and power",
+      "cn": "能量、功与功率",
+      "page": 33,
+      "syllabusRef": "4.5"
+    },
+    "5.1": {
+      "en": "Representation of data",
+      "cn": "数据表示",
+      "page": 34,
+      "syllabusRef": "5.1"
+    },
+    "5.2": {
+      "en": "Permutations and combinations",
+      "cn": "排列与组合",
+      "page": 34,
+      "syllabusRef": "5.2"
+    },
+    "5.3": {
+      "en": "Probability",
+      "cn": "概率",
+      "page": 35,
+      "syllabusRef": "5.3"
+    },
+    "5.4": {
+      "en": "Discrete random variables",
+      "cn": "离散随机变量",
+      "page": 35,
+      "syllabusRef": "5.4"
+    },
+    "5.5": {
+      "en": "The normal distribution",
+      "cn": "正态分布",
+      "page": 36,
+      "syllabusRef": "5.5"
+    },
+    "6.1": {
+      "en": "The Poisson distribution",
+      "cn": "泊松分布",
+      "page": 37,
+      "syllabusRef": "6.1"
+    },
+    "6.2": {
+      "en": "Linear combinations of random variables",
+      "cn": "随机变量的线性组合",
+      "page": 37,
+      "syllabusRef": "6.2"
+    },
+    "6.3": {
+      "en": "Continuous random variables",
+      "cn": "连续随机变量",
+      "page": 38,
+      "syllabusRef": "6.3"
+    },
+    "6.4": {
+      "en": "Sampling and estimation",
+      "cn": "抽样与估计",
+      "page": 38,
+      "syllabusRef": "6.4"
+    },
+    "6.5": {
+      "en": "Hypothesis tests",
+      "cn": "假设检验",
+      "page": 39,
+      "syllabusRef": "6.5"
+    }
+  },
+  "sourceSha256": "8f9760322176c7e4a1c21d16d6f0c0b14ea89953e364c225bf6973fff6075764"
+}

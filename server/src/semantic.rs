@@ -1,22 +1,39 @@
-//! Compatibility with the original builtin-hybrid-v1 embeddings. This is retrieval, not an OCR model.
+//! Offline lexical search for the question bank, with a retained compatibility worker for old local indexes.
 use super::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::sync::LazyLock;
 pub fn embedding(query: &str) -> Vec<f32> {
-    let concepts: Vec<Vec<String>> =
-        serde_json::from_str(include_str!("../assets/concepts.json")).unwrap();
+    static CONCEPTS: std::sync::LazyLock<Vec<Vec<(String, Option<regex::Regex>)>>> =
+        std::sync::LazyLock::new(|| {
+            let raw: Vec<Vec<String>> =
+                serde_json::from_str(include_str!("../assets/concepts.json")).unwrap();
+            raw.into_iter()
+                .map(|group| {
+                    group
+                        .into_iter()
+                        .map(|term| {
+                            let t = term.to_lowercase();
+                            let matcher = t.is_ascii().then(|| {
+                                regex::Regex::new(&format!(
+                                    "(^|[^a-z0-9]){}([^a-z0-9]|$)",
+                                    regex::escape(&t)
+                                ))
+                                .unwrap()
+                            });
+                            (t, matcher)
+                        })
+                        .collect()
+                })
+                .collect()
+        });
     let mut vector = vec![0f32; 128];
     let lower = query.to_lowercase();
-    for (i, group) in concepts.iter().enumerate() {
-        let mut strength: f64 = 0.0;
-        for term in group {
-            let t = term.to_lowercase();
-            let matched = if term.is_ascii() {
-                regex::Regex::new(&format!("(^|[^a-z0-9]){}([^a-z0-9]|$)", regex::escape(&t)))
-                    .unwrap()
-                    .is_match(&lower)
-            } else {
-                lower.contains(&t)
-            };
+    for (i, group) in CONCEPTS.iter().enumerate() {
+        let mut strength: f64 = 0.;
+        for (term, matcher) in group {
+            let matched = matcher
+                .as_ref()
+                .map_or_else(|| lower.contains(term), |re| re.is_match(&lower));
             if matched {
                 strength += if term.chars().count() > 3 { 1.5 } else { 1.0 };
             }
@@ -60,96 +77,53 @@ pub fn embedding(query: &str) -> Vec<f32> {
     }
     vector
 }
-pub async fn search(app: &App, args: &Value) -> Result<Value, ApiError> {
-    let subject = args["subject"].as_str().unwrap_or("9708");
-    let query = args["query"].as_str().unwrap_or("").trim();
-    if query.len() > 4000 {
-        return Err(bad("检索语句过长"));
-    }
-    if query.is_empty() {
-        return Ok(json!({"query":query,"subject":subject,"total":0,"results":[]}));
-    }
-    let path = app
-        .root
-        .join("legacy-snapshots")
-        .join(format!("{subject}.sqlite"));
-    let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|_| err(StatusCode::SERVICE_UNAVAILABLE, "原题库向量快照尚未迁入"))?;
-    let (model,dims):(String,usize)=db.query_row("SELECT model_name,dimensions FROM question_embeddings GROUP BY model_name,dimensions ORDER BY count(*) DESC,model_name ASC LIMIT 1",[],|r|Ok((r.get(0)?,r.get(1)?))).map_err(internal)?;
-    let vector = if model == "builtin-hybrid-v1" {
-        embedding(query)
-    } else {
-        return Err(err(StatusCode::SERVICE_UNAVAILABLE,format!("本题库使用 {model}；Rust 查询端尚未配置对应嵌入服务，未回退到不同向量空间。请使用保留的旧 Agent 服务。")));
-    };
-    if dims != vector.len() {
-        return Err(bad("查询向量与原题库维度不一致，无法可靠检索"));
-    }
-    let mut filters = if args["filters"].is_object() {
-        bank::from_json(&args["filters"])?
-    } else {
-        bank::Filters::new()
-    };
-    filters.insert("subject".into(), subject.into());
-    for key in ["paperType", "yearFrom", "yearTo"] {
-        if let Some(v) = args.get(key).filter(|v| !v.is_null()) {
-            filters.insert(
-                key.into(),
-                v.as_str()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| v.to_string()),
-            );
+pub(crate) fn exact_syllabus_ref(query: &str) -> bool {
+    static REF: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"^[0-9]+(?:\.[0-9]+){1,4}$").unwrap());
+    REF.is_match(query.trim())
+}
+
+pub(crate) fn lexical_query(query: &str) -> Vec<Vec<String>> {
+    static CONCEPTS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
+        serde_json::from_str(include_str!("../assets/bilingual-search.json"))
+            .expect("exam terminology")
+    });
+    static TOKENS: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"\p{Han}+|[a-z0-9]+(?:['’][a-z0-9]+)?").unwrap());
+    fn aliases(term: &str, concepts: &[Vec<String>]) -> Vec<String> {
+        let mut aliases = vec![term.to_owned()];
+        for group in concepts
+            .iter()
+            .filter(|g| g.iter().any(|item| item.eq_ignore_ascii_case(term)))
+        {
+            for item in group.iter().filter(|item| item.as_str() != term) {
+                let hits = item.to_lowercase();
+                if !aliases.contains(&hits) && aliases.len() < 10 {
+                    aliases.push(hits);
+                }
+            }
         }
+        aliases
     }
-    let qs = bank::selected(all_questions(app)?, &filters)?;
-    let by_id: HashMap<i64, &Value> = qs
-        .iter()
-        .filter_map(|q| {
-            q["legacy_metadata"]["question"]["question_id"]
-                .as_i64()
-                .map(|id| (id, q))
-        })
-        .collect();
-    let mut st=db.prepare("SELECT question_id,vector FROM question_embeddings WHERE model_name=?1 AND dimensions=?2 ORDER BY question_id").map_err(internal)?;
-    let rows = st
-        .query_map(params![model, dims], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?))
-        })
-        .map_err(internal)?;
-    let mut scored = Vec::new();
-    for r in rows {
-        let (id, bytes) = r.map_err(internal)?;
-        if !by_id.contains_key(&id) {
-            continue;
-        }
-        if bytes.len() != dims * 4 {
-            return Err(bad("题库中有无效维度的向量，请先核对向量库"));
-        }
-        let sim: f64 = bytes
-            .chunks_exact(4)
-            .zip(&vector)
-            .map(|(b, q)| f32::from_le_bytes(b.try_into().unwrap()) as f64 * (*q as f64))
-            .sum();
-        if sim >= 0.08 {
-            scored.push((id, sim));
-        }
+    let lower = query.trim().to_lowercase();
+    let exact = aliases(&lower, &CONCEPTS);
+    if exact.len() > 1 {
+        return vec![exact];
     }
-    scored.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let limit = args["limit"].as_u64().unwrap_or(10).clamp(1, 30) as usize;
-    let results: Vec<_> = scored
-        .into_iter()
-        .take(limit)
-        .map(|(id, sim)| {
-            let q = by_id[&id];
-            let mut item = crate::agent::question_result(q);
-            item["similarity"] = json!(sim);
-            item["matchScorePct"] = json!((sim * 100.0).round());
-            item["question"] = q.clone();
-            item
-        })
-        .collect();
-    Ok(
-        json!({"query":query,"subject":subject,"total":results.len(),"results":results,"engine":"rust","model":"builtin-hybrid-v1","notice":"本地双语概念与散列检索；不是 AI 识别模型或准确率。"}),
-    )
+    TOKENS
+        .find_iter(&lower)
+        .take(12)
+        .map(|m| aliases(m.as_str(), &CONCEPTS))
+        .collect()
+}
+
+pub(crate) fn english_match(term: &str) -> Option<String> {
+    let term = term.replace('’', "'");
+    if !term.is_ascii() || !term.bytes().any(|b| b.is_ascii_alphabetic()) {
+        return None;
+    }
+    // A quoted FTS5 phrase is an input value, never SQL syntax. Porter in the index handles morphology.
+    Some(format!("\"{}\"", term.replace('"', "\"\"")))
 }
 #[cfg(test)]
 mod tests {

@@ -4,13 +4,15 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 CARGO="$(command -v cargo || true)"
 if [[ -z "$CARGO" ]]; then
- export CARGO_HOME="$ROOT/.toolchain/cargo" RUSTUP_HOME="$ROOT/.toolchain/rustup"
- CARGO="$CARGO_HOME/bin/cargo"
+  export CARGO_HOME="$ROOT/.toolchain/cargo" RUSTUP_HOME="$ROOT/.toolchain/rustup"
+  CARGO="$CARGO_HOME/bin/cargo"
 fi
+export STUDY_PDFCRAFT_BIN="${STUDY_PDFCRAFT_BIN:-$ROOT/.toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal/pdfcraft-cli}"
+DEV_PYTHON="${PYTHON:-python3}"
 "$CARGO" test --locked --manifest-path server/Cargo.toml
 "$CARGO" build --locked --manifest-path server/Cargo.toml
-DEV_PYTHON="${PYTHON:-$ROOT/.venv/bin/python}"
-[[ -x "$DEV_PYTHON" ]] || DEV_PYTHON=python3
-"$DEV_PYTHON" -m unittest discover -s tests -v
+export ONEQUESTION_BIN="${ONEQUESTION_BIN:-${CARGO_TARGET_DIR:-$ROOT/server/target}/debug/onequestion-core}"
+"$DEV_PYTHON" tools/qpack_pipeline/test_qpack_pipeline.py -v
+"$DEV_PYTHON" tools/qpack_pipeline/test_print_layout.py -v
 npm --prefix web test
 npm --prefix web run build

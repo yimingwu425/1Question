@@ -9,7 +9,7 @@ pub struct PaperName {
     pub role: String,
 }
 pub fn identify_paper(filename: &str) -> Option<PaperName> {
-    let re = Regex::new(r"(?i)^(9702|9708)_([msw])(\d{2})_(qp|ms)_(\d{2})\.pdf$").unwrap();
+    let re = Regex::new(r"(?i)^([0-9]{4})_([msw])(\d{2})_(qp|ms)_(\d{2})\.pdf$").unwrap();
     let c = re.captures(filename)?;
     Some(PaperName {
         subject: c[1].to_string(),

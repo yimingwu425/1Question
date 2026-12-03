@@ -1,7 +1,8 @@
 //! Application geometry around the mature PdfCraft engine. Sources are never saved.
 use super::*;
 use printpdf::{
-    BuiltinFont, Mm, Op, ParsedFont, PdfDocument, PdfPage, PdfSaveOptions, Point, Pt, TextItem,
+    BuiltinFont, Color, Greyscale, Line, LinePoint, Mm, Op, ParsedFont, PdfDocument, PdfPage,
+    PdfSaveOptions, Point, Pt, TextItem,
 };
 use std::path::Path as FsPath;
 #[derive(Clone, Copy, Debug)]
@@ -160,6 +161,19 @@ pub async fn render_region(
     bbox: Rect,
     dest: &FsPath,
 ) -> Result<Value, ApiError> {
+    render_preview_region(app, path, page, bbox, dest, None).await
+}
+
+/// Render a crop whose box is measured in unrotated coordinates. The imported source's
+/// optional rotation is restored on the extracted page so the card shows the original reading direction.
+pub async fn render_preview_region(
+    app: &App,
+    path: &FsPath,
+    page: usize,
+    bbox: Rect,
+    dest: &FsPath,
+    display_rotation: Option<i64>,
+) -> Result<Value, ApiError> {
     let meta = info(app, path).await?;
     let dims = meta["pages"]
         .as_array()
@@ -168,6 +182,9 @@ pub async fn render_region(
         .get(page.wrapping_sub(1))
         .ok_or_else(|| bad("页码越界"))?;
     let rot = p["rotation"].as_i64().unwrap_or(0);
+    if display_rotation.is_some_and(|degrees| degrees != rot.rem_euclid(360)) {
+        return Err(bad("原卷旋转角度与题库坐标不符"));
+    }
     let (mut w, mut h) = (
         p["width"].as_f64().unwrap_or(0.),
         p["height"].as_f64().unwrap_or(0.),
@@ -197,12 +214,30 @@ pub async fn render_region(
         step("page_extract", json!({"doc":1,"pages":[page],"out":crop})),
     ]);
     pdf_engine::report(app, json!(steps)).await?;
+    let render_source = if let Some(degrees) = display_rotation.filter(|&d| d != 0) {
+        let oriented = tmp.path().join("oriented.pdf");
+        pdf_engine::report(
+            app,
+            json!([
+                step("doc_open", json!({"path":&crop})),
+                step(
+                    "page_rotate",
+                    json!({"doc":1,"pages":[1],"degrees":degrees})
+                ),
+                step("doc_save", json!({"doc":1,"path":&oriented,"full":true})),
+            ]),
+        )
+        .await?;
+        oriented
+    } else {
+        crop
+    };
     let dpi = (72. * (2400. / bbox.width().max(bbox.height())).min(2.)).min(144.);
     pdf_engine::run(
         app,
         &[
             "render".into(),
-            crop.into_os_string(),
+            render_source.into_os_string(),
             "--page".into(),
             "1".into(),
             "--dpi".into(),
@@ -252,6 +287,8 @@ pub struct Text {
     pub y: f32,
     pub size: f32,
     pub text: String,
+    gray: f32,
+    rule_to: Option<(f32, f32)>,
 }
 pub fn text(x: f32, y: f32, size: f32, s: impl ToString) -> Text {
     Text {
@@ -259,6 +296,21 @@ pub fn text(x: f32, y: f32, size: f32, s: impl ToString) -> Text {
         y,
         size,
         text: s.to_string(),
+        gray: 0.1,
+        rule_to: None,
+    }
+}
+pub fn gray_text(x: f32, y: f32, size: f32, gray: f32, s: impl ToString) -> Text {
+    Text {
+        gray,
+        ..text(x, y, size, s)
+    }
+}
+pub fn rule(x0: f32, y0: f32, x1: f32, y1: f32, width: f32, gray: f32) -> Text {
+    Text {
+        gray,
+        rule_to: Some((x1, y1)),
+        ..text(x0, y0, width, "")
     }
 }
 /// printpdf is used only for our headings/notes, never to reinterpret source art.
@@ -269,10 +321,7 @@ pub fn write_text_pdf(
     pages: &[Vec<Text>],
 ) -> Result<(), ApiError> {
     let mut doc = PdfDocument::new(title);
-    let needs_unicode = pages
-        .iter()
-        .flatten()
-        .any(|l| l.text.chars().any(|c| c as u32 > 255));
+    let needs_unicode = pages.iter().flatten().any(|l| !l.text.is_ascii());
     let font = if needs_unicode {
         let bytes = std::fs::read(
             app.root
@@ -298,10 +347,38 @@ pub fn write_text_pdf(
     for lines in pages {
         let mut ops = vec![];
         for l in lines {
+            if let Some((x1, y1)) = l.rule_to {
+                let points = [(l.x, l.y), (x1, y1)]
+                    .into_iter()
+                    .map(|(x, y)| LinePoint {
+                        p: Point {
+                            x: Pt(x),
+                            y: Pt(842. - y),
+                        },
+                        bezier: false,
+                    })
+                    .collect();
+                ops.extend([
+                    Op::SetOutlineColor {
+                        col: Color::Greyscale(Greyscale::new(l.gray, None)),
+                    },
+                    Op::SetOutlineThickness { pt: Pt(l.size) },
+                    Op::DrawLine {
+                        line: Line {
+                            points,
+                            is_closed: false,
+                        },
+                    },
+                ]);
+                continue;
+            }
             if l.text.is_empty() {
                 continue;
             }
             ops.extend([
+                Op::SetFillColor {
+                    col: Color::Greyscale(Greyscale::new(l.gray, None)),
+                },
                 Op::StartTextSection,
                 Op::SetTextCursor {
                     pos: Point {
@@ -566,7 +643,8 @@ impl Document {
 /// PdfCraft's PDF stamp uses the source MediaBox for its form boundary.
 /// Tighten our already-redacted working slice so outside white redaction fills
 /// cannot paint across headings or neighbouring slices when flattened.
-pub fn tighten_slice_media(path: &FsPath) -> Result<(), ApiError> {
+pub fn tighten_slice_media(path: &FsPath, rotation: i64) -> Result<(), ApiError> {
+    use lopdf::Object;
     let mut doc = lopdf::Document::load(path).map_err(internal)?;
     for (_, id) in doc.get_pages() {
         let raw = doc
@@ -579,8 +657,45 @@ pub fn tighten_slice_media(path: &FsPath) -> Result<(), ApiError> {
             lopdf::Object::Reference(id) => doc.get_object(id).map_err(internal)?.clone(),
             v => v,
         };
-        if crop.as_array().is_err() {
+        let vals = crop.as_array().map_err(internal)?;
+        if vals.len() != 4 {
             return Err(bad("裁片页面边界无效"));
+        }
+        let n = |i: usize| vals[i].as_float().map_err(internal);
+        let (x0, y0, x1, y1) = (n(0)?, n(1)?, n(2)?, n(3)?);
+        let rotation = rotation.rem_euclid(360);
+        if rotation != 0 {
+            // Custom stamps import a PDF form, not a page viewer. Flatten the
+            // crop's inherited /Rotate into a vector transform before stamping.
+            let matrix = match rotation {
+                90 => format!("0 -1 1 0 {} {}", -y0, x1),
+                180 => format!("-1 0 0 -1 {} {}", x1, y1),
+                270 => format!("0 1 -1 0 {} {}", y1, -x0),
+                _ => return Err(bad("原卷旋转角度无效")),
+            };
+            let (width, height) = if rotation % 180 == 0 {
+                (x1 - x0, y1 - y0)
+            } else {
+                (y1 - y0, x1 - x0)
+            };
+            if width <= 0. || height <= 0. {
+                return Err(bad("裁片页面边界无效"));
+            }
+            let old = doc.get_page_content(id).map_err(internal)?;
+            let mut stream = format!("q\n{matrix} cm\n").into_bytes();
+            stream.extend(old);
+            stream.extend(b"\nQ\n");
+            let oid = doc.add_object(lopdf::Stream::new(lopdf::Dictionary::new(), stream));
+            let dict = doc
+                .get_object_mut(id)
+                .and_then(|v| v.as_dict_mut())
+                .map_err(internal)?;
+            let rect = Object::Array(vec![0.into(), 0.into(), width.into(), height.into()]);
+            dict.set("Contents", oid);
+            dict.set("MediaBox", rect.clone());
+            dict.set("CropBox", rect);
+            dict.set("Rotate", 0);
+            continue;
         }
         doc.get_object_mut(id)
             .and_then(|v| v.as_dict_mut())

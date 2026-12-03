@@ -1,45 +1,148 @@
 // @vitest-environment jsdom
 import React from 'react';
-import {test,expect,vi,afterEach} from 'vitest';
-import {render,screen,fireEvent,cleanup,waitFor} from '@testing-library/react';
-import {BankView} from './BankView';
-import {request} from './api';
-vi.mock('./api',async()=>({...await vi.importActual<typeof import('./api')>('./api'),request:vi.fn()}));
-afterEach(()=>{cleanup();vi.clearAllMocks()});
-test('loads persisted selections and saves an added question without losing their order',async()=>{
- const a={id:'9702:1',subject:'9702',source:'p',question_no:'31',title:'Question 31',text:'oil droplets from adjacent question',qp_pages:[14],kind:'real' as const};
- const b={...a,id:'9702:2',question_no:'32',title:'Question 32'};
- let selected=[a];
- vi.mocked(request).mockImplementation(async(path,options)=>{
-  if(path.startsWith('/api/filter-options'))return {paperIds:['p'],years:['2025'],seasons:['w'],components:['12'],variants:['2'],topics:[],subtopics:[],tags:[]} as never;
-  if(path.startsWith('/api/questions?'))return {questions:[a,b],total:2} as never;
-  if(path.startsWith('/api/basket?'))return {questions:path.endsWith('9702')?selected:[]} as never;
-  if(options?.method==='PUT'){const ids=JSON.parse(options.body as string).ids;selected=ids.map((id:string)=>[a,b].find(q=>q.id===id));return {saved:true} as never;}
-  throw Error('unexpected endpoint');
- });
- const props={subject:'9702',query:'',onSubject:vi.fn(),onQuery:vi.fn(),onOpen:vi.fn()};
- const first=render(<BankView {...props}/>);
- expect(await screen.findByText('Question 31')).toBeTruthy();expect(screen.queryByText(/oil droplets/)).toBeNull();
- await waitFor(()=>expect((screen.getByRole('button',{name:'加入试卷篮 Question 32'}) as HTMLButtonElement).disabled).toBe(false));
- fireEvent.click(screen.getByRole('button',{name:'加入试卷篮 Question 32'}));
- await waitFor(()=>expect(selected.map(q=>q.id)).toEqual(['9702:1','9702:2']));
- first.unmount();render(<BankView {...props}/>);fireEvent.click(screen.getByRole('button',{name:/^试卷篮 / }));
- expect(await screen.findByText('2 道题 · 0 分')).toBeTruthy();
- fireEvent.click(screen.getByRole('button',{name:'上移 9702:2'}));
- await waitFor(()=>expect(selected.map(q=>q.id)).toEqual(['9702:2','9702:1']));
+import { test, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { BankView } from './BankView';
+import { request } from './api';
+vi.mock('./api', async () => ({
+  ...(await vi.importActual<typeof import('./api')>('./api')),
+  request: vi.fn(),
+}));
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
 });
-test('semantic retrieval sends the visible structured filters to the original-vector engine',async()=>{
- const q={id:'9702:1',subject:'9702',text:'',source:'p',question_no:'31',title:'A circuit',qp_pages:[14]};
- vi.mocked(request).mockImplementation(async(path)=>{
-  if(path.startsWith('/api/filter-options'))return {paperIds:[],years:[],seasons:[],components:[],variants:[],topics:[],subtopics:[],tags:[]} as never;
-  if(path.startsWith('/api/basket'))return {questions:[]} as never;
-  if(path==='/api/agent/tools')return {results:[{question:q}],total:1} as never;
-  return {questions:[q],total:1} as never;
- });
- render(<BankView subject="9702" query="内阻" onSubject={vi.fn()} onQuery={vi.fn()} onOpen={vi.fn()}/>);
- fireEvent.change(screen.getByLabelText('搜索方式'),{target:{value:'semantic'}});
- fireEvent.click(screen.getByRole('button',{name:'高级筛选'}));
- fireEvent.change(screen.getByLabelText('最高分值'),{target:{value:'2'}});
- await waitFor(()=>expect(vi.mocked(request).mock.calls.some(([path,o])=>path==='/api/agent/tools'&&JSON.parse(o!.body as string).arguments.filters.marksMax==='2')).toBe(true));
- expect(await screen.findByText('A circuit')).toBeTruthy();
+test('loads persisted selections and saves an added question without losing their order', async () => {
+  const a = {
+    id: '9702:1',
+    subject: '9702',
+    source: 'p',
+    question_no: '31',
+    title: 'Question 31',
+    text: 'oil droplets from adjacent question',
+    qp_pages: [14],
+    kind: 'real' as const,
+  };
+  const b = { ...a, id: '9702:2', question_no: '32', title: 'Question 32' };
+  let selected = [a];
+  vi.mocked(request).mockImplementation(async (path, options) => {
+    if (path.startsWith('/api/filter-options'))
+      return {
+        paperIds: ['p'],
+        years: ['2025'],
+        seasons: ['w'],
+        components: ['12'],
+        variants: ['2'],
+        topics: [],
+        subtopics: [],
+        tags: [],
+      } as never;
+    if (path.startsWith('/api/questions?')) return { questions: [a, b], total: 2 } as never;
+    if (path.startsWith('/api/basket?'))
+      return { questions: path.endsWith('9702') ? selected : [] } as never;
+    if (options?.method === 'PUT') {
+      const ids = JSON.parse(options.body as string).ids;
+      selected = ids.map((id: string) => [a, b].find((q) => q.id === id));
+      return { saved: true } as never;
+    }
+    throw Error('unexpected endpoint');
+  });
+  const props = {
+    subject: '9702',
+    query: '',
+    onSubject: vi.fn(),
+    onQuery: vi.fn(),
+    onOpen: vi.fn(),
+  };
+  const first = render(<BankView {...props} />);
+  expect(await screen.findByText('Question 31')).toBeTruthy();
+  expect(screen.queryByText(/oil droplets/)).toBeNull();
+  await waitFor(() =>
+    expect(
+      (screen.getByRole('button', { name: '加入试卷篮 Question 32' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false),
+  );
+  fireEvent.click(screen.getByRole('button', { name: '加入试卷篮 Question 32' }));
+  await waitFor(() => expect(selected.map((q) => q.id)).toEqual(['9702:1', '9702:2']));
+  first.unmount();
+  render(<BankView {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: /^试卷篮 / }));
+  expect(await screen.findByText('2 道题 · 0 分')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '上移 9702:2' }));
+  await waitFor(() => expect(selected.map((q) => q.id)).toEqual(['9702:2', '9702:1']));
+});
+
+test('review-quality controls are opt-in, under advanced filters, without a model selector', async () => {
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 } as never;
+    return {} as never;
+  });
+  render(
+    <BankView
+      subject="9702"
+      query="电路"
+      onSubject={() => {}}
+      onQuery={() => {}}
+      onOpen={() => {}}
+    />,
+  );
+  expect(screen.getByRole('textbox', { name: '双语考点检索' })).toBeTruthy();
+  expect(screen.queryByText('包含待复核条目')).toBeNull();
+  await waitFor(() =>
+    expect(vi.mocked(request).mock.calls.some(([path]) => path.startsWith('/api/questions?'))).toBe(
+      true,
+    ),
+  );
+  expect(vi.mocked(request).mock.calls.some(([path]) => path.includes('includePending=true'))).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '高级筛选' }));
+  fireEvent.click(screen.getByText('包含待复核条目'));
+  fireEvent.click(screen.getByRole('checkbox', { name: '在结果中显示待复核或低可信度的条目' }));
+  await waitFor(() =>
+    expect(
+      vi.mocked(request).mock.calls.some(([path]) => path.includes('includePending=true')),
+    ).toBe(true),
+  );
+  expect(screen.queryByText('标签可信度')).toBeNull();
+});
+
+test('common filters have five groups and provenance or sorting stays behind a closed disclosure', async () => {
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 } as never;
+    if (path.startsWith('/api/filter-options'))
+      return {
+        paperIds: ['9702_s24_22'],
+        seasons: ['s'],
+        variants: ['22'],
+        components: ['2'],
+      } as never;
+    return {} as never;
+  });
+  render(
+    <BankView subject="9702" query="" onSubject={() => {}} onQuery={() => {}} onOpen={() => {}} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '高级筛选' }));
+  const advanced = screen.getByRole('region', { name: '高级筛选条件' });
+  expect(advanced.querySelector('.bank-filter-grid')?.children).toHaveLength(5);
+  expect(screen.getByRole('group', { name: '年份' })).toBeTruthy();
+  expect(screen.getByRole('group', { name: '分值' })).toBeTruthy();
+  const summary = screen.getByText('细化来源与排序');
+  const disclosure = summary.closest('details');
+  expect(disclosure?.open).toBe(false);
+  fireEvent.change(screen.getByRole('spinbutton', { name: '起始年份' }), {
+    target: { value: '2024' },
+  });
+  await waitFor(() =>
+    expect(vi.mocked(request).mock.calls.some(([path]) => path.includes('yearFrom=2024'))).toBe(
+      true,
+    ),
+  );
+  fireEvent.click(summary);
+  fireEvent.change(screen.getByRole('combobox', { name: '排序字段' }), {
+    target: { value: 'marks' },
+  });
+  expect(disclosure?.open).toBe(true);
+  expect(screen.getByText('细化来源与排序 · 1 项已选')).toBeTruthy();
 });

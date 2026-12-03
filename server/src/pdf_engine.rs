@@ -1,6 +1,6 @@
 //! Existing PdfCraft engine, invoked by Rust; no custom PDF parser or renderer.
 use super::*;
-fn source(app: &App, id: &str) -> Result<PathBuf, ApiError> {
+pub(super) fn source(app: &App, id: &str) -> Result<PathBuf, ApiError> {
     uuid::Uuid::parse_str(id).map_err(|_| bad("文件标识无效"))?;
     let path = app.data.join("files").join(format!("{id}.pdf"));
     if !path.is_file() {
@@ -299,6 +299,18 @@ pub async fn focus(
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let q = get_question(&app, &id)?;
+    let version=format!("focus-v3:{:x}",Sha256::digest(q.to_string()));
+    {
+      let db=app.db.lock().unwrap();
+      if let Some(s)=db.query_row("SELECT geometry FROM question_focus WHERE question_id=?1 AND version=?2",params![id,version],|r|r.get::<_,String>(0)).optional().map_err(internal)?{return Ok(Json(serde_json::from_str(&s).map_err(internal)?))}
+    }
+    let result=locate(&app,&q).await?;
+    if result.0["located"]==true {
+       app.db.lock().unwrap().execute("INSERT OR REPLACE INTO question_focus VALUES(?1,?2,?3)",params![id,version,result.0.to_string()]).map_err(internal)?;
+    }
+    Ok(result)
+}
+async fn locate(app:&App,q:&Value)->Result<Json<Value>,ApiError>{
     let number = q["question_no"]
         .as_str()
         .unwrap_or("")
@@ -435,42 +447,5 @@ pub async fn render(
     State(app): State<App>,
     Path((id, page)): Path<(String, u32)>,
 ) -> Result<Response, ApiError> {
-    if !(1..=500).contains(&page) {
-        return Err(bad("页码必须在 1–500 之间"));
-    }
-    let path = source(&app, &id)?;
-    let cache = app.data.join("renders");
-    std::fs::create_dir_all(&cache).map_err(internal)?;
-    let output = cache.join(format!("{id}-{page}-pdfcraft-0.20.0-192dpi.png"));
-    if !output.is_file() {
-        let tmp = cache.join(format!("{}-{}.png", id, uuid::Uuid::new_v4()));
-        let result = run(
-            &app,
-            &[
-                "render".into(),
-                path.into_os_string(),
-                "--page".into(),
-                page.to_string().into(),
-                "--dpi".into(),
-                "192".into(),
-                "--out".into(),
-                tmp.clone().into_os_string(),
-            ],
-        )
-        .await;
-        if let Err(error) = result {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(error);
-        }
-        std::fs::rename(&tmp, &output).map_err(internal)?;
-    }
-    let data = std::fs::read(output).map_err(internal)?;
-    Ok((
-        [
-            ("content-type", "image/png"),
-            ("cache-control", "private, max-age=86400"),
-        ],
-        data,
-    )
-        .into_response())
+    render_cache::fetch(&app,&id,page,&HeaderMap::new()).await
 }

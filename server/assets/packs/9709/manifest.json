@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "id": "9709",
+  "name": "Mathematics",
+  "nameCn": "数学",
+  "filenameRegex": "(?i)^(9709)_([msw])(\\d{2})_(qp|ms)_(\\d{2})\\.pdf$",
+  "papers": {
+    "paper1": {
+      "label": "Paper 1 · Pure Mathematics 1",
+      "durationMinutes": 110,
+      "targetMarks": 75,
+      "formatType": "structured",
+      "components": [
+        "11",
+        "12",
+        "13"
+      ]
+    },
+    "paper2": {
+      "label": "Paper 2 · Pure Mathematics 2",
+      "durationMinutes": 75,
+      "targetMarks": 50,
+      "formatType": "structured",
+      "components": [
+        "21",
+        "22",
+        "23"
+      ]
+    },
+    "paper3": {
+      "label": "Paper 3 · Pure Mathematics 3",
+      "durationMinutes": 110,
+      "targetMarks": 75,
+      "formatType": "structured",
+      "components": [
+        "31",
+        "32",
+        "33"
+      ]
+    },
+    "paper4": {
+      "label": "Paper 4 · Mechanics",
+      "durationMinutes": 75,
+      "targetMarks": 50,
+      "formatType": "structured",
+      "components": [
+        "41",
+        "42",
+        "43"
+      ]
+    },
+    "paper5": {
+      "label": "Paper 5 · Probability & Statistics 1",
+      "durationMinutes": 75,
+      "targetMarks": 50,
+      "formatType": "structured",
+      "components": [
+        "51",
+        "52",
+        "53"
+      ]
+    },
+    "paper6": {
+      "label": "Paper 6 · Probability & Statistics 2",
+      "durationMinutes": 75,
+      "targetMarks": 50,
+      "formatType": "structured",
+      "components": [
+        "61",
+        "62",
+        "63"
+      ]
+    }
+  },
+  "definitions": false,
+  "levels": [
+    "AS",
+    "A2"
+  ]
+}

@@ -14,6 +14,17 @@ pub struct Core {
 
 impl Drop for Core {
     fn drop(&mut self) {
+        #[cfg(unix)]
+        if self.child.try_wait().ok().flatten().is_none() {
+            // Give the local sidecar a bounded window to exit.
+            let _ = Command::new("/bin/kill")
+                .args(["-TERM", &self.child.id().to_string()])
+                .status();
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < deadline && matches!(self.child.try_wait(), Ok(None)) {
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
         let _ = fs::remove_dir_all(&self.ready_dir);
@@ -61,7 +72,7 @@ impl Core {
         loop {
             if let Some(status) = core.child.try_wait()? {
                 return Err(io::Error::other(format!(
-                    "Study core exited ({status}); see {}",
+                    "1Question core exited ({status}); see {}",
                     data.join("core.log").display()
                 )));
             }
@@ -73,7 +84,7 @@ impl Core {
             if Instant::now() >= deadline {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    "Study core did not become ready in 20 seconds; see core.log",
+                    "1Question core did not become ready in 20 seconds; see core.log",
                 ));
             }
             thread::sleep(Duration::from_millis(50));

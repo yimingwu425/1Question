@@ -1,0 +1,5336 @@
+{
+  "schemaVersion": 1,
+  "source": "Immutable locally supplied Cambridge QP/MS PDFs",
+  "scope": "271份原卷的可读文字检索及已核对匹配。并非全库穷尽识别；乱码、扫描及其他问法仍可能漏检。考频只统计下面已确认记录，不把知识点标签或推导题重复当作定义题。",
+  "dedupRule": "同一原卷文件哈希、同一小问题号、同一术语只计一次；同题要求不同定义时分别记录。不同官方卷号/变式保留为不同试卷。",
+  "candidateCount": 114,
+  "excludedCandidates": [
+    {
+      "candidateId": "d7da5a3a5117754e080352824fedfa2c75bca2b5e936fb2f17dfc0281b71d215",
+      "reason": "Uses power to derive units; not a direct definition request"
+    },
+    {
+      "candidateId": "b4803ea7e5e821ef7f5b680454981731a6f28e36c0c14a3c1800c21562e1c37b",
+      "reason": "Symbol identification, not this definition catalogue"
+    },
+    {
+      "candidateId": "cade7b5ea9e8bd59432b9f1c9027de9cdca3e8542c5cdb30f2e046c0ae68e0dc",
+      "reason": "Power derivation already represented by its definition subpart"
+    },
+    {
+      "candidateId": "ace17edd98e404851ad17e9469b0accbc0313f4f7123e7279f0208d93de23b41",
+      "reason": "Power-unit derivation, not an additional definition"
+    },
+    {
+      "candidateId": "ad56742caf23c037d5b5baebc1f00d140bb8d964fb0736ef460498fee619fcd0",
+      "reason": "Power derivation, not an additional definition"
+    },
+    {
+      "candidateId": "2c4c9504346ce3dde23855cc91ed228b2f3db7850164487a1b2ab5d19276b36c",
+      "reason": "Identifies a quantity used in a derivation, not a definition of that quantity"
+    },
+    {
+      "candidateId": "63f75165eb1d03484cdd58d8e16e5ed7fd892ee829a81501ce6abf1a51d9e380",
+      "reason": "Context-specific stimulus package explanation; not accepted as a generic definition without further review"
+    },
+    {
+      "candidateId": "c3c2c4dba97672164d21f385de285fae1a72d2494c337fdf968baa2610f2bed4",
+      "reason": "Interprets a negative real interest rate; not counted as a direct definition"
+    },
+    {
+      "candidateId": "f53a21f87a97b4a3b20e98e170e1c40c9be38ab4418b519ed0fbd3059c9d2d1a",
+      "reason": "Interprets a change in a Gini coefficient; not counted as a direct definition"
+    }
+  ],
+  "pendingCandidates": [],
+  "scannedPapers": [
+    {
+      "paperId": "9702_m20_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_m20_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m20_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_m21_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_m21_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_m21_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_m22_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m22_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_m22_33",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m23_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_m23_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_m23_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_m24_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m24_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m24_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_m25_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m25_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m25_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_m26_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_m26_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_m26_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s20_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s20_12",
+      "subject": "9702",
+      "pages": 24
+    },
+    {
+      "paperId": "9702_s20_13",
+      "subject": "9702",
+      "pages": 24
+    },
+    {
+      "paperId": "9702_s20_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s20_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s20_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s20_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s20_32",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s20_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s20_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s20_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s21_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s21_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s21_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s21_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s21_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s21_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s21_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s21_32",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s21_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s21_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s21_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s22_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s22_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s22_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s22_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s22_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s22_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s22_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s22_32",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s22_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s22_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s22_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s23_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s23_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s23_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s23_21",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s23_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s23_23",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s23_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s23_32",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s23_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s23_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s23_35",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s24_11",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s24_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s24_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s24_21",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s24_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s24_23",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s24_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s24_32",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s24_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s24_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s24_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s25_11",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s25_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s25_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s25_14",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s25_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s25_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s25_23",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s25_24",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s25_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s25_32",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s25_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s25_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s25_35",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s25_37",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s25_38",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s26_11",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s26_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s26_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s26_14",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s26_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_s26_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s26_24",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s26_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s26_32",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_s26_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s26_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s26_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s26_37",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_s26_38",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w20_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w20_12",
+      "subject": "9702",
+      "pages": 24
+    },
+    {
+      "paperId": "9702_w20_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w20_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w20_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w20_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w20_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w20_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w20_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w20_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w20_36",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w21_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w21_12",
+      "subject": "9702",
+      "pages": 24
+    },
+    {
+      "paperId": "9702_w21_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w21_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w21_22",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w21_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w21_31",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w21_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w21_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w21_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w21_36",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w22_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w22_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w22_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w22_21",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w22_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w22_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w22_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w22_33",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w22_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w22_35",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w22_36",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w23_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w23_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w23_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w23_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w23_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w23_23",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w23_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w23_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w23_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w23_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w23_36",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w24_11",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w24_12",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w24_13",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w24_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w24_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w24_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w24_31",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w24_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w24_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w24_35",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w24_36",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w25_11",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w25_12",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w25_13",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w25_14",
+      "subject": "9702",
+      "pages": 20
+    },
+    {
+      "paperId": "9702_w25_21",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w25_22",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w25_23",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w25_24",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w25_31",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w25_33",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w25_34",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w25_35",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w25_36",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9702_w25_37",
+      "subject": "9702",
+      "pages": 16
+    },
+    {
+      "paperId": "9702_w25_38",
+      "subject": "9702",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m20_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m20_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_m21_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m22_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m22_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_m23_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m23_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_m24_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m24_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_m25_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m25_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_m26_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_m26_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s20_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s20_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s20_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s20_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s20_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s20_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s21_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s21_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s21_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s21_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s21_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s22_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s22_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s22_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s22_14",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s22_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s22_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s22_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s23_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s23_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s23_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s23_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s23_22",
+      "subject": "9708",
+      "pages": 8
+    },
+    {
+      "paperId": "9708_s23_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s24_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s24_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s24_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s24_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s24_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s25_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s25_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s25_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s25_14",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s25_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s25_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s25_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s25_24",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s26_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s26_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s26_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s26_14",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_s26_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s26_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s26_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_s26_24",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w20_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w20_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w20_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w20_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w20_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w20_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w21_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w21_12",
+      "subject": "9708",
+      "pages": 16
+    },
+    {
+      "paperId": "9708_w21_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w21_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w21_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w21_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w22_11",
+      "subject": "9708",
+      "pages": 16
+    },
+    {
+      "paperId": "9708_w22_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w22_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w22_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w22_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w22_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w23_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w23_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w23_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w23_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w23_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w23_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w24_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w24_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w24_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w24_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w24_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w24_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w25_11",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w25_12",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w25_13",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w25_14",
+      "subject": "9708",
+      "pages": 12
+    },
+    {
+      "paperId": "9708_w25_21",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w25_22",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w25_23",
+      "subject": "9708",
+      "pages": 4
+    },
+    {
+      "paperId": "9708_w25_24",
+      "subject": "9708",
+      "pages": 4
+    }
+  ],
+  "terms": [
+    {
+      "id": "work",
+      "subject": "9702",
+      "termEn": "Work done",
+      "termCn": "做功",
+      "tagId": "KP048",
+      "syllabusRef": "5.1.1",
+      "chapter": 5,
+      "chapterEn": "5 Work, energy and power",
+      "chapterCn": "5 功、能量与功率",
+      "reciteEn": "Work done is the product of the force and the displacement in the direction of the force.",
+      "reciteCn": "功等于力与沿该力方向的位移的乘积。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "486e1faf9542add7b59a6b69",
+          "candidateIndex": 0,
+          "paperId": "9702_m20_22",
+          "questionRef": "3(a)",
+          "questionId": "9702:14197",
+          "year": 2020,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "b935b9ff-24ce-5412-bf5f-7ecb51f600f8",
+            "sha256": "8fceeec627282e90ab2e29f9dae80cb2c3556732c415d24e624fe0c447195371",
+            "page": 8,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "22be33a1-33a2-5743-8429-f5e541e258a4",
+            "sha256": "1a2dbcd29887f047df8fa2f49971bf66b4113ce498fc1e2d495f69eacf70f4cd",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  243.93093872070312,
+                  767.0,
+                  267.6904602050781
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) force × displacement in the direction of the force B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) force × displacement in the direction of the force B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "8 9702/22/F/M/20 © UCLES 2020 3 (a) State what is meant by work done. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "81f17443e4805bd0cdefb260",
+          "candidateIndex": 16,
+          "paperId": "9702_s20_22",
+          "questionRef": "3(a)",
+          "questionId": "9702:14232",
+          "year": 2020,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "cdfff272-a378-5cbb-ab83-c5a72cffa3bb",
+            "sha256": "2c3b88249b4aecb56bc11ed9b112654398933418faedec1e0c958a753c3528a2",
+            "page": 8,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "addaf6b7-e5c4-5014-8652-5afbc7c23e94",
+            "sha256": "4d66b26cada141933aa570d00ff2fcacd777039e43cdea7f5de39878e007b55d",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  109.1053466796875,
+                  767.0,
+                  132.9213409423828
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) (work done =) force × displacement in direction of the force B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) (work done =) force × displacement in direction of the force B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "8 9702/22/M/J/20 © UCLES 2020 3 (a) Explain what is meant by work done. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "566a0a70d3bd45cb938f4cc4",
+          "candidateIndex": 5,
+          "paperId": "9702_m21_22",
+          "questionRef": "2(a)",
+          "questionId": "9702:12156",
+          "year": 2021,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "0bbe6aa3-38df-5df5-b8fa-b6db09bfb731",
+            "sha256": "c0fb7cce16483510f48beea73ce62c5fdf13e784788f4f934d62d02237394179",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "2444ace9-c2c6-5e6c-a45b-64e22c2687c2",
+            "sha256": "f3982655ca4def9f3e575a7956b9adc1c91f48dba76dd1784e008d159a1d9bc9",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  123.27074432373047
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) force × displacement in the direction of the force B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) force × displacement in the direction of the force B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/22/F/M/21 © UCLES 2021 2 (a) State what is meant by work done. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "efe5a394e2b9a4d44ba1815c",
+          "candidateIndex": 58,
+          "paperId": "9702_w21_23",
+          "questionRef": "2(a)",
+          "questionId": "9702:11413",
+          "year": 2021,
+          "season": "w",
+          "component": "23",
+          "qp": {
+            "fileId": "1dda7312-d4e2-54c4-bffa-60e04527d76a",
+            "sha256": "d8c912c7d3100d4f172e3a99a264965804ef75f37432440cb66074b76b028f44",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "93872a13-91b7-53e0-acf9-bd6467427cfc",
+            "sha256": "f314f3f4a9e0a8b1f83c8226ef4c74c343ca1500ce0d5b122f0669448ea93832",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  123.27074432373047
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) force × displacement in the direction of the force B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) force × displacement in the direction of the force B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/23/O/N/21 © UCLES 2021 2 (a) State what is meant by work done. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "31dda617562aa8bdcbb15e66",
+          "candidateIndex": 65,
+          "paperId": "9702_w22_22",
+          "questionRef": "1(a)",
+          "questionId": "9702:14504",
+          "year": 2022,
+          "season": "w",
+          "component": "22",
+          "qp": {
+            "fileId": "f72692d0-5f90-5dfe-b583-88ce731c6525",
+            "sha256": "05be3bf50164026fb98f3ed733ef2d11895134c8559c4d884b39e67b261b1c08",
+            "page": 3,
+            "bbox": [
+              25,
+              47.078529357910156,
+              587.0,
+              250.62533569335938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "be697ac7-da90-53e9-ab07-31296498973e",
+            "sha256": "2f0e49cfc4393c9403b382045c4100007cc73a04b702814225b89eac39050bec",
+            "pages": [
+              {
+                "page": 6,
+                "bbox": [
+                  25.0,
+                  101.45368957519531,
+                  767.0,
+                  125.26969909667969
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a) force u displacement in the direction of the force B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a) force u displacement in the direction of the force B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "3 9702/22/O/N/22 © UCLES 2022 [Turn over 1 (a) State what is meant by work done. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "486e1faf9542add7b59a6b69",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "wavelength",
+      "subject": "9702",
+      "termEn": "Wavelength",
+      "termCn": "波长",
+      "tagId": "KP074",
+      "syllabusRef": "7.1.2",
+      "chapter": 7,
+      "chapterEn": "7 Waves",
+      "chapterCn": "7 波动",
+      "reciteEn": "Wavelength is the distance between two adjacent wavefronts.",
+      "reciteCn": "波长是两个相邻波阵面之间的距离。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "cd5822d369375a871631b94c",
+          "candidateIndex": 1,
+          "paperId": "9702_m20_22",
+          "questionRef": "4(a)(i)",
+          "questionId": "9702:14202",
+          "year": 2020,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "b935b9ff-24ce-5412-bf5f-7ecb51f600f8",
+            "sha256": "8fceeec627282e90ab2e29f9dae80cb2c3556732c415d24e624fe0c447195371",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "22be33a1-33a2-5743-8429-f5e541e258a4",
+            "sha256": "1a2dbcd29887f047df8fa2f49971bf66b4113ce498fc1e2d495f69eacf70f4cd",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  282.7589416503906,
+                  767.0,
+                  353.3038635253906
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a)(i) distance moved by wavefrontௗ/ௗenergy during one cycleௗ/ௗvibrationௗ/ௗoscillationௗ/ௗperiod (of source) or minimum distance between two wavefronts or distance between two adjacent wavefronts B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a)(i) distance moved by wavefrontௗ/ௗenergy during one cycleௗ/ௗvibrationௗ/ௗoscillationௗ/ௗperiod (of source) or minimum distance between two wavefronts or distance between two adjacent wavefronts B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/22/F/M/20 © UCLES 2020 4 (a) For a progressive wave, state what is meant by: (i) the wavelength ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "93df1a32cb73e6970c458c1e",
+          "candidateIndex": 22,
+          "paperId": "9702_s21_21",
+          "questionRef": "4(a)",
+          "questionId": "9702:11832",
+          "year": 2021,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "ac59293f-c04d-5a9f-aab2-17bbaca36ba6",
+            "sha256": "fee51b09c31a1dd0cc2c76884d64356ce08e63fe3eab695a4b009ea910da8d25",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "eeaf8a9b-6fab-5791-bc40-4a1b43eebbee",
+            "sha256": "44473fc6a4b46442fb48ed42b51886267b69c622e41a1117e36250368bb86a60",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  203.74853515625,
+                  767.0,
+                  274.3499450683594
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a) distance moved by wavefront/energy during one cycle/oscillation/period (of source) or minimum distance between two wavefronts or distance between two adjacent wavefronts B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a) distance moved by wavefront/energy during one cycle/oscillation/period (of source) or minimum distance between two wavefronts or distance between two adjacent wavefronts B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/21/M/J/21 © UCLES 2021 4 (a) For a progressive wave, state what is meant by wavelength. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "cd5822d369375a871631b94c",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "amplitude",
+      "subject": "9702",
+      "termEn": "Amplitude",
+      "termCn": "振幅",
+      "tagId": "KP074",
+      "syllabusRef": "7.1.2",
+      "chapter": 7,
+      "chapterEn": "7 Waves",
+      "chapterCn": "7 波动",
+      "reciteEn": "Amplitude is the maximum displacement of a particle from its equilibrium position.",
+      "reciteCn": "振幅是质点偏离平衡位置的最大位移。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "66d1552c67a8f2af44d9532d",
+          "candidateIndex": 1,
+          "paperId": "9702_m20_22",
+          "questionRef": "4(a)(ii)",
+          "questionId": "9702:14203",
+          "year": 2020,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "b935b9ff-24ce-5412-bf5f-7ecb51f600f8",
+            "sha256": "8fceeec627282e90ab2e29f9dae80cb2c3556732c415d24e624fe0c447195371",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "22be33a1-33a2-5743-8429-f5e541e258a4",
+            "sha256": "1a2dbcd29887f047df8fa2f49971bf66b4113ce498fc1e2d495f69eacf70f4cd",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  353.3038635253906,
+                  767.0,
+                  376.3298645019531
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a)(ii) maximum displacement (of particle / point on wave) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a)(ii) maximum displacement (of particle / point on wave) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/22/F/M/20 © UCLES 2020 4 (a) For a progressive wave, state what is meant by: (i) the wavelength ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "a18705613c4f7fb87a25445a",
+          "candidateIndex": 60,
+          "paperId": "9702_w21_23",
+          "questionRef": "5(a)",
+          "questionId": "9702:11429",
+          "year": 2021,
+          "season": "w",
+          "component": "23",
+          "qp": {
+            "fileId": "1dda7312-d4e2-54c4-bffa-60e04527d76a",
+            "sha256": "d8c912c7d3100d4f172e3a99a264965804ef75f37432440cb66074b76b028f44",
+            "page": 12,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "93872a13-91b7-53e0-acf9-bd6467427cfc",
+            "sha256": "f314f3f4a9e0a8b1f83c8226ef4c74c343ca1500ce0d5b122f0669448ea93832",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  99.00334167480469,
+                  767.0,
+                  122.02913665771484
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(a) maximum displacement (of a point/particle on string/wave) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(a) maximum displacement (of a point/particle on string/wave) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "12 9702/23/O/N/21 © UCLES 2021 5 (a) For a progressive wave on a stretched string, state what is meant by amplitude. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "66d1552c67a8f2af44d9532d",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "diffraction",
+      "subject": "9702",
+      "termEn": "Diffraction",
+      "termCn": "衍射",
+      "tagId": "KP093",
+      "syllabusRef": "8.2.1",
+      "chapter": 8,
+      "chapterEn": "8 Superposition",
+      "chapterCn": "8 叠加",
+      "reciteEn": "Diffraction is the spreading of waves as they pass through a gap or around an obstacle.",
+      "reciteCn": "衍射是波通过狭缝或绕过障碍物时发生的扩展。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "a11df258f274cb5df6997866",
+          "candidateIndex": 2,
+          "paperId": "9702_m20_22",
+          "questionRef": "4(b)(i)",
+          "questionId": "9702:14204",
+          "year": 2020,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "b935b9ff-24ce-5412-bf5f-7ecb51f600f8",
+            "sha256": "8fceeec627282e90ab2e29f9dae80cb2c3556732c415d24e624fe0c447195371",
+            "page": 10,
+            "bbox": [
+              25,
+              279.4421691894531,
+              587.0,
+              482.9889831542969
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "22be33a1-33a2-5743-8429-f5e541e258a4",
+            "sha256": "1a2dbcd29887f047df8fa2f49971bf66b4113ce498fc1e2d495f69eacf70f4cd",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  376.3298645019531,
+                  767.0,
+                  422.3251647949219
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(b)(i) 1 light / waves spread (at each slit) B1 2 constant phase difference (between light / waves) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(b)(i) 1 light / waves spread (at each slit) B1 2 constant phase difference (between light / waves) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "ves occurs at each slit of the grating. The light waves emerging from the slits are coherent. Explain what is meant by: 1. diffraction ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "21288b94e13152e915dedfcb",
+          "candidateIndex": 71,
+          "paperId": "9702_w23_22",
+          "questionRef": "5(b)",
+          "questionId": "9702:10129",
+          "year": 2023,
+          "season": "w",
+          "component": "22",
+          "qp": {
+            "fileId": "7bb2aa77-1f08-5eb2-8963-b09cb98ce4cf",
+            "sha256": "82be86c4e08f8befd28375571314b07df7bcb211e6e788f705066993412503e6",
+            "page": 12,
+            "bbox": [
+              25,
+              626.958984375,
+              587.0,
+              742.0
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "a0aadac1-f4f7-556d-82e4-b9a9572dac32",
+            "sha256": "9f7a57f0b9d7241f1e03ca2be93d6ce352846f4ef3e356af46fef45cb2900494",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  195.00912475585938,
+                  767.0,
+                  264.763916015625
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(b) wave passes (through) an aperture or wave passes (byௗ\u0012ௗthroughௗ\u0012ௗaround) an edge B1 wave spreads (into geometrical shadow) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(b) wave passes (through) an aperture or wave passes (byௗ\u0012ௗthroughௗ\u0012ௗaround) an edge B1 wave spreads (into geometrical shadow) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "Calculate angle N. N = ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "a11df258f274cb5df6997866",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "coherence",
+      "subject": "9702",
+      "termEn": "Coherence",
+      "termCn": "相干性",
+      "tagId": "KP095",
+      "syllabusRef": "8.3.1",
+      "chapter": 8,
+      "chapterEn": "8 Superposition",
+      "chapterCn": "8 叠加",
+      "reciteEn": "Coherent waves have a constant phase difference.",
+      "reciteCn": "相干波之间具有恒定的相位差。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "8c80b0c81597bbe4c743c736",
+          "candidateIndex": 2,
+          "paperId": "9702_m20_22",
+          "questionRef": "4(b)(i)",
+          "questionId": "9702:14204",
+          "year": 2020,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "b935b9ff-24ce-5412-bf5f-7ecb51f600f8",
+            "sha256": "8fceeec627282e90ab2e29f9dae80cb2c3556732c415d24e624fe0c447195371",
+            "page": 10,
+            "bbox": [
+              25,
+              279.4421691894531,
+              587.0,
+              482.9889831542969
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "22be33a1-33a2-5743-8429-f5e541e258a4",
+            "sha256": "1a2dbcd29887f047df8fa2f49971bf66b4113ce498fc1e2d495f69eacf70f4cd",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  376.3298645019531,
+                  767.0,
+                  422.3251647949219
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(b)(i) 1 light / waves spread (at each slit) B1 2 constant phase difference (between light / waves) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(b)(i) 1 light / waves spread (at each slit) B1 2 constant phase difference (between light / waves) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "ves occurs at each slit of the grating. The light waves emerging from the slits are coherent. Explain what is meant by: 1. diffraction ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "d88495e61649093e1bbfeb17",
+          "candidateIndex": 32,
+          "paperId": "9702_s22_22",
+          "questionRef": "5(a)",
+          "questionId": "9702:13714",
+          "year": 2022,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "d3509ea3-7493-5911-8fd3-d0f99a955634",
+            "sha256": "3560cf7a8a6c1a010fa2ae0e8126e831c49d315183bd9da972f2b88b85038263",
+            "page": 12,
+            "bbox": [
+              25,
+              403.2614440917969,
+              587.0,
+              606.8082580566406
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "eeee6e71-f30d-56f4-a936-3f855a514863",
+            "sha256": "4882cf735243fae355af6039b1500e86b6c8273be77e3c23f4d8111a3cc7620b",
+            "pages": [
+              {
+                "page": 12,
+                "bbox": [
+                  25.0,
+                  99.00334167480469,
+                  767.0,
+                  122.02913665771484
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(a) constant phase difference (between the waves) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(a) constant phase difference (between the waves) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "formed at points Q and R respectively. (a) The light waves from the two slits are coherent. State what is meant by coherent. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "81404c682dfc418da5676d46",
+          "candidateIndex": 36,
+          "paperId": "9702_s23_21",
+          "questionRef": "5(b)(i)",
+          "questionId": "9702:14629",
+          "year": 2023,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "bb64c5ee-fd87-5f19-9feb-11d3e0869d44",
+            "sha256": "729d96c840b5338549f356b5ee22a239257a0678758c9e07bf46c54ec79af84a",
+            "page": 15,
+            "bbox": [
+              25,
+              71.53787994384766,
+              587.0,
+              275.0846862792969
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "150339b1-1cfc-5393-b6de-879a689956f3",
+            "sha256": "d6293365d1ec0c27710a39b6b95f82441af1224327bb7ac05075323d8279818e",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  218.4218292236328,
+                  767.0,
+                  241.39134216308594
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(b)(i) constant phase difference (between the waves) (with time) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(b)(i) constant phase difference (between the waves) (with time) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "J/23 © UCLES 2023 [Turn over (i) The light waves emerging from the two slits are coherent. State what is meant by coherent. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "8c80b0c81597bbe4c743c736",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "ohm",
+      "subject": "9702",
+      "termEn": "Ohm",
+      "termCn": "欧姆",
+      "tagId": "KP108",
+      "syllabusRef": "9.3.1",
+      "chapter": 9,
+      "chapterEn": "9 Electricity",
+      "chapterCn": "9 电学",
+      "reciteEn": "One ohm is the resistance of a component for which a potential difference of one volt produces a current of one ampere.",
+      "reciteCn": "若元件两端电势差为1伏时电流为1安，其电阻就是1欧。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "3d19975b6bd999c15af0bb13",
+          "candidateIndex": 3,
+          "paperId": "9702_m20_22",
+          "questionRef": "5(a)",
+          "questionId": "9702:14207",
+          "year": 2020,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "b935b9ff-24ce-5412-bf5f-7ecb51f600f8",
+            "sha256": "8fceeec627282e90ab2e29f9dae80cb2c3556732c415d24e624fe0c447195371",
+            "page": 12,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "22be33a1-33a2-5743-8429-f5e541e258a4",
+            "sha256": "1a2dbcd29887f047df8fa2f49971bf66b4113ce498fc1e2d495f69eacf70f4cd",
+            "pages": [
+              {
+                "page": 12,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(a) volt / ampere B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(a) volt / ampere B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "12 9702/22/F/M/20 © UCLES 2020 5 (a) Define the ohm. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "d6d4d21d0a2ca1c198911186",
+          "candidateIndex": 51,
+          "paperId": "9702_w20_21",
+          "questionRef": "7(a)",
+          "questionId": "9702:11188",
+          "year": 2020,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "44cf8307-89b6-5b6f-9961-9d4cc5e8c17a",
+            "sha256": "cd04928855c1766b9f3afef17a2ae6f8e3e73e7e2605a1f75927aeb5227a6496",
+            "page": 14,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "118ecc09-a8e6-5aa1-98b3-3dbec03ed739",
+            "sha256": "3a76e476f9a255f03cbbd878132001838fa3cd838d89baa9588ed63e952bee8f",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  272.7132568359375,
+                  767.0,
+                  295.6827392578125
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "7(a) volt /ௗampere B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "7(a) volt /ௗampere B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "14 9702/21/O/N/20 © UCLES 2020 7 (a) Define the ohm. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "8ea2e086e4b01af8a9e6fd4f",
+          "candidateIndex": 24,
+          "paperId": "9702_s21_22",
+          "questionRef": "5(a)",
+          "questionId": "9702:11948",
+          "year": 2021,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "f436dc54-3b6e-5f77-8ae2-37904b5bc2b3",
+            "sha256": "cbd374bc89aa607883f145479358668984e32e9ef53c82d36c31bb8f440fe875",
+            "page": 12,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "a1835b9d-30a2-5242-a4dc-25ec152e6e6a",
+            "sha256": "b8fabd12c8b437d3ea0911f0ee7ff9a9bfbb44ca9e5e51999d1f723e9132b45b",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(a) volt / ampere B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(a) volt / ampere B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "12 9702/22/M/J/21 © UCLES 2021 5 (a) Define the ohm. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "3d19975b6bd999c15af0bb13",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "force",
+      "subject": "9702",
+      "termEn": "Force",
+      "termCn": "力",
+      "tagId": "KP025",
+      "syllabusRef": "3.1.4",
+      "chapter": 3,
+      "chapterEn": "3 Dynamics",
+      "chapterCn": "3 动力学",
+      "reciteEn": "Force is the rate of change of momentum.",
+      "reciteCn": "力是动量随时间的变化率。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "8c517c9c8d781a8510c8574e",
+          "candidateIndex": 47,
+          "paperId": "9702_w20_21",
+          "questionRef": "3(a)",
+          "questionId": "9702:11170",
+          "year": 2020,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "44cf8307-89b6-5b6f-9961-9d4cc5e8c17a",
+            "sha256": "cd04928855c1766b9f3afef17a2ae6f8e3e73e7e2605a1f75927aeb5227a6496",
+            "page": 8,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "118ecc09-a8e6-5aa1-98b3-3dbec03ed739",
+            "sha256": "3a76e476f9a255f03cbbd878132001838fa3cd838d89baa9588ed63e952bee8f",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) (force =) rate of change of momentum B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) (force =) rate of change of momentum B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "8 9702/21/O/N/20 © UCLES 2020 3 (a) Define force. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "6be0dde619e825a41cb57166",
+          "candidateIndex": 4,
+          "paperId": "9702_m21_22",
+          "questionRef": "1(c)(i)",
+          "questionId": "9702:12154",
+          "year": 2021,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "0bbe6aa3-38df-5df5-b8fa-b6db09bfb731",
+            "sha256": "c0fb7cce16483510f48beea73ce62c5fdf13e784788f4f934d62d02237394179",
+            "page": 5,
+            "bbox": [
+              25,
+              206.04367065429688,
+              587.0,
+              409.5904846191406
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "2444ace9-c2c6-5e6c-a45b-64e22c2687c2",
+            "sha256": "f3982655ca4def9f3e575a7956b9adc1c91f48dba76dd1784e008d159a1d9bc9",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  311.99273681640625,
+                  767.0,
+                  334.962158203125
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(c)(i) (force equal to) rate of change of momentum B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(c)(i) (force equal to) rate of change of momentum B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "time t = 4.0 s. distance = ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "90574ac2b94b043949e3b27a",
+          "candidateIndex": 39,
+          "paperId": "9702_s23_22",
+          "questionRef": "3(a)(i)",
+          "questionId": "9702:14655",
+          "year": 2023,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "e329559e-61ab-530d-aa6b-84923cdb17c6",
+            "sha256": "86746df55cbeabdd37922079284f947b7f4e3fb998b4adbe3f1b183b0172d45e",
+            "page": 8,
+            "bbox": [
+              25,
+              431.9412841796875,
+              587.0,
+              635.4880981445312
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "4f19b216-b016-5bdd-aa1c-676b8a96f85a",
+            "sha256": "85725a9ee8a502ddc958f8d87210d8c6286975afee4fea25058af9786cd977d2",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a)(i) rate of change of momentum B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a)(i) rate of change of momentum B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "of the force X is shown in Fig. 3.2. 0 0 1 2 3 4 5 6 0.5 1.0 1.5 2.0 X / N t / s Fig. 3.2 (a) (i) Define force. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "8c517c9c8d781a8510c8574e",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "pd",
+      "subject": "9702",
+      "termEn": "Potential difference",
+      "termCn": "电势差",
+      "tagId": "KP105",
+      "syllabusRef": "9.2.1",
+      "chapter": 9,
+      "chapterEn": "9 Electricity",
+      "chapterCn": "9 电学",
+      "reciteEn": "Potential difference is the energy transferred per unit charge.",
+      "reciteCn": "电势差是单位电荷通过元件时转移的能量。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "fc50103059e30708ac581869",
+          "candidateIndex": 53,
+          "paperId": "9702_w20_23",
+          "questionRef": "6(a)",
+          "questionId": "9702:11148",
+          "year": 2020,
+          "season": "w",
+          "component": "23",
+          "qp": {
+            "fileId": "dcfe2120-af9e-5647-bd89-a949dd2c5cef",
+            "sha256": "18715826ba771fe2ed37f6851ad60bf860515fd2ffe6ea8314deb9881a693ed1",
+            "page": 12,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "f352ee8f-780a-5c90-9a80-51ee52661237",
+            "sha256": "da6cc1b5247e0292b4766c5acefe6a9d89ffc6ceebcd13a36cdec34a98990c76",
+            "pages": [
+              {
+                "page": 12,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  143.02333068847656
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "6(a) ( ) ( ) work done /energy transferred from electrical to other forms charge B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "6(a) ( ) ( ) work done /energy transferred from electrical to other forms charge B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "12 9702/23/O/N/20 © UCLES 2020 6 (a) Define electric potential difference (p.d.). ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "8c1c0b8a1a2c5595fc688672",
+          "candidateIndex": 67,
+          "paperId": "9702_w22_22",
+          "questionRef": "6(a)",
+          "questionId": "9702:14528",
+          "year": 2022,
+          "season": "w",
+          "component": "22",
+          "qp": {
+            "fileId": "f72692d0-5f90-5dfe-b583-88ce731c6525",
+            "sha256": "05be3bf50164026fb98f3ed733ef2d11895134c8559c4d884b39e67b261b1c08",
+            "page": 12,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "be697ac7-da90-53e9-ab07-31296498973e",
+            "sha256": "2f0e49cfc4393c9403b382045c4100007cc73a04b702814225b89eac39050bec",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  101.45368957519531,
+                  767.0,
+                  124.47959899902344
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "6(a) energy transferred per (unit) charge (from electrical to other forms) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "6(a) energy transferred per (unit) charge (from electrical to other forms) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "12 9702/22/O/N/22 © UCLES 2022 6 (a) Define electric potential difference. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "b5ea0058734b1593fb19f054",
+          "candidateIndex": 6,
+          "paperId": "9702_m23_12",
+          "questionRef": "31",
+          "questionId": "9702:13588",
+          "year": 2023,
+          "season": "m",
+          "component": "12",
+          "qp": {
+            "fileId": "83a613de-ab41-5a12-95d6-6ab8cf2cfec5",
+            "sha256": "f4a134e3bd717ed1c13108d23471cdeb75e50641b0ec859b5617398f909c1a7b",
+            "page": 14,
+            "bbox": [
+              25,
+              615.6043701171875,
+              587.0,
+              742.0
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "25610178-6c80-532c-9422-b798530e091c",
+            "sha256": "1829c1558cdcc1f6dd4d6b13a3750eca127197d9b2ce32ee4fcaa7967c30461c",
+            "pages": [
+              {
+                "page": 3,
+                "bbox": [
+                  25.0,
+                  133.1702117919922,
+                  587.0,
+                  156.1960906982422
+                ],
+                "width": 612.0,
+                "height": 792.0,
+                "text": "31 A 1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "31 A 1",
+          "answerKind": "correct_mcq_option",
+          "correctOption": "A",
+          "correctOptionText": "energy transferred per unit charge",
+          "questionRequest": "ipated by the wire in a time of 10 s? A 1.0 pJ B 10 pJ C 1.0 nJ D 10 nJ 31 What is the definition of the potential difference across an electrical component? A energy transferred per unit charge B energy transferred per unit current C energy transferred per unit resistance D energy transferred per unit time",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "5d01be7455147af501c0e68d",
+          "candidateIndex": 7,
+          "paperId": "9702_m23_22",
+          "questionRef": "6(a)",
+          "questionId": "9702:13449",
+          "year": 2023,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "706f95ae-a19c-523a-a8ae-a43a4912b5af",
+            "sha256": "2e5d8970fc2ed7176a1e68cbf1c5415fd87378749d6e0b2462ec451190e5c01e",
+            "page": 15,
+            "bbox": [
+              25,
+              47.078529357910156,
+              587.0,
+              250.62533569335938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "61e4706e-0c3e-5b91-84df-6ab7d169acf8",
+            "sha256": "80108a4abf61c402325d1b2204858a100378a3335897ed888996cb0b885be5b9",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  101.409912109375,
+                  767.0,
+                  124.4358139038086
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "6(a) energy (transferred from electrical to other forms) per unit charge B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "6(a) energy (transferred from electrical to other forms) per unit charge B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "15 9702/22/F/M/23 © UCLES 2023 [Turn over 6 (a) Define the potential difference across a component. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "97269e3c9f0d59247728559f",
+          "candidateIndex": 11,
+          "paperId": "9702_m24_22",
+          "questionRef": "7(a)",
+          "questionId": "9702:10808",
+          "year": 2024,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "f7126017-b77c-5fe4-9798-33ff06886d40",
+            "sha256": "7dd30501f9ffe7fedef2b1ee647feb799335063ada235fc3d1e52736808e85b6",
+            "page": 14,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "5249d26c-51b4-5627-aa6d-2cfe72041c11",
+            "sha256": "9eeb903bfe3b17090081b0683331fe49c2de78748047ced964c7c6fb21547196",
+            "pages": [
+              {
+                "page": 12,
+                "bbox": [
+                  25.0,
+                  101.40655517578125,
+                  767.0,
+                  124.76165771484375
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "7(a) energy (transferred) per (unit) charge B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "7(a) energy (transferred) per (unit) charge B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "14 9702/22/F/M/24 © UCLES 2024 7 (a) Define electric potential difference. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "fc50103059e30708ac581869",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "acceleration",
+      "subject": "9702",
+      "termEn": "Acceleration",
+      "termCn": "加速度",
+      "tagId": "KP013",
+      "syllabusRef": "2.1.1",
+      "chapter": 2,
+      "chapterEn": "2 Kinematics",
+      "chapterCn": "2 运动学",
+      "reciteEn": "Acceleration is the rate of change of velocity.",
+      "reciteCn": "加速度是速度随时间的变化率。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "ab7f489fa0670b7538dd86f7",
+          "candidateIndex": 25,
+          "paperId": "9702_s21_23",
+          "questionRef": "2(a)",
+          "questionId": "9702:11857",
+          "year": 2021,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "9f92b230-afc6-5a6c-b1ea-29b151170c6d",
+            "sha256": "b4af6f7916a348081b44c34125e70c5f4f3be8372da93d9d7d9f50d07441a259",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "fefc0096-c0aa-5732-b6dd-d28e49c925a2",
+            "sha256": "b11e37de28310a598b77f60153235446c5ddf2858b9c97adacc602fda11ccf12",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  99.00334167480469,
+                  767.0,
+                  122.02913665771484
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) change in velocity /ௗtime (taken) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) change in velocity /ௗtime (taken) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/23/M/J/21 © UCLES 2021 2 (a) Define acceleration. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "cbeebcec3a4987c0775bd44d",
+          "candidateIndex": 68,
+          "paperId": "9702_w23_12",
+          "questionRef": "5",
+          "questionId": "9702:9974",
+          "year": 2023,
+          "season": "w",
+          "component": "12",
+          "qp": {
+            "fileId": "d81f4af8-192f-5d5a-887a-918d79f09ffd",
+            "sha256": "f8592998fed540f49ca94898583ab34a16a629dc4be4698611f3378905c092cb",
+            "page": 4,
+            "bbox": [
+              25,
+              311.86651611328125,
+              587.0,
+              515.392333984375
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "5a5c26cb-fbd4-57a0-b899-3f827c4edb47",
+            "sha256": "59368f2d4c77755945c267d0a7090773d4f0a7bca5e4c4e90274365b09de4272",
+            "pages": [
+              {
+                "page": 2,
+                "bbox": [
+                  25.0,
+                  179.22190856933594,
+                  587.0,
+                  202.13499450683594
+                ],
+                "width": 612.0,
+                "height": 792.0,
+                "text": "5 D 1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5 D 1",
+          "answerKind": "correct_mcq_option",
+          "correctOption": "D",
+          "correctOptionText": "the rate of change of velocity",
+          "questionRequest": "Ʌ C L = W cos Ʌ and T = R – W sin Ʌ D L = W sin Ʌ and T = R – W cos Ʌ 5 What is the definition of acceleration? A the rate of change of displacement B the rate of change of kinetic energy C the rate of change of momentum D the rate of change of velocity 6 An astronaut on the Moon, where there is no air resistance, throws a ball. The ball’s i",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "462e125a81497233557aafa3",
+          "candidateIndex": 9,
+          "paperId": "9702_m24_22",
+          "questionRef": "2(a)",
+          "questionId": "9702:10788",
+          "year": 2024,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "f7126017-b77c-5fe4-9798-33ff06886d40",
+            "sha256": "7dd30501f9ffe7fedef2b1ee647feb799335063ada235fc3d1e52736808e85b6",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "5249d26c-51b4-5627-aa6d-2cfe72041c11",
+            "sha256": "9eeb903bfe3b17090081b0683331fe49c2de78748047ced964c7c6fb21547196",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  101.40655517578125,
+                  767.0,
+                  124.76165771484375
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) rate of change of velocity B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) rate of change of velocity B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/22/F/M/24 © UCLES 2024 2 (a) Define acceleration. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "ab7f489fa0670b7538dd86f7",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "transverse",
+      "subject": "9702",
+      "termEn": "Transverse wave",
+      "termCn": "横波",
+      "tagId": "KP080",
+      "syllabusRef": "7.2.1",
+      "chapter": 7,
+      "chapterEn": "7 Waves",
+      "chapterCn": "7 波动",
+      "reciteEn": "In a transverse wave, the oscillations are perpendicular to the direction of energy propagation.",
+      "reciteCn": "横波中，振动方向与能量传播方向垂直。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "3b4e785dd50a1f1c6922651b",
+          "candidateIndex": 10,
+          "paperId": "9702_m24_22",
+          "questionRef": "5(a)",
+          "questionId": "9702:10799",
+          "year": 2024,
+          "season": "m",
+          "component": "22",
+          "qp": {
+            "fileId": "f7126017-b77c-5fe4-9798-33ff06886d40",
+            "sha256": "7dd30501f9ffe7fedef2b1ee647feb799335063ada235fc3d1e52736808e85b6",
+            "page": 11,
+            "bbox": [
+              25,
+              47.078529357910156,
+              587.0,
+              250.62533569335938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "5249d26c-51b4-5627-aa6d-2cfe72041c11",
+            "sha256": "9eeb903bfe3b17090081b0683331fe49c2de78748047ced964c7c6fb21547196",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  364.37957763671875,
+                  767.0,
+                  386.9727783203125
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(a) vibrationsௗ/ௗoscillations (of the particlesௗ/ௗwave) are perpendicular to the direction (of the propagation of energy) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(a) vibrationsௗ/ௗoscillations (of the particlesௗ/ௗwave) are perpendicular to the direction (of the propagation of energy) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "02/22/F/M/24 © UCLES 2024 [Turn over 5 (a) By reference to the direction of propagation of energy, state what is meant by a transverse wave. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "3b4e785dd50a1f1c6922651b",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "plastic",
+      "subject": "9702",
+      "termEn": "Plastic deformation",
+      "termCn": "塑性形变",
+      "tagId": "KP067",
+      "syllabusRef": "6.2.1",
+      "chapter": 6,
+      "chapterEn": "6 Deformation of solids",
+      "chapterCn": "6 固体形变",
+      "reciteEn": "Plastic deformation is permanent: the material does not return to its original length when the deforming force is removed.",
+      "reciteCn": "塑性形变是永久形变：撤去形变力后，材料不能恢复原长。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "99afe71b12f929cadff47362",
+          "candidateIndex": 12,
+          "paperId": "9702_s20_12",
+          "questionRef": "20",
+          "questionId": "9702:14060",
+          "year": 2020,
+          "season": "s",
+          "component": "12",
+          "qp": {
+            "fileId": "1ab2cbc1-c498-51b0-9f5f-f0748c09c102",
+            "sha256": "f3bb7fce1d043f2948135f7c8646aa6439fc91531eef09035af19bef83907bce",
+            "page": 13,
+            "bbox": [
+              25,
+              46.955467224121094,
+              587.0,
+              250.48129272460938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "3a95e6e2-b5d0-58e8-9f15-65d4c412dbfc",
+            "sha256": "9eafc2a57bf075c0ef61bfa2529c7c78836642684a61b9d3d252d8a6d0552458",
+            "pages": [
+              {
+                "page": 2,
+                "bbox": [
+                  25.0,
+                  522.802734375,
+                  587.0,
+                  545.7156982421875
+                ],
+                "width": 612.0,
+                "height": 792.0,
+                "text": "20 B 1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "20 B 1",
+          "answerKind": "correct_mcq_option",
+          "correctOption": "B",
+          "correctOptionText": "It does not return to its original length when the extending force is removed.",
+          "questionRequest": "13 © UCLES 2020 9702/12/M/J/20 [Turn over 20 Which statement describes what is meant by the plastic deformation of a material? A It always obeys Hooke’s law. B It does not return to its original length when the extending force is removed. C It never obeys Hooke’s law. D It returns to its original length when the extending force is remove",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "99afe71b12f929cadff47362",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "coulomb",
+      "subject": "9702",
+      "termEn": "Coulomb",
+      "termCn": "库仑",
+      "tagId": "KP103",
+      "syllabusRef": "9.1.3",
+      "chapter": 9,
+      "chapterEn": "9 Electricity",
+      "chapterCn": "9 电学",
+      "reciteEn": "One coulomb is the charge passing a point in one second when the current is one ampere.",
+      "reciteCn": "电流为1安时，1秒内通过某点的电荷量为1库仑。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "ee18a09a41a30af99427659e",
+          "candidateIndex": 13,
+          "paperId": "9702_s20_13",
+          "questionRef": "33",
+          "questionId": "9702:14033",
+          "year": 2020,
+          "season": "s",
+          "component": "13",
+          "qp": {
+            "fileId": "aa960c8f-1138-5edf-919e-68efe624e616",
+            "sha256": "203f70806efc23eded25260cfa95f61855a4ce3aad8fa71192eca7a158c4cf59",
+            "page": 17,
+            "bbox": [
+              25,
+              379.307373046875,
+              587.0,
+              582.8331909179688
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "d13b4591-22a9-59d1-ac6e-1b177452fba3",
+            "sha256": "d77bddd2c87598a6a7794b760b0aa2580f3eeaa79e20c5d8c58336538c06f31c",
+            "pages": [
+              {
+                "page": 3,
+                "bbox": [
+                  25.0,
+                  177.78492736816406,
+                  587.0,
+                  200.7543487548828
+                ],
+                "width": 612.0,
+                "height": 792.0,
+                "text": "33 C 1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "33 C 1",
+          "answerKind": "correct_mcq_option",
+          "correctOption": "C",
+          "correctOptionText": "the charge passing a point in 1 second when there is a current of 1 ampere",
+          "questionRequest": "V C 1 2 2 – mdg V V D 1 2 2 + mdg V V 33 The unit of electric charge is the coulomb. What is meant by 1 coulomb? A the charge passing a point in 1 second when a current produces 1 joule of work B the charge passing a point in 1 second when a current produces 1 watt of power C the charge passing a point in 1 second when there is a current of 1 ampere D",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "ee18a09a41a30af99427659e",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "longitudinal",
+      "subject": "9702",
+      "termEn": "Longitudinal wave",
+      "termCn": "纵波",
+      "tagId": "KP080",
+      "syllabusRef": "7.2.1",
+      "chapter": 7,
+      "chapterEn": "7 Waves",
+      "chapterCn": "7 波动",
+      "reciteEn": "In a longitudinal wave, the oscillations are parallel to the direction of energy propagation.",
+      "reciteCn": "纵波中，振动方向与能量传播方向平行。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "82396382800d97bf43e4ebcd",
+          "candidateIndex": 14,
+          "paperId": "9702_s20_21",
+          "questionRef": "4(a)(i)",
+          "questionId": "9702:14137",
+          "year": 2020,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "9cdf6b47-20cc-5b81-9b02-ea5fc57aec12",
+            "sha256": "5cb0ae80bd36a54ef821efdbb8dc699d6c3bf358179be8fa60cbcc6e245723e3",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "ac14cce8-61cc-5401-b28f-c703c7d90069",
+            "sha256": "feca931e3611a0ca073abfafdf143566cb32559a73e1086aaa2c637dbde792ae",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  109.61324310302734,
+                  767.0,
+                  132.58273315429688
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a)(i) vibrations (of particles) are parallel to direction of energy propagation B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a)(i) vibrations (of particles) are parallel to direction of energy propagation B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/21/M/J/20 © UCLES 2020 4 (a) (i) By reference to the direction of propagation of energy, state what is meant by a longitudinal wave. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "40d07d59301b44706517ee0a",
+          "candidateIndex": 56,
+          "paperId": "9702_w21_21",
+          "questionRef": "4(a)",
+          "questionId": "9702:11455",
+          "year": 2021,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "e3d17aef-c338-5d37-b5f5-9b279997acef",
+            "sha256": "36cd226aa3d4be61d8b26d0533cf6fbab7bebdf710d3b7239ada66b21f69df6a",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "31d63854-e34a-56a2-92ee-2dc3328b198f",
+            "sha256": "e7867a898c5e493ce0e570907fab9c9e2f112a3d4ff286d421fc3f51670bb1d8",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a) oscillations (of particles) are parallel to (the direction of) energy transfer B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a) oscillations (of particles) are parallel to (the direction of) energy transfer B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/21/O/N/21 © UCLES 2021 4 (a) By reference to the direction of transfer of energy, state what is meant by a longitudinal wave. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "82396382800d97bf43e4ebcd",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "velocity",
+      "subject": "9702",
+      "termEn": "Velocity",
+      "termCn": "速度",
+      "tagId": "KP013",
+      "syllabusRef": "2.1.1",
+      "chapter": 2,
+      "chapterEn": "2 Kinematics",
+      "chapterCn": "2 运动学",
+      "reciteEn": "Velocity is the rate of change of displacement.",
+      "reciteCn": "速度是位移随时间的变化率。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "7abd1f0d80848cd6ced663d4",
+          "candidateIndex": 15,
+          "paperId": "9702_s20_22",
+          "questionRef": "1(a)",
+          "questionId": "9702:14222",
+          "year": 2020,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "cdfff272-a378-5cbb-ab83-c5a72cffa3bb",
+            "sha256": "2c3b88249b4aecb56bc11ed9b112654398933418faedec1e0c958a753c3528a2",
+            "page": 5,
+            "bbox": [
+              25,
+              71.53787994384766,
+              587.0,
+              275.0846862792969
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "addaf6b7-e5c4-5014-8652-5afbc7c23e94",
+            "sha256": "4d66b26cada141933aa570d00ff2fcacd777039e43cdea7f5de39878e007b55d",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  179.81964111328125,
+                  767.0,
+                  202.8455352783203
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a) (velocity =) change in displacement /ௗtime (taken) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a) (velocity =) change in displacement /ௗtime (taken) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "5 9702/22/M/J/20 © UCLES 2020 [Turn over Answer all the questions in the spaces provided. 1 (a) Define velocity. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "8dfe6052d88e09971e8c8d0e",
+          "candidateIndex": 59,
+          "paperId": "9702_w21_23",
+          "questionRef": "3(a)",
+          "questionId": "9702:11416",
+          "year": 2021,
+          "season": "w",
+          "component": "23",
+          "qp": {
+            "fileId": "1dda7312-d4e2-54c4-bffa-60e04527d76a",
+            "sha256": "d8c912c7d3100d4f172e3a99a264965804ef75f37432440cb66074b76b028f44",
+            "page": 7,
+            "bbox": [
+              25,
+              47.078529357910156,
+              587.0,
+              250.62533569335938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "93872a13-91b7-53e0-acf9-bd6467427cfc",
+            "sha256": "f314f3f4a9e0a8b1f83c8226ef4c74c343ca1500ce0d5b122f0669448ea93832",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  99.00334167480469,
+                  767.0,
+                  122.02913665771484
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) change in displacement /ௗtime (taken) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) change in displacement /ௗtime (taken) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "7 9702/23/O/N/21 © UCLES 2021 [Turn over 3 (a) Define velocity. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "433ef96fd58da62df4da8ce4",
+          "candidateIndex": 28,
+          "paperId": "9702_s22_21",
+          "questionRef": "1(a)",
+          "questionId": "9702:13627",
+          "year": 2022,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "df44b812-e822-5fd8-93c3-e2801b3dcf27",
+            "sha256": "1389889e3e24f43e8e833a25493ae54ca5e024c4c0eaf1c47ee29740ab2570e6",
+            "page": 4,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "b72d077a-fd5c-5afd-b287-5a1593fe7c2a",
+            "sha256": "6aaa005f01343ff7ec2014f2401d94c6158cec00611f4eb04c4fd745735f3d38",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a) change in displacement / time (taken) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a) change in displacement / time (taken) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "4 9702/21/M/J/22 © UCLES 2022 1 (a) Define velocity. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "ddf63432abd1d53306322faf",
+          "candidateIndex": 33,
+          "paperId": "9702_s22_23",
+          "questionRef": "3(a)",
+          "questionId": "9702:13603",
+          "year": 2022,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "36050211-8e3c-568f-b341-0a9f6cba4892",
+            "sha256": "722da4bea159980feaf5fdce88829c0f7932d94944b09daa8b903c267512325a",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "942451da-666b-5870-a744-96ed1e868c2c",
+            "sha256": "92cd34db94154d0a5af6a6f92c117387a8a1eb0e119f593d7315547e25889192",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  111.02413940429688,
+                  767.0,
+                  133.99363708496094
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) (velocity =) change in displacement / time B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) (velocity =) change in displacement / time B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/23/M/J/22 © UCLES 2022 3 (a) Define velocity. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "654ba620504b235f023bdad6",
+          "candidateIndex": 42,
+          "paperId": "9702_s24_21",
+          "questionRef": "2(a)",
+          "questionId": "9702:10884",
+          "year": 2024,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "72ce4d6a-a013-52a4-b247-0d96af3d068e",
+            "sha256": "de579dd82ae26c4df6ce280aef41b8314e035b5970f4c3abb44921b54b699b95",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "6777f5c7-03de-5f16-8fd8-5f2533838bf6",
+            "sha256": "c38190d6f63d73f07594c932088854636670f39a7900c1d2684d504ee2214950",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) change in displacement / time (taken) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) change in displacement / time (taken) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/21/M/J/24 © UCLES 2024 2 (a) Define velocity. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "7abd1f0d80848cd6ced663d4",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "node",
+      "subject": "9702",
+      "termEn": "Node",
+      "termCn": "波节",
+      "tagId": "KP091",
+      "syllabusRef": "8.1.3",
+      "chapter": 8,
+      "chapterEn": "8 Superposition",
+      "chapterCn": "8 叠加",
+      "reciteEn": "A node is a position on a stationary wave where the amplitude is zero.",
+      "reciteCn": "波节是驻波中振幅为零的位置。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "e49ae607330d830881cbe1a1",
+          "candidateIndex": 17,
+          "paperId": "9702_s20_22",
+          "questionRef": "4(c)(i)",
+          "questionId": "9702:14242",
+          "year": 2020,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "cdfff272-a378-5cbb-ab83-c5a72cffa3bb",
+            "sha256": "2c3b88249b4aecb56bc11ed9b112654398933418faedec1e0c958a753c3528a2",
+            "page": 11,
+            "bbox": [
+              25,
+              337.63818359375,
+              587.0,
+              541.1849975585938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "addaf6b7-e5c4-5014-8652-5afbc7c23e94",
+            "sha256": "4d66b26cada141933aa570d00ff2fcacd777039e43cdea7f5de39878e007b55d",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  343.8226623535156,
+                  767.0,
+                  366.7921447753906
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(c)(i) (position where) zero amplitude B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(c)(i) (position where) zero amplitude B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "he position of the string when each point is at its maximum displacement. X W Z Y Fig. 4.2 (i) Explain what is meant by a node of a stationary wave. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "48f23f1f10aa7b907305e615",
+          "candidateIndex": 50,
+          "paperId": "9702_w20_21",
+          "questionRef": "6(b)(i)",
+          "questionId": "9702:11185",
+          "year": 2020,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "44cf8307-89b6-5b6f-9961-9d4cc5e8c17a",
+            "sha256": "cd04928855c1766b9f3afef17a2ae6f8e3e73e7e2605a1f75927aeb5227a6496",
+            "page": 13,
+            "bbox": [
+              25,
+              206.06430053710938,
+              587.0,
+              409.6111145019531
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "118ecc09-a8e6-5aa1-98b3-3dbec03ed739",
+            "sha256": "3a76e476f9a255f03cbbd878132001838fa3cd838d89baa9588ed63e952bee8f",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  145.45013427734375,
+                  767.0,
+                  168.4760284423828
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "6(b)(i) zero amplitude B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "6(b)(i) zero amplitude B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "g has nodes and antinodes. The distance between a node and an adjacent antinode is 6.0 cm. (i) State what is meant by a node. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "e49ae607330d830881cbe1a1",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "precision",
+      "subject": "9702",
+      "termEn": "Precision",
+      "termCn": "精密度",
+      "tagId": "KP008",
+      "syllabusRef": "1.3.2",
+      "chapter": 1,
+      "chapterEn": "1 Physical quantities and units",
+      "chapterCn": "1 物理量与单位",
+      "reciteEn": "High precision means repeated measurements have a small spread; low precision means they have a large spread.",
+      "reciteCn": "高精密度表示重复测量值的分散程度小；低精密度表示分散程度大。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "155f4ba844355e3b81fad5b4",
+          "candidateIndex": 18,
+          "paperId": "9702_s20_23",
+          "questionRef": "1(b)(i)",
+          "questionId": "9702:14154",
+          "year": 2020,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "34180e31-8fb4-54fe-92ea-d57aeb1330da",
+            "sha256": "edfeb65cdf8a564ba3de103531d949822680ede152da1fa41b02110cc17784a9",
+            "page": 5,
+            "bbox": [
+              25,
+              242.75332641601562,
+              587.0,
+              446.3001403808594
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "99f5ece6-9a91-5754-be89-a8ee6cb1296b",
+            "sha256": "b4d2644cc827c2d69838aee5ecf14401c133f096a4885aadb32946d7245a746f",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  249.6309356689453,
+                  767.0,
+                  272.6568603515625
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(b)(i) the measurements have a small range B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(b)(i) the measurements have a small range B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "of the same quantity. This set of measurements has high precision, but low accuracy. Describe what is meant by: (i) high precision ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "ef0bc6a864692a8602665535",
+          "candidateIndex": 49,
+          "paperId": "9702_w20_21",
+          "questionRef": "4(b)(iv)",
+          "questionId": "9702:11181",
+          "year": 2020,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "44cf8307-89b6-5b6f-9961-9d4cc5e8c17a",
+            "sha256": "cd04928855c1766b9f3afef17a2ae6f8e3e73e7e2605a1f75927aeb5227a6496",
+            "page": 11,
+            "bbox": [
+              25,
+              577.947021484375,
+              587.0,
+              742.0
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "118ecc09-a8e6-5aa1-98b3-3dbec03ed739",
+            "sha256": "3a76e476f9a255f03cbbd878132001838fa3cd838d89baa9588ed63e952bee8f",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  283.4361572265625,
+                  767.0,
+                  315.1284484863281
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(b)(iv) values have a large range B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(b)(iv) values have a large range B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "s of the Young modulus calculated by the students as having high accuracy and low precision. Explain what is meant by low precision. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "3d4c36363eab6f37d0cd0270",
+          "candidateIndex": 61,
+          "paperId": "9702_w22_21",
+          "questionRef": "1(b)(i)",
+          "questionId": "9702:14396",
+          "year": 2022,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "83235d0d-bd75-5865-851c-2222d0abe4ea",
+            "sha256": "0196dc7172ec88ea2dcd4080f45d3b3da04adf8bee14037a1ff538becdde7bb0",
+            "page": 4,
+            "bbox": [
+              25,
+              357.5896911621094,
+              587.0,
+              561.1365051269531
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "f9cd9a56-d9c8-5398-98bc-6f2f2d179429",
+            "sha256": "a8880b41019cefb9c2cf178ebf49e97f761380b47608a9791b1d100b7b3c4b46",
+            "pages": [
+              {
+                "page": 6,
+                "bbox": [
+                  25.0,
+                  264.4032897949219,
+                  767.0,
+                  287.4291076660156
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(b)(i) the measurements have a small range B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(b)(i) the measurements have a small range B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "Fig. 1.1 [2] (b) A set of experimental measurements is described as precise and not accurate. State what is meant by: (i) precise ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "155f4ba844355e3b81fad5b4",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "accuracy",
+      "subject": "9702",
+      "termEn": "Accuracy",
+      "termCn": "准确度",
+      "tagId": "KP008",
+      "syllabusRef": "1.3.2",
+      "chapter": 1,
+      "chapterEn": "1 Physical quantities and units",
+      "chapterCn": "1 物理量与单位",
+      "reciteEn": "Accuracy describes how close a measured value is to the true value.",
+      "reciteCn": "准确度描述测量值与真实值的接近程度。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "5d270be6439f00cd228b16ed",
+          "candidateIndex": 18,
+          "paperId": "9702_s20_23",
+          "questionRef": "1(b)(ii)",
+          "questionId": "9702:14155",
+          "year": 2020,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "34180e31-8fb4-54fe-92ea-d57aeb1330da",
+            "sha256": "edfeb65cdf8a564ba3de103531d949822680ede152da1fa41b02110cc17784a9",
+            "page": 5,
+            "bbox": [
+              25,
+              242.75332641601562,
+              587.0,
+              446.3001403808594
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "99f5ece6-9a91-5754-be89-a8ee6cb1296b",
+            "sha256": "b4d2644cc827c2d69838aee5ecf14401c133f096a4885aadb32946d7245a746f",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  272.6568603515625,
+                  767.0,
+                  525.94677734375
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(b)(ii) the (average of the) measurements is not close to the true value B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(b)(ii) the (average of the) measurements is not close to the true value B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "of the same quantity. This set of measurements has high precision, but low accuracy. Describe what is meant by: (i) high precision ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "c697084d11c730c86e638285",
+          "candidateIndex": 61,
+          "paperId": "9702_w22_21",
+          "questionRef": "1(b)(ii)",
+          "questionId": "9702:14397",
+          "year": 2022,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "83235d0d-bd75-5865-851c-2222d0abe4ea",
+            "sha256": "0196dc7172ec88ea2dcd4080f45d3b3da04adf8bee14037a1ff538becdde7bb0",
+            "page": 4,
+            "bbox": [
+              25,
+              357.5896911621094,
+              587.0,
+              561.1365051269531
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "f9cd9a56-d9c8-5398-98bc-6f2f2d179429",
+            "sha256": "a8880b41019cefb9c2cf178ebf49e97f761380b47608a9791b1d100b7b3c4b46",
+            "pages": [
+              {
+                "page": 6,
+                "bbox": [
+                  25.0,
+                  287.4291076660156,
+                  767.0,
+                  310.3985900878906
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(b)(ii) (average of the) measurements not close to the true value B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(b)(ii) (average of the) measurements not close to the true value B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "Fig. 1.1 [2] (b) A set of experimental measurements is described as precise and not accurate. State what is meant by: (i) precise ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "5d270be6439f00cd228b16ed",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "volt",
+      "subject": "9702",
+      "termEn": "Volt",
+      "termCn": "伏特",
+      "tagId": "KP105",
+      "syllabusRef": "9.2.1",
+      "chapter": 9,
+      "chapterEn": "9 Electricity",
+      "chapterCn": "9 电学",
+      "reciteEn": "One volt is the potential difference when one joule of energy is transferred per coulomb of charge.",
+      "reciteCn": "每库仑电荷转移1焦耳能量时，电势差为1伏。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "fd18ab741673fe5e885800fa",
+          "candidateIndex": 19,
+          "paperId": "9702_s20_23",
+          "questionRef": "5(a)",
+          "questionId": "9702:14175",
+          "year": 2020,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "34180e31-8fb4-54fe-92ea-d57aeb1330da",
+            "sha256": "edfeb65cdf8a564ba3de103531d949822680ede152da1fa41b02110cc17784a9",
+            "page": 12,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "99f5ece6-9a91-5754-be89-a8ee6cb1296b",
+            "sha256": "b4d2644cc827c2d69838aee5ecf14401c133f096a4885aadb32946d7245a746f",
+            "pages": [
+              {
+                "page": 12,
+                "bbox": [
+                  25.0,
+                  109.61324310302734,
+                  767.0,
+                  132.58273315429688
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(a) joule per coulomb B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(a) joule per coulomb B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "12 9702/23/M/J/20 © UCLES 2020 5 (a) Define the volt. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "fd18ab741673fe5e885800fa",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "density",
+      "subject": "9702",
+      "termEn": "Density",
+      "termCn": "密度",
+      "tagId": "KP042",
+      "syllabusRef": "4.3.1",
+      "chapter": 4,
+      "chapterEn": "4 Forces, density and pressure",
+      "chapterCn": "4 力、密度与压强",
+      "reciteEn": "Density is mass per unit volume.",
+      "reciteCn": "密度是单位体积的质量。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "dfa62390b9152d2405b60598",
+          "candidateIndex": 21,
+          "paperId": "9702_s21_21",
+          "questionRef": "1(a)",
+          "questionId": "9702:11816",
+          "year": 2021,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "ac59293f-c04d-5a9f-aab2-17bbaca36ba6",
+            "sha256": "fee51b09c31a1dd0cc2c76884d64356ce08e63fe3eab695a4b009ea910da8d25",
+            "page": 4,
+            "bbox": [
+              25,
+              71.5376968383789,
+              587.0,
+              275.0845031738281
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "eeaf8a9b-6fab-5791-bc40-4a1b43eebbee",
+            "sha256": "44473fc6a4b46442fb48ed42b51886267b69c622e41a1117e36250368bb86a60",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a) mass /ௗvolume B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a) mass /ௗvolume B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "4 9702/21/M/J/21 © UCLES 2021 Answer all the questions in the spaces provided. 1 (a) Define density. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "5dd61886ddc259c9ddd72d80",
+          "candidateIndex": 54,
+          "paperId": "9702_w21_21",
+          "questionRef": "1(a)",
+          "questionId": "9702:11438",
+          "year": 2021,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "e3d17aef-c338-5d37-b5f5-9b279997acef",
+            "sha256": "36cd226aa3d4be61d8b26d0533cf6fbab7bebdf710d3b7239ada66b21f69df6a",
+            "page": 4,
+            "bbox": [
+              25,
+              71.5376968383789,
+              587.0,
+              275.0845031738281
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "31d63854-e34a-56a2-92ee-2dc3328b198f",
+            "sha256": "e7867a898c5e493ce0e570907fab9c9e2f112a3d4ff286d421fc3f51670bb1d8",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a) mass /ௗvolume B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a) mass /ௗvolume B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "4 9702/21/O/N/21 © UCLES 2021 Answer all the questions in the spaces provided. 1 (a) Define density. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "dfa62390b9152d2405b60598",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "period",
+      "subject": "9702",
+      "termEn": "Period",
+      "termCn": "周期",
+      "tagId": "KP074",
+      "syllabusRef": "7.1.2",
+      "chapter": 7,
+      "chapterEn": "7 Waves",
+      "chapterCn": "7 波动",
+      "reciteEn": "The period is the time taken for one complete oscillation.",
+      "reciteCn": "周期是完成一次完整振动所需的时间。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "d13f8552ff4b1a9a54c7fc48",
+          "candidateIndex": 23,
+          "paperId": "9702_s21_22",
+          "questionRef": "4(a)",
+          "questionId": "9702:11940",
+          "year": 2021,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "f436dc54-3b6e-5f77-8ae2-37904b5bc2b3",
+            "sha256": "cbd374bc89aa607883f145479358668984e32e9ef53c82d36c31bb8f440fe875",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "a1835b9d-30a2-5242-a4dc-25ec152e6e6a",
+            "sha256": "b8fabd12c8b437d3ea0911f0ee7ff9a9bfbb44ca9e5e51999d1f723e9132b45b",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  170.0562286376953
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a) time for one oscillation/vibration/cycle or time between adjacent wavefronts (passing the same point) or shortest time between two wavefronts (passing the same point) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a) time for one oscillation/vibration/cycle or time between adjacent wavefronts (passing the same point) or shortest time between two wavefronts (passing the same point) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/22/M/J/21 © UCLES 2021 4 (a) For a progressive wave, state what is meant by its period. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "d13f8552ff4b1a9a54c7fc48",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "moment",
+      "subject": "9702",
+      "termEn": "Moment of a force",
+      "termCn": "力矩",
+      "tagId": "KP036",
+      "syllabusRef": "4.1.2",
+      "chapter": 4,
+      "chapterEn": "4 Forces, density and pressure",
+      "chapterCn": "4 力、密度与压强",
+      "reciteEn": "The moment of a force about a point is the force multiplied by the perpendicular distance from the point to the line of action of the force.",
+      "reciteCn": "力对某点的力矩等于该力乘以该点到力作用线的垂直距离。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "00d8d1e29914b0f31d77834e",
+          "candidateIndex": 46,
+          "paperId": "9702_w20_21",
+          "questionRef": "1(a)(i)",
+          "questionId": "9702:11160",
+          "year": 2020,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "44cf8307-89b6-5b6f-9961-9d4cc5e8c17a",
+            "sha256": "cd04928855c1766b9f3afef17a2ae6f8e3e73e7e2605a1f75927aeb5227a6496",
+            "page": 4,
+            "bbox": [
+              25,
+              71.5376968383789,
+              587.0,
+              275.0845031738281
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "118ecc09-a8e6-5aa1-98b3-3dbec03ed739",
+            "sha256": "3a76e476f9a255f03cbbd878132001838fa3cd838d89baa9588ed63e952bee8f",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  123.27074432373047,
+                  767.0,
+                  147.03033447265625
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a)(i) force × perpendicular distance (of line of action of force to the point) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a)(i) force × perpendicular distance (of line of action of force to the point) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "4 9702/21/O/N/20 © UCLES 2020 Answer all the questions in the spaces provided. 1 (a) (i) Define the moment of a force about a point. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "8ce6f41303d77fd858ef2755",
+          "candidateIndex": 26,
+          "paperId": "9702_s21_23",
+          "questionRef": "3(a)",
+          "questionId": "9702:11862",
+          "year": 2021,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "9f92b230-afc6-5a6c-b1ea-29b151170c6d",
+            "sha256": "b4af6f7916a348081b44c34125e70c5f4f3be8372da93d9d7d9f50d07441a259",
+            "page": 8,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "fefc0096-c0aa-5732-b6dd-d28e49c925a2",
+            "sha256": "b11e37de28310a598b77f60153235446c5ddf2858b9c97adacc602fda11ccf12",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  99.00334167480469,
+                  767.0,
+                  145.7887420654297
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) force × distance M1 perpendicular distance of (line of action of) force from the point A1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) force × distance M1 perpendicular distance of (line of action of) force from the point A1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "8 9702/23/M/J/21 © UCLES 2021 3 (a) Define the moment of a force about a point. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "00d8d1e29914b0f31d77834e",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "emf",
+      "subject": "9702",
+      "termEn": "Electromotive force",
+      "termCn": "电动势",
+      "tagId": "KP118",
+      "syllabusRef": "10.1.3",
+      "chapter": 10,
+      "chapterEn": "10 D.C. circuits",
+      "chapterCn": "10 直流电路",
+      "reciteEn": "The e.m.f. of a source is the energy transferred by the source per unit charge in driving charge around a complete circuit.",
+      "reciteCn": "电源的电动势是它驱动单位电荷通过完整电路时提供的能量。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "013ae84df4d30e68fc5e8f87",
+          "candidateIndex": 27,
+          "paperId": "9702_s21_23",
+          "questionRef": "5(a)",
+          "questionId": "9702:11871",
+          "year": 2021,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "9f92b230-afc6-5a6c-b1ea-29b151170c6d",
+            "sha256": "b4af6f7916a348081b44c34125e70c5f4f3be8372da93d9d7d9f50d07441a259",
+            "page": 12,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "fefc0096-c0aa-5732-b6dd-d28e49c925a2",
+            "sha256": "b11e37de28310a598b77f60153235446c5ddf2858b9c97adacc602fda11ccf12",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  169.26612854003906
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "5(a) energy per unit charge B1 energy transferred by source driving charge around the complete circuit or energy transferred from other forms to electrical energy B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "5(a) energy per unit charge B1 energy transferred by source driving charge around the complete circuit or energy transferred from other forms to electrical energy B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "12 9702/23/M/J/21 © UCLES 2021 5 (a) Define the electromotive force (e.m.f.) of a source. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "013ae84df4d30e68fc5e8f87",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "cg",
+      "subject": "9702",
+      "termEn": "Centre of gravity",
+      "termCn": "重心",
+      "tagId": "KP035",
+      "syllabusRef": "4.1.1",
+      "chapter": 4,
+      "chapterEn": "4 Forces, density and pressure",
+      "chapterCn": "4 力、密度与压强",
+      "reciteEn": "The centre of gravity is the point at which the whole weight of an object may be considered to act.",
+      "reciteCn": "重心是可以认为物体全部重力集中作用的点。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "46eef3c8581d598dcbdd9928",
+          "candidateIndex": 52,
+          "paperId": "9702_w20_23",
+          "questionRef": "2(a)",
+          "questionId": "9702:11127",
+          "year": 2020,
+          "season": "w",
+          "component": "23",
+          "qp": {
+            "fileId": "dcfe2120-af9e-5647-bd89-a949dd2c5cef",
+            "sha256": "18715826ba771fe2ed37f6851ad60bf860515fd2ffe6ea8314deb9881a693ed1",
+            "page": 5,
+            "bbox": [
+              25,
+              47.078529357910156,
+              587.0,
+              250.62533569335938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "f352ee8f-780a-5c90-9a80-51ee52661237",
+            "sha256": "da6cc1b5247e0292b4766c5acefe6a9d89ffc6ceebcd13a36cdec34a98990c76",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  99.00334167480469,
+                  767.0,
+                  144.99864196777344
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) point where (all) the weight (of the body) M1 is considered/seems to act A1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) point where (all) the weight (of the body) M1 is considered/seems to act A1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "5 9702/23/O/N/20 © UCLES 2020 [Turn over 2 (a) State what is meant by the centre of gravity of a body. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "3e013d0d0b9646b0aea9163f",
+          "candidateIndex": 29,
+          "paperId": "9702_s22_21",
+          "questionRef": "2(a)",
+          "questionId": "9702:13632",
+          "year": 2022,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "df44b812-e822-5fd8-93c3-e2801b3dcf27",
+            "sha256": "1389889e3e24f43e8e833a25493ae54ca5e024c4c0eaf1c47ee29740ab2570e6",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "b72d077a-fd5c-5afd-b287-5a1593fe7c2a",
+            "sha256": "6aaa005f01343ff7ec2014f2401d94c6158cec00611f4eb04c4fd745735f3d38",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) point where (all) the weight (of the object) is taken to act B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) point where (all) the weight (of the object) is taken to act B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/21/M/J/22 © UCLES 2022 2 (a) State what is meant by the centre of gravity of an object. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "c8e79cd61a0d13b85731fcdc",
+          "candidateIndex": 66,
+          "paperId": "9702_w22_22",
+          "questionRef": "3(a)",
+          "questionId": "9702:14512",
+          "year": 2022,
+          "season": "w",
+          "component": "22",
+          "qp": {
+            "fileId": "f72692d0-5f90-5dfe-b583-88ce731c6525",
+            "sha256": "05be3bf50164026fb98f3ed733ef2d11895134c8559c4d884b39e67b261b1c08",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "be697ac7-da90-53e9-ab07-31296498973e",
+            "sha256": "2f0e49cfc4393c9403b382045c4100007cc73a04b702814225b89eac39050bec",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  101.45368957519531,
+                  767.0,
+                  124.47959899902344
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) point where (all) the weight (of an object) is taken to act B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) point where (all) the weight (of an object) is taken to act B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/22/O/N/22 © UCLES 2022 3 (a) State what is meant by the centre of gravity of an object. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "7e73e2f000b50bdde7d09d8e",
+          "candidateIndex": 38,
+          "paperId": "9702_s23_22",
+          "questionRef": "2(a)",
+          "questionId": "9702:14648",
+          "year": 2023,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "e329559e-61ab-530d-aa6b-84923cdb17c6",
+            "sha256": "86746df55cbeabdd37922079284f947b7f4e3fb998b4adbe3f1b183b0172d45e",
+            "page": 4,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "4f19b216-b016-5bdd-aa1c-676b8a96f85a",
+            "sha256": "85725a9ee8a502ddc958f8d87210d8c6286975afee4fea25058af9786cd977d2",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  303.3580627441406,
+                  767.0,
+                  326.32745361328125
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) the point where (all) the weight (of the object) is taken to act B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) the point where (all) the weight (of the object) is taken to act B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "4 9702/22/M/J/23 © UCLES 2023 2 (a) State what is meant by the centre of gravity of an object. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "46eef3c8581d598dcbdd9928",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "power",
+      "subject": "9702",
+      "termEn": "Power",
+      "termCn": "功率",
+      "tagId": "KP052",
+      "syllabusRef": "5.1.5",
+      "chapter": 5,
+      "chapterEn": "5 Work, energy and power",
+      "chapterCn": "5 功、能量与功率",
+      "reciteEn": "Power is work done per unit time.",
+      "reciteCn": "功率是单位时间内所做的功。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "483107220d4b38aa388579c3",
+          "candidateIndex": 57,
+          "paperId": "9702_w21_22",
+          "questionRef": "3(a)",
+          "questionId": "9702:11481",
+          "year": 2021,
+          "season": "w",
+          "component": "22",
+          "qp": {
+            "fileId": "c20155b5-afd1-5291-9fd6-762c0dfd42d6",
+            "sha256": "99371d56095e4593236feccf9197a5e829afb93f44eded02e35d5fccf48789ea",
+            "page": 8,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "928eae63-a737-591b-afaa-3e2cdb6de75e",
+            "sha256": "78f82a4255a43e025909e4f0bc383284655281fa49886a25aa27ddd0d19b3343",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  99.00334167480469,
+                  767.0,
+                  122.02913665771484
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a) work (done) / time (taken) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a) work (done) / time (taken) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "8 9702/22/O/N/21 © UCLES 2021 3 (a) Define power. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "a5aa9601c78a431e779f48b2",
+          "candidateIndex": 30,
+          "paperId": "9702_s22_21",
+          "questionRef": "3(a)(i)",
+          "questionId": "9702:13637",
+          "year": 2022,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "df44b812-e822-5fd8-93c3-e2801b3dcf27",
+            "sha256": "1389889e3e24f43e8e833a25493ae54ca5e024c4c0eaf1c47ee29740ab2570e6",
+            "page": 8,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "b72d077a-fd5c-5afd-b287-5a1593fe7c2a",
+            "sha256": "6aaa005f01343ff7ec2014f2401d94c6158cec00611f4eb04c4fd745735f3d38",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a)(i) work (done) / time (taken) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a)(i) work (done) / time (taken) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "8 9702/21/M/J/22 © UCLES 2022 3 (a) (i) Define power. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "3feef5d2276ffc04eb6901d3",
+          "candidateIndex": 62,
+          "paperId": "9702_w22_21",
+          "questionRef": "3(a)(i)",
+          "questionId": "9702:14409",
+          "year": 2022,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "83235d0d-bd75-5865-851c-2222d0abe4ea",
+            "sha256": "0196dc7172ec88ea2dcd4080f45d3b3da04adf8bee14037a1ff538becdde7bb0",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "f9cd9a56-d9c8-5398-98bc-6f2f2d179429",
+            "sha256": "a8880b41019cefb9c2cf178ebf49e97f761380b47608a9791b1d100b7b3c4b46",
+            "pages": [
+              {
+                "page": 9,
+                "bbox": [
+                  25.0,
+                  101.00228881835938,
+                  767.0,
+                  124.02809143066406
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "3(a)(i) work done per unit time B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "3(a)(i) work done per unit time B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/21/O/N/22 © UCLES 2022 3 (a) (i) Define power. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "fa2f1842072fd4a20a1e9dc0",
+          "candidateIndex": 34,
+          "paperId": "9702_s23_21",
+          "questionRef": "1(a)(i)",
+          "questionId": "9702:14608",
+          "year": 2023,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "bb64c5ee-fd87-5f19-9feb-11d3e0869d44",
+            "sha256": "729d96c840b5338549f356b5ee22a239257a0678758c9e07bf46c54ec79af84a",
+            "page": 3,
+            "bbox": [
+              25,
+              47.078529357910156,
+              587.0,
+              250.62533569335938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "150339b1-1cfc-5393-b6de-879a689956f3",
+            "sha256": "d6293365d1ec0c27710a39b6b95f82441af1224327bb7ac05075323d8279818e",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a)(i) work done per unit time B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a)(i) work done per unit time B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "3 9702/21/M/J/23 © UCLES 2023 [Turn over 1 (a) (i) Define power. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "483107220d4b38aa388579c3",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "pressure",
+      "subject": "9702",
+      "termEn": "Pressure",
+      "termCn": "压强",
+      "tagId": "KP043",
+      "syllabusRef": "4.3.2",
+      "chapter": 4,
+      "chapterEn": "4 Forces, density and pressure",
+      "chapterCn": "4 力、密度与压强",
+      "reciteEn": "Pressure is the normal force per unit area.",
+      "reciteCn": "压强是单位面积上受到的垂直作用力。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "c5674020013fa4b9834ba457",
+          "candidateIndex": 37,
+          "paperId": "9702_s23_22",
+          "questionRef": "1(a)(i)",
+          "questionId": "9702:14644",
+          "year": 2023,
+          "season": "s",
+          "component": "22",
+          "qp": {
+            "fileId": "e329559e-61ab-530d-aa6b-84923cdb17c6",
+            "sha256": "86746df55cbeabdd37922079284f947b7f4e3fb998b4adbe3f1b183b0172d45e",
+            "page": 3,
+            "bbox": [
+              25,
+              47.078529357910156,
+              587.0,
+              250.62533569335938
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "4f19b216-b016-5bdd-aa1c-676b8a96f85a",
+            "sha256": "85725a9ee8a502ddc958f8d87210d8c6286975afee4fea25058af9786cd977d2",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "1(a)(i) force / area (normal to the force) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "1(a)(i) force / area (normal to the force) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "3 9702/22/M/J/23 © UCLES 2023 [Turn over 1 (a) (i) Define pressure. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "c5674020013fa4b9834ba457",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "frequency",
+      "subject": "9702",
+      "termEn": "Frequency",
+      "termCn": "频率",
+      "tagId": "KP074",
+      "syllabusRef": "7.1.2",
+      "chapter": 7,
+      "chapterEn": "7 Waves",
+      "chapterCn": "7 波动",
+      "reciteEn": "Frequency is the number of complete oscillations per unit time.",
+      "reciteCn": "频率是单位时间内完成的完整振动次数。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "01a9eeaffebab45a8639f072",
+          "candidateIndex": 40,
+          "paperId": "9702_s23_23",
+          "questionRef": "4(a)",
+          "questionId": "9702:14588",
+          "year": 2023,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "7fb98719-479b-5a0e-858a-ba53fec31b7d",
+            "sha256": "9289d736e79111bc32f65d9252ad2dbf078b2649981856ebd1c08971690b096a",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "498a1fb4-f4cb-55d9-951e-c6127525514e",
+            "sha256": "28acb0c21c0077835ec58bcec5519ff0d3943fa7dbd0d38ef81e0d97aafcf6c7",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  232.02293395996094,
+                  767.0,
+                  278.8084411621094
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a) the number of wavefronts/crests/troughs passing a fixed point per unit time or the number of oscillations per unit time (of source / point on wave / particle of medium) B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a) the number of wavefronts/crests/troughs passing a fixed point per unit time or the number of oscillations per unit time (of source / point on wave / particle of medium) B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/23/M/J/23 © UCLES 2023 4 (a) For a progressive wave, state what is meant by the frequency. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "01a9eeaffebab45a8639f072",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "young",
+      "subject": "9702",
+      "termEn": "Young modulus",
+      "termCn": "杨氏模量",
+      "tagId": "KP065",
+      "syllabusRef": "6.1.5",
+      "chapter": 6,
+      "chapterEn": "6 Deformation of solids",
+      "chapterCn": "6 固体形变",
+      "reciteEn": "Young modulus is the ratio of tensile stress to tensile strain.",
+      "reciteCn": "杨氏模量是拉应力与拉应变之比。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "fda4cc9bd8628251b44df7b9",
+          "candidateIndex": 41,
+          "paperId": "9702_s23_23",
+          "questionRef": "6(a)",
+          "questionId": "9702:14600",
+          "year": 2023,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "7fb98719-479b-5a0e-858a-ba53fec31b7d",
+            "sha256": "9289d736e79111bc32f65d9252ad2dbf078b2649981856ebd1c08971690b096a",
+            "page": 16,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "498a1fb4-f4cb-55d9-951e-c6127525514e",
+            "sha256": "28acb0c21c0077835ec58bcec5519ff0d3943fa7dbd0d38ef81e0d97aafcf6c7",
+            "pages": [
+              {
+                "page": 13,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "6(a) (Young modulus =) stress / strain B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "6(a) (Young modulus =) stress / strain B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "16 9702/23/M/J/23 © UCLES 2023 6 (a) Define the Young modulus. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "2b9b8eaed68cdaecab569b39",
+          "candidateIndex": 45,
+          "paperId": "9702_s26_14",
+          "questionRef": "22",
+          "questionId": "9702:10204",
+          "year": 2026,
+          "season": "s",
+          "component": "14",
+          "qp": {
+            "fileId": "38accf63-d4d0-55d2-a670-2926b7ad134c",
+            "sha256": "7e3c0fb73e28491409238b2c0328ff2cfdc69d885094c9b0fd35c28c367c0d91",
+            "page": 10,
+            "bbox": [
+              25,
+              576.5511474609375,
+              587.0,
+              742.0
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "48bf8fb5-2c04-5154-8eaf-e3759819a5dc",
+            "sha256": "b74520684a2f533783e5504d571542a9a4ca16e1503d70a533718953189ed4e3",
+            "pages": [
+              {
+                "page": 2,
+                "bbox": [
+                  25.0,
+                  568.807373046875,
+                  587.0,
+                  591.8615112304688
+                ],
+                "width": 612.0,
+                "height": 792.0,
+                "text": "22 D 1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "22 D 1",
+          "answerKind": "correct_mcq_option",
+          "correctOption": "D",
+          "correctOptionText": "stress per unit strain",
+          "questionRequest": "extension force C force extension D extension elastic potential energy 22 What is the definition of the Young modulus of a material? A force per unit extension B product of force and extension C product of stress and strain D stress per unit strain",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "fda4cc9bd8628251b44df7b9",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "strain",
+      "subject": "9702",
+      "termEn": "Strain",
+      "termCn": "应变",
+      "tagId": "KP065",
+      "syllabusRef": "6.1.5",
+      "chapter": 6,
+      "chapterEn": "6 Deformation of solids",
+      "chapterCn": "6 固体形变",
+      "reciteEn": "Tensile strain is extension divided by original length.",
+      "reciteCn": "拉应变等于伸长量除以原长。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "e5f13da3dbab98d743994c41",
+          "candidateIndex": 48,
+          "paperId": "9702_w20_21",
+          "questionRef": "4(a)(ii)",
+          "questionId": "9702:11176",
+          "year": 2020,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "44cf8307-89b6-5b6f-9961-9d4cc5e8c17a",
+            "sha256": "cd04928855c1766b9f3afef17a2ae6f8e3e73e7e2605a1f75927aeb5227a6496",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "118ecc09-a8e6-5aa1-98b3-3dbec03ed739",
+            "sha256": "3a76e476f9a255f03cbbd878132001838fa3cd838d89baa9588ed63e952bee8f",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  122.48064422607422,
+                  767.0,
+                  145.45013427734375
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a)(ii) (strain =) extension /ௗoriginal length B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a)(ii) (strain =) extension /ௗoriginal length B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/21/O/N/20 © UCLES 2020 4 (a) Define, for a wire: (i) stress ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        },
+        {
+          "id": "a25a06b65afe79781421ea1d",
+          "candidateIndex": 43,
+          "paperId": "9702_s24_21",
+          "questionRef": "4(a)",
+          "questionId": "9702:10891",
+          "year": 2024,
+          "season": "s",
+          "component": "21",
+          "qp": {
+            "fileId": "72ce4d6a-a013-52a4-b247-0d96af3d068e",
+            "sha256": "de579dd82ae26c4df6ce280aef41b8314e035b5970f4c3abb44921b54b699b95",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "6777f5c7-03de-5f16-8fd8-5f2533838bf6",
+            "sha256": "c38190d6f63d73f07594c932088854636670f39a7900c1d2684d504ee2214950",
+            "pages": [
+              {
+                "page": 11,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a) extension / original length B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a) extension / original length B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/21/M/J/24 © UCLES 2024 4 (a) Define strain. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "e5f13da3dbab98d743994c41",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "displacement",
+      "subject": "9702",
+      "termEn": "Displacement",
+      "termCn": "位移",
+      "tagId": "KP013",
+      "syllabusRef": "2.1.1",
+      "chapter": 2,
+      "chapterEn": "2 Kinematics",
+      "chapterCn": "2 运动学",
+      "reciteEn": "Displacement from a point is the straight-line distance from that point in a specified direction.",
+      "reciteCn": "相对于某点的位移，是从该点起沿指定方向的直线距离。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "bee1ec69d1a3c7b5c5375065",
+          "candidateIndex": 44,
+          "paperId": "9702_s24_23",
+          "questionRef": "2(a)",
+          "questionId": "9702:10852",
+          "year": 2024,
+          "season": "s",
+          "component": "23",
+          "qp": {
+            "fileId": "5aff41d4-757e-53cb-b685-c7b73794239b",
+            "sha256": "2fb4b421395c0e060264249496c9ec7a59e8528be5bf028600087cd5c0756570",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "9f6f3ed3-c483-500f-8b38-d9149cf7cf1d",
+            "sha256": "917001da298d6c5cd5082119fa0e52a3c597e0c958099f39dee87681fed086ed",
+            "pages": [
+              {
+                "page": 7,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) distance (from the point) in a straight line in a given direction B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) distance (from the point) in a straight line in a given direction B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/23/M/J/24 © UCLES 2024 2 (a) Define displacement from a point. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "bee1ec69d1a3c7b5c5375065",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "stress",
+      "subject": "9702",
+      "termEn": "Stress",
+      "termCn": "应力",
+      "tagId": "KP065",
+      "syllabusRef": "6.1.5",
+      "chapter": 6,
+      "chapterEn": "6 Deformation of solids",
+      "chapterCn": "6 固体形变",
+      "reciteEn": "Tensile stress is the tensile force per unit cross-sectional area.",
+      "reciteCn": "拉应力是单位横截面积上受到的拉力。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "a4639fa9de3c02c285d25d0c",
+          "candidateIndex": 48,
+          "paperId": "9702_w20_21",
+          "questionRef": "4(a)(i)",
+          "questionId": "9702:11175",
+          "year": 2020,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "44cf8307-89b6-5b6f-9961-9d4cc5e8c17a",
+            "sha256": "cd04928855c1766b9f3afef17a2ae6f8e3e73e7e2605a1f75927aeb5227a6496",
+            "page": 10,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "118ecc09-a8e6-5aa1-98b3-3dbec03ed739",
+            "sha256": "3a76e476f9a255f03cbbd878132001838fa3cd838d89baa9588ed63e952bee8f",
+            "pages": [
+              {
+                "page": 10,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  122.48064422607422
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "4(a)(i) (stress =) force /ௗcross-sectional area B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "4(a)(i) (stress =) force /ௗcross-sectional area B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "10 9702/21/O/N/20 © UCLES 2020 4 (a) Define, for a wire: (i) stress ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "a4639fa9de3c02c285d25d0c",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "momentum",
+      "subject": "9702",
+      "termEn": "Momentum",
+      "termCn": "动量",
+      "tagId": "KP024",
+      "syllabusRef": "3.1.3",
+      "chapter": 3,
+      "chapterEn": "3 Dynamics",
+      "chapterCn": "3 动力学",
+      "reciteEn": "Momentum is the product of mass and velocity.",
+      "reciteCn": "动量是质量与速度的乘积。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "f7b0c8164bd06289f40d211b",
+          "candidateIndex": 55,
+          "paperId": "9702_w21_21",
+          "questionRef": "2(a)",
+          "questionId": "9702:11444",
+          "year": 2021,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "e3d17aef-c338-5d37-b5f5-9b279997acef",
+            "sha256": "36cd226aa3d4be61d8b26d0533cf6fbab7bebdf710d3b7239ada66b21f69df6a",
+            "page": 6,
+            "bbox": [
+              25,
+              47.078346252441406,
+              587.0,
+              250.62515258789062
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "31d63854-e34a-56a2-92ee-2dc3328b198f",
+            "sha256": "e7867a898c5e493ce0e570907fab9c9e2f112a3d4ff286d421fc3f51670bb1d8",
+            "pages": [
+              {
+                "page": 8,
+                "bbox": [
+                  25.0,
+                  99.45484161376953,
+                  767.0,
+                  123.27074432373047
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "2(a) mass × velocity B1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "2(a) mass × velocity B1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "6 9702/21/O/N/21 © UCLES 2021 2 (a) Define momentum. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "f7b0c8164bd06289f40d211b",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "fundamental",
+      "subject": "9702",
+      "termEn": "Fundamental particle",
+      "termCn": "基本粒子",
+      "tagId": "KP144",
+      "syllabusRef": "11.2.1",
+      "chapter": 11,
+      "chapterEn": "11 Particle physics",
+      "chapterCn": "11 粒子物理",
+      "reciteEn": "A fundamental particle has no internal structure and cannot be broken down into smaller particles.",
+      "reciteCn": "基本粒子没有内部结构，不能再分解为更小的粒子。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "c104998015fc00b527f027f6",
+          "candidateIndex": 64,
+          "paperId": "9702_w22_21",
+          "questionRef": "6(a)",
+          "questionId": "9702:14426",
+          "year": 2022,
+          "season": "w",
+          "component": "21",
+          "qp": {
+            "fileId": "83235d0d-bd75-5865-851c-2222d0abe4ea",
+            "sha256": "0196dc7172ec88ea2dcd4080f45d3b3da04adf8bee14037a1ff538becdde7bb0",
+            "page": 17,
+            "bbox": [
+              25,
+              71.5376968383789,
+              587.0,
+              275.0845031738281
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "f9cd9a56-d9c8-5398-98bc-6f2f2d179429",
+            "sha256": "a8880b41019cefb9c2cf178ebf49e97f761380b47608a9791b1d100b7b3c4b46",
+            "pages": [
+              {
+                "page": 12,
+                "bbox": [
+                  25.0,
+                  101.45368957519531,
+                  767.0,
+                  124.47959899902344
+                ],
+                "width": 792.0,
+                "height": 612.0,
+                "text": "6(a) particle with no internal structureௗ/ௗparticle which cannot be broken down into anything smaller A1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "6(a) particle with no internal structureௗ/ௗparticle which cannot be broken down into anything smaller A1",
+          "answerKind": "written_mark_scheme",
+          "correctOption": null,
+          "correctOptionText": null,
+          "questionRequest": "17 9702/21/O/N/22 © UCLES 2022 6 (a) A lepton is an example of a fundamental particle. State what is meant by fundamental particle. ",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "c104998015fc00b527f027f6",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    },
+    {
+      "id": "efficiency",
+      "subject": "9702",
+      "termEn": "Efficiency",
+      "termCn": "效率",
+      "tagId": "KP050",
+      "syllabusRef": "5.1.3",
+      "chapter": 5,
+      "chapterEn": "5 Work, energy and power",
+      "chapterCn": "5 功、能量与功率",
+      "reciteEn": "Efficiency is useful energy output divided by total energy input.",
+      "reciteCn": "效率等于有用能量输出除以总能量输入。",
+      "answerLabel": "据评分要求整理的背诵版，非逐字官方原文",
+      "occurrences": [
+        {
+          "id": "c9100d1e5a0c3dd296552aa4",
+          "candidateIndex": 69,
+          "paperId": "9702_w23_12",
+          "questionRef": "16",
+          "questionId": "9702:9985",
+          "year": 2023,
+          "season": "w",
+          "component": "12",
+          "qp": {
+            "fileId": "d81f4af8-192f-5d5a-887a-918d79f09ffd",
+            "sha256": "f8592998fed540f49ca94898583ab34a16a629dc4be4698611f3378905c092cb",
+            "page": 8,
+            "bbox": [
+              25,
+              188.15785217285156,
+              587.0,
+              391.6836853027344
+            ],
+            "width": 612.0,
+            "height": 792.0
+          },
+          "ms": {
+            "fileId": "5a5c26cb-fbd4-57a0-b899-3f827c4edb47",
+            "sha256": "59368f2d4c77755945c267d0a7090773d4f0a7bca5e4c4e90274365b09de4272",
+            "pages": [
+              {
+                "page": 2,
+                "bbox": [
+                  25.0,
+                  432.2151184082031,
+                  587.0,
+                  455.12811279296875
+                ],
+                "width": 612.0,
+                "height": 792.0,
+                "text": "16 C 1"
+              }
+            ]
+          },
+          "originalMarkSchemeText": "16 C 1",
+          "answerKind": "correct_mcq_option",
+          "correctOption": "C",
+          "correctOptionText": "the useful energy output from the system divided by the total energy input to the system",
+          "questionRequest": "60 km h–1 for 80 km on the straight horizontal road? A 0.73E B 0.86E C 1.2E D 1.4E 16 What is meant by the efficiency of a system? A the total energy input to the system divided by the useful energy output by the system B the useful energy output from the system divided by the energy wasted by the system C the useful energy output from the system divided",
+          "reviewStatus": "definition_request_and_matching_official_row_checked"
+        }
+      ],
+      "preferredOccurrenceId": "c9100d1e5a0c3dd296552aa4",
+      "scopeNote": "高/低、波型及单位等题境要求仍应对照该次原题。"
+    }
+  ]
+}

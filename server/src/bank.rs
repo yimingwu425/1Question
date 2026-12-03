@@ -1,6 +1,8 @@
 //! Question-bank rules operate on the preserved source metadata, never on PDF text fragments.
 use super::*;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+#[cfg(test)]
+use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub type Filters = HashMap<String, String>;
 pub fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
@@ -51,19 +53,14 @@ pub fn normalize(mut q: Value) -> Value {
     if q["legacy_metadata"].is_null() {
         static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
         let re = RE
-            .get_or_init(|| regex::Regex::new(r"^(9702|9708)_([msw])(\d{2})_(\d{1,2})$").unwrap());
+            .get_or_init(|| regex::Regex::new(r"^([0-9]{4})_([msw])(\d{2})_(\d{1,2})$").unwrap());
         let source = text(&q, "source").to_owned();
         if let Some(c) = re.captures(&source) {
             if q["year"].is_null() {
                 q["year"] = json!(2000 + c[3].parse::<i64>().unwrap());
             }
             let component = &c[4];
-            q["paper_type"] = json!(match component.chars().next() {
-                Some('1') => "paper1",
-                Some('2') => "paper2",
-                Some('3') => "paper3",
-                _ => "other",
-            });
+            q["paper_type"] = json!(format!("paper{}",&component[..1]));
             q["source_metadata"] = json!({"season":&c[2],"component":component,"variant":component.chars().last().map(|c|c.to_string()),"source_type":"past_paper"});
         }
     }
@@ -114,6 +111,7 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
         "includeSecondary",
         "confidence",
         "needsReview",
+        "includePending",
         "excludeReview",
         "excludeLowConfidence",
         "strictPaperSyllabus",
@@ -133,11 +131,6 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
         }
     }
     for (k, options) in [
-        ("subject", vec!["9702", "9708"]),
-        (
-            "paperType",
-            vec!["paper1", "paper2", "paper2dr", "paper2essay", "paper3"],
-        ),
         ("confidence", vec!["high", "medium", "low"]),
         ("sourceType", vec!["past_paper", "specimen"]),
         ("role", vec!["primary", "secondary", "all"]),
@@ -184,16 +177,14 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
             return Err(bad("筛选范围的起点不能大于终点"));
         }
     }
-    if (value(f, "subject") == "9708" && value(f, "paperType") == "paper3")
-        || (value(f, "subject") == "9702"
-            && ["paper2dr", "paper2essay"].contains(&value(f, "paperType").as_str()))
-    {
-        return Err(bad("当前学科不支持这个卷别"));
-    }
+    let subject=value(f,"subject");let paper=value(f,"paperType");
+    if !subject.is_empty()&&packs::get(&subject).is_none(){return Err(bad("学科包未安装"))}
+    if !paper.is_empty()&&!packs::all().iter().any(|(id,p)|(subject.is_empty()||id==&subject)&&!p.rules[&paper].is_null()){return Err(bad("当前学科不支持这个卷别"))}
     for k in [
         "primaryOnly",
         "includeSecondary",
         "needsReview",
+        "includePending",
         "excludeReview",
         "excludeLowConfidence",
         "strictPaperSyllabus",
@@ -207,6 +198,9 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
     Ok(())
 }
 pub fn natural(a: &str, b: &str) -> std::cmp::Ordering {
+    if a == b {
+        return std::cmp::Ordering::Equal;
+    }
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| regex::Regex::new(r"\d+|\D+").unwrap());
     let aa: Vec<_> = re.find_iter(a).map(|m| m.as_str()).collect();
@@ -222,6 +216,7 @@ pub fn natural(a: &str, b: &str) -> std::cmp::Ordering {
     }
     aa.len().cmp(&bb.len())
 }
+#[cfg(test)]
 pub fn selected(qs: Vec<Value>, f: &Filters) -> Result<Vec<Value>, ApiError> {
     validate(f)?;
     let essays: HashSet<String> = qs
@@ -325,16 +320,17 @@ pub fn selected(qs: Vec<Value>, f: &Filters) -> Result<Vec<Value>, ApiError> {
 }
 pub async fn questions(
     State(app): State<App>,
-    Query(f): Query<Filters>,
+    Query(mut f): Query<Filters>,
 ) -> Result<Json<Value>, ApiError> {
-    let rows = selected(all_questions(&app)?, &f)?;
-    let total = rows.len();
-    let marks: f64 = rows.iter().map(|q| number(q, "marks")).sum();
-    let offset = num(&f, "offset").unwrap_or(0.0) as usize;
-    let limit = (num(&f, "limit").unwrap_or(100.0) as usize).clamp(1, 500);
-    Ok(Json(
-        json!({"questions":rows.into_iter().skip(offset).take(limit).collect::<Vec<_>>(),"total":total,"marks":marks,"offset":offset,"limit":limit,"engine":"rust"}),
-    ))
+    // Review flags are opt-in on the interactive list; other selection callers keep their own policy.
+    validate(&f)?;
+    if !flag(&f, "includePending") && !flag(&f, "needsReview") {
+        f.insert("excludeReview".into(), "true".into());
+        f.insert("excludeLowConfidence".into(), "true".into());
+    }
+    let offset = num(&f, "offset").unwrap_or(0.) as usize;
+    let limit = (num(&f, "limit").unwrap_or(100.) as usize).clamp(1, 500);
+    Ok(Json(indexed::page(&app, &f, offset, limit)?))
 }
 pub async fn options(
     State(app): State<App>,
@@ -344,43 +340,48 @@ pub async fn options(
     if let Some(s) = f.get("subject") {
         only.insert("subject".into(), s.clone());
     }
-    let qs = selected(all_questions(&app)?, &only)?;
+    validate(&only)?;
     let mut fields: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     let mut points = BTreeMap::new();
     let mut topics = BTreeMap::new();
     let mut subs = BTreeMap::new();
-    for q in &qs {
-        for (key, val) in [
-            ("paperIds", text(q, "source")),
-            (
-                "years",
-                q["year"]
-                    .as_i64()
-                    .map(|n| n.to_string())
-                    .as_deref()
-                    .unwrap_or(""),
-            ),
-            ("seasons", text(&q["legacy_metadata"]["paper"], "season")),
-            (
-                "components",
-                text(&q["legacy_metadata"]["paper"], "component"),
-            ),
-            ("variants", text(&q["legacy_metadata"]["paper"], "variant")),
+    {
+        let db = app.db.lock().unwrap();
+        let subject = only.get("subject").map(String::as_str).unwrap_or("");
+        for (key, field) in [
+            ("paperIds", "source"),
+            ("years", "year"),
+            ("seasons", "season"),
+            ("components", "component"),
+            ("variants", "variant"),
         ] {
-            if !val.is_empty() {
-                fields.entry(key).or_default().insert(val.into());
+            let sql=format!("SELECT DISTINCT cast({field} as text) FROM bank_index WHERE (?1='' OR subject=?1) AND {field} IS NOT NULL AND {field}!=''");
+            let mut st = db.prepare(&sql).map_err(internal)?;
+            let rs = st
+                .query_map([subject], |r| r.get::<_, String>(0))
+                .map_err(internal)?;
+            for v in rs {
+                fields.entry(key).or_default().insert(v.map_err(internal)?);
             }
         }
-        for t in tags(q) {
+        let mut st=db.prepare("SELECT b.subject,t.raw FROM question_tags t JOIN bank_index b ON b.id=t.question_id WHERE (?1='' OR b.subject=?1) AND t.raw IS NOT NULL GROUP BY b.subject,t.tag_id,t.topic,t.subtopic ORDER BY b.subject,t.tag_id").map_err(internal)?;
+        let rs = st
+            .query_map([subject], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(internal)?;
+        for row in rs {
+            let (subject, raw) = row.map_err(internal)?;
+            let t: Value = serde_json::from_str(&raw).map_err(internal)?;
             let mut translated = t.clone();
-            syllabus::overlay(text(q, "subject"), &mut translated);
-            let id = format!("{}:{}", text(q, "subject"), text(t, "tag_id"));
-            points.entry(id).or_insert_with(||json!({"tagId":t["tag_id"],"subject":q["subject"],"syllabusRef":t["syllabus_ref"],"en":translated["knowledge_point_en"],"cn":translated["knowledge_point_cn"]}));
+            syllabus::overlay(&subject, &mut translated);
+            let id = format!("{}:{}", &subject, text(&t, "tag_id"));
+            points.entry(id).or_insert_with(||json!({"tagId":t["tag_id"],"subject":subject,"syllabusRef":t["syllabus_ref"],"en":translated["knowledge_point_en"],"cn":translated["knowledge_point_cn"]}));
             for (map, key, cn) in [
                 (&mut topics, "topic", "topic_cn"),
                 (&mut subs, "subtopic", "subtopic_cn"),
             ] {
-                map.entry(text(t, key).to_owned())
+                map.entry(text(&t, key).to_owned())
                     .or_insert_with(|| json!({"value":t[key],"en":t[key],"cn":t[cn]}));
             }
         }

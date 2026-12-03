@@ -1,14 +1,785 @@
-import {useEffect,useState} from 'react';
-import {ArrowRight,ArrowUpRight,BarChart3,ChevronLeft,ChevronRight,Download,FileStack,RefreshCw,X} from 'lucide-react';
-import {request} from './api';
-import './library-tools.css';
-export {CoverageView} from './CoverageView';
-const paperOptions=(subject:string)=>subject==='9702'?[['paper1','Paper 1 · 选择题'],['paper2','Paper 2 · 结构题'],['paper3','Paper 3 · 实验']]:[['paper1','Paper 1 · 选择题'],['paper2dr','Paper 2 · 数据题'],['paper2essay','Paper 2 · 论述题'],['paper2','Paper 2 · 完整卷']];
-type Composition={id:string;title:string;actualMarks:number;printedMarks:number;targetMarks:number;actualQuestions:number;exactTarget:boolean;downloadUrl:string;warnings?:string[];buckets?:{key:string;label:string;targetMarks:number;selectedMarks:number;requestedShare:number}[];questions:{id?:string;paperId:string;questionRef:string;marks:number;topic?:string;members:number;replacementCandidates?:{id?:string;paperId:string;questionRef:string;marks:number}[]}[]};
-export function ComposerView({onOpen}:{onOpen:(id:string)=>void}){
- const [subject,setSubject]=useState('9702'),[paper,setPaper]=useState('paper1'),[mode,setMode]=useState('assignment'),[target,setTarget]=useState('10'),[from,setFrom]=useState('2020'),[to,setTo]=useState('2026'),[sections,setSections]=useState(''),[title,setTitle]=useState(''),[keyword,setKeyword]=useState(''),[basis,setBasis]=useState('subchapter'),[ratioText,setRatioText]=useState(''),[knowledgePointText,setKnowledgePointText]=useState(''),[includeSpecimen,setIncludeSpecimen]=useState(false),[includeReview,setIncludeReview]=useState(false),[includeLowConfidence,setIncludeLowConfidence]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState<Composition|null>(null),[exportBusy,setExportBusy]=useState(false),[exportError,setExportError]=useState(''),[savedPath,setSavedPath]=useState(''),[editBusy,setEditBusy]=useState(false),[undoPlan,setUndoPlan]=useState<Composition|null>(null);
- async function generate(){setBusy(true);setError('');setResult(null);setExportError('');setSavedPath('');setUndoPlan(null);try{setResult(await request<Composition>('/api/compositions',{method:'POST',body:JSON.stringify({subject,paperType:paper,mode,...(target?{targetMarks:Number(target)}:{}),yearFrom:Number(from),yearTo:Number(to),sections,title,keyword,basis,ratioText,knowledgePointText,includeSpecimen,includeReview,includeLowConfidence})}))}catch(e){setError(e instanceof Error?e.message:'暂时无法组卷，请重试')}finally{setBusy(false)}}
- async function editPlan(index:number,action:'remove'|'replace',replacementId?:string){if(!result||editBusy)return;setEditBusy(true);setExportError('');setSavedPath('');try{const next=await request<Composition>('/api/compositions/'+result.id,{method:'PATCH',body:JSON.stringify({action,index,replacementId})});setUndoPlan(result);setResult(next)}catch(e){setExportError(e instanceof Error?e.message:'选题调整失败，请重试')}finally{setEditBusy(false)}}
- async function exportPlan(){if(!result||exportBusy)return;setExportBusy(true);setExportError('');try{const saved=await request<{path:string;url:string}>('/api/compositions/'+result.id+'/export',{method:'POST'});setSavedPath(saved.path);const a=document.createElement('a');a.href=saved.url;a.download='study-paper.zip';a.click()}catch(e){setExportError(e instanceof Error?e.message:'导出失败，请调整选题后重试')}finally{setExportBusy(false)}}
- return <div className="library-tools page-enter"><div className="page-heading"><div><div className="eyebrow">MAKE A PAPER THAT FITS</div><h1>从真题，组一份好练习。</h1><p>保留原有的学科、卷别和选答规则。先看选题，再导出题面与评分卷。</p></div><FileStack size={32} color="#9caac1"/></div><div className="compose-layout"><form className="compose-form" onSubmit={e=>{e.preventDefault();void generate()}}><h2>这次练什么？</h2><label>学科<select value={subject} onChange={e=>{setSubject(e.target.value);setPaper('paper1');setResult(null)}}><option value="9702">物理 · 9702</option><option value="9708">经济 · 9708</option></select></label><label>卷别<select value={paper} onChange={e=>{setPaper(e.target.value);setTarget('');setResult(null)}}>{paperOptions(subject).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>组卷方式<select value={mode} onChange={e=>{setMode(e.target.value);setTarget(e.target.value==='paper'?'':'10');setResult(null)}}><option value="assignment">专题练习 · 按题选取</option><option value="paper">模拟试卷 · 保留整题与选答规则</option></select></label><label>目标分值<input aria-label="目标分值" type="number" min="1" max="200" placeholder="留空使用该卷别默认分值" value={target} onChange={e=>setTarget(e.target.value)}/><small>选择题每题 1 分。模拟卷按对应学科规则组卷。</small></label><div className="compose-years"><label>起始年份<input type="number" min="1990" max="2100" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>截止年份<input type="number" min="1990" max="2100" value={to} onChange={e=>setTo(e.target.value)}/></label></div><details><summary>章节比例与更多条件</summary><label>比例依据<select value={basis} onChange={e=>setBasis(e.target.value)}><option value="subchapter">考纲小节 · Syllabus section</option><option value="knowledgePoint">知识点 · Learning objective</option></select></label><label>自定义比例<input placeholder={basis==='subchapter'?'例如 1.1:30, 2.1:70':'例如 KP001:30, KP009:70'} value={ratioText} onChange={e=>setRatioText(e.target.value)}/><small>可用百分比或相对权重。留空按真实题库加权分值分配。</small></label><label>考点关键词<input value={knowledgePointText} onChange={e=>setKnowledgePointText(e.target.value)} placeholder="可选，只匹配知识点说明"/></label><label>考纲章节<input placeholder="可选，例如 1.1,2.2" value={sections} onChange={e=>setSections(e.target.value)}/></label><label>关键词<input placeholder="可选，按题库标签检索" value={keyword} onChange={e=>setKeyword(e.target.value)}/></label><label>练习标题<input placeholder="可选" maxLength={120} value={title} onChange={e=>setTitle(e.target.value)}/></label><div className="compose-options"><label><input type="checkbox" checked={includeSpecimen} onChange={e=>setIncludeSpecimen(e.target.checked)}/>包括样卷</label><label><input type="checkbox" checked={includeReview} onChange={e=>setIncludeReview(e.target.checked)}/>包括待复核题目</label><label><input type="checkbox" checked={includeLowConfidence} onChange={e=>setIncludeLowConfidence(e.target.checked)}/>包括低可信度标签</label></div></details><button className="primary" type="submit" disabled={busy}>{busy?'正在从真实题库选题…':'生成选题方案'}<ArrowRight size={17}/></button></form><section className="compose-result" aria-live="polite">{error?<div role="alert" className="compose-error"><h2>这次还没组好。</h2><p>{error}</p><p>可调整分值、章节或年份范围后重试。</p></div>:result?<><div className="compose-result-top"><span className="eyebrow">YOUR PAPER</span><h2>{result.title}</h2><p>{result.actualQuestions} 题组 · 可作答 {result.actualMarks} 分 · 卷面 {result.printedMarks} 分</p></div>{!result.exactTarget&&<p className="warning">当前方案与目标 {result.targetMarks} 分不完全一致。模拟试卷需要满足分值与选答规则才能导出。</p>}{result.warnings?.length? <div className="compose-warnings">{result.warnings.map((w,i)=><p key={i}>{w}</p>)}</div>:null}{result.buckets?.length?<details className="compose-allocation"><summary>查看章节比例与实际分配</summary><table><thead><tr><th>章节／考点</th><th>目标</th><th>实际</th></tr></thead><tbody>{result.buckets.map(b=><tr key={b.key}><td>{b.label}</td><td>{b.targetMarks} 分</td><td>{b.selectedMarks} 分</td></tr>)}</tbody></table></details>:null}{undoPlan&&<button className="text-button compose-undo" onClick={()=>{setResult(undoPlan);setUndoPlan(null);setSavedPath('');setExportError('')}}>撤销上次选题调整</button>}<div className="compose-question-list">{result.questions.map((q,i)=><article key={`${q.paperId}:${q.questionRef}`}><span className="compose-index">{String(i+1).padStart(2,'0')}</span><div><h3>{q.paperId} · {q.questionRef}</h3><p>{q.topic||'保留原始题目与评分依据'}</p><small>{q.marks} 分{q.members>1?` · ${q.members} 个小题`:''}</small></div><div className="composition-edit">{q.replacementCandidates?.some(r=>r.id)&&<details><summary>同分值换题</summary>{q.replacementCandidates.filter(r=>r.id).map(r=><button className="text-button" disabled={editBusy||exportBusy} key={`${r.paperId}:${r.questionRef}`} onClick={()=>void editPlan(i,'replace',r.id)}>{r.paperId} · {r.questionRef} · {r.marks} 分</button>)}</details>}<button className="text-button" disabled={editBusy||exportBusy||result.questions.length<2} onClick={()=>void editPlan(i,'remove')} aria-label={'移除组卷题目 '+q.paperId+' '+q.questionRef}><X size={16}/></button></div>{q.id&&<button className="text-button" onClick={()=>onOpen(q.id!)} aria-label={'打开组卷题目 '+q.paperId+' '+q.questionRef}><ArrowUpRight size={18}/></button>}</article>)}</div><a className="primary compose-download" href={result.downloadUrl} download aria-disabled={exportBusy} onClick={e=>{e.preventDefault();void exportPlan()}}><Download size={17}/>{exportBusy?'正在生成并保存…':'导出题面、评分卷和来源'}</a>{exportError&&<p className="warning" role="alert">{exportError}</p>}{savedPath&&<p className="basket-saved" role="status">已保存在本地：<br/>{savedPath}</p>}<p className="quiet">导出时重新核对原题、题组和原 PDF。无法可靠切分的内容会明确报错，供你调整选题。</p></>:<div className="compose-welcome"><BarChart3 size={38}/><h2>每一次练习，都有方向。</h2><p>从左侧选定学科和卷别。系统会按原题库规则挑题，保留真实出处和答案依据。</p><div><span>01 选范围</span><ArrowRight size={15}/><span>02 看题目</span><ArrowRight size={15}/><span>03 导出练习</span></div></div>}</section></div></div>
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, BarChart3, Download, FileStack, Lock } from 'lucide-react';
+import { request, type Question } from './api';
+import {
+  ComposerSyllabus,
+  type ComposerSeed,
+  type SyllabusTree,
+  type WeightMode,
+} from './ComposerSyllabus';
+import { ReplacementDrawer } from './ReplacementDrawer';
+import {
+  CompositionQuestionList,
+  type CompositionEdit,
+  type CompositionQuestion,
+} from './CompositionQuestionList';
+import { PrintPreview } from './PrintPreview';
+import { usePacks, defaultSubject, packFor } from './subjectPacks';
+import './composer.css';
+
+export { CoverageView } from './CoverageView';
+
+type Layout = {
+  style: 'compact' | 'exam' | 'wide';
+  subtitle: string;
+  minutes: number | null;
+  cover: boolean;
+};
+type Composition = {
+  id: string;
+  title: string;
+  layout?: Layout;
+  actualMarks: number;
+  printedMarks: number;
+  targetMarks: number;
+  actualQuestions: number;
+  exactTarget: boolean;
+  downloadUrl: string;
+  lockedQuestions?: number;
+  lockedMarks?: number;
+  warnings?: string[];
+  buckets?: {
+    key: string;
+    label: string;
+    targetMarks: number;
+    selectedMarks: number;
+    requestedShare: number;
+  }[];
+  questions: CompositionQuestion[];
+};
+
+const startYear = String(new Date().getFullYear() - 6);
+const currentYear = String(new Date().getFullYear());
+const defaultLayout: Layout = { style: 'exam', subtitle: '', cover: true, minutes: null };
+
+export function ComposerView({
+  onOpen,
+  seed,
+  visible = true,
+  basketPending = false,
+  basketRevision = 0,
+}: {
+  onOpen: (id: string, minutes?: number) => void;
+  seed?: ComposerSeed;
+  visible?: boolean;
+  basketPending?: boolean;
+  basketRevision?: number;
+}) {
+  const packs = usePacks();
+  const [subject, setSubject] = useState(() => seed?.subject || defaultSubject());
+  const [paper, setPaper] = useState(seed?.paper || 'paper1');
+  const [mode, setMode] = useState('assignment');
+  const [target, setTarget] = useState('10');
+  const [from, setFrom] = useState(seed?.from || startYear);
+  const [to, setTo] = useState(seed?.to || currentYear);
+  const [title, setTitle] = useState('');
+  const [layout, setLayout] = useState(defaultLayout);
+  const [keyword, setKeyword] = useState('');
+  const [includeSpecimen, setIncludeSpecimen] = useState(false);
+  const [includeReview, setIncludeReview] = useState(false);
+  const [preventVariants, setPreventVariants] = useState(true);
+  const [retain, setRetain] = useState(true);
+  const [basket, setBasket] = useState<{
+    subject: string;
+    revision: number;
+    questions: Question[];
+  } | null>(null);
+  const [basketError, setBasketError] = useState('');
+  const [basketRetry, setBasketRetry] = useState(0);
+  const [generatedBasketKey, setGeneratedBasketKey] = useState('[]');
+  const composeForm = useRef<HTMLFormElement>(null);
+  const [tree, setTree] = useState<SyllabusTree | null>(null);
+  const [treeBusy, setTreeBusy] = useState(false);
+  const [treeError, setTreeError] = useState('');
+  const [picked, setPicked] = useState<string[]>(seed?.tagIds || []);
+  const [weights, setWeights] = useState<Record<string, number>>({});
+  const [weightMode, setWeightMode] = useState<WeightMode>('frequency');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<Composition | null>(null);
+  const [tab, setTab] = useState<'list' | 'preview'>('list');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [savedPath, setSavedPath] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+  const [undoPlans, setUndoPlans] = useState<Composition[]>([]);
+  const undoPlan = undoPlans.at(-1);
+  const [replacement, setReplacement] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!seed) return;
+    setSubject(seed.subject);
+    setPaper(seed.paper || Object.keys(packFor(seed.subject)?.papers || {})[0] || 'paper1');
+    setFrom(seed.from || startYear);
+    setTo(seed.to || currentYear);
+    setPicked(seed.tagIds);
+    setWeights({});
+    setWeightMode('frequency');
+    setResult(null);
+    setError('');
+  }, [seed]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const ctrl = new AbortController();
+    const params = new URLSearchParams({ subject });
+    if (paper)
+      params.set('paperType', paper.endsWith('dr') || paper.endsWith('essay') ? 'paper2' : paper);
+    if (from) params.set('yearFrom', from);
+    if (to) params.set('yearTo', to);
+    setTreeBusy(true);
+    setTreeError('');
+    request<SyllabusTree>('/api/coverage?' + params, { signal: ctrl.signal })
+      .then((data) => {
+        if (!ctrl.signal.aborted && Array.isArray(data?.points) && Array.isArray(data?.chapters))
+          setTree(data);
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) setTreeError(e.message || '暂时无法读取考纲');
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setTreeBusy(false);
+      });
+    return () => ctrl.abort();
+  }, [visible, subject, paper, from, to]);
+
+  useEffect(() => {
+    // Recheck when entering the page, or when a Bank write finishes after navigation.
+    setBasket(null);
+    setBasketError('');
+    if (!visible || basketPending) return;
+    const ctrl = new AbortController();
+    request<{ questions?: Question[] }>('/api/basket?subject=' + encodeURIComponent(subject), {
+      signal: ctrl.signal,
+    })
+      .then((value) => {
+        if (!ctrl.signal.aborted) {
+          setBasket({
+            subject,
+            revision: basketRevision,
+            questions: Array.isArray(value?.questions) ? value.questions : [],
+          });
+        }
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) setBasketError(e.message || '暂时无法读取试卷篮');
+      });
+    return () => ctrl.abort();
+  }, [visible, subject, basketPending, basketRevision, basketRetry]);
+
+  const basePaper = paper.endsWith('dr') || paper.endsWith('essay') ? 'paper2' : paper;
+  const basketReady =
+    visible && !basketPending && basket?.subject === subject && basket.revision === basketRevision;
+  const basketBusy = !basketReady && !basketError;
+  const selected = basketReady
+    ? basket.questions.filter((q) => q.paper_type === basePaper && q.subject === subject)
+    : [];
+  const lockedQuestionIds = retain ? selected.map((q) => q.id) : [];
+  const basketKey = JSON.stringify(lockedQuestionIds);
+  const basketUnverified = retain && !basketReady;
+  const basketStale = !!result && !basketUnverified && basketKey !== generatedBasketKey;
+  const keptMarks = selected.reduce((n, q) => n + (q.marks || 0), 0);
+  const rule = packFor(subject)?.papers[paper];
+  const requestedMarks =
+    mode === 'paper' && rule?.formatType !== 'mcq_omr'
+      ? rule?.targetMarks || 30
+      : Number(target) || rule?.targetMarks || 30;
+  const estimatedMinutes = Math.max(1, Math.ceil((result?.actualMarks || requestedMarks) * 1.25));
+  const openingMinutes =
+    layout.minutes || (mode === 'paper' ? rule?.durationMinutes : undefined) || estimatedMinutes;
+  const appliedLayout = result?.layout || defaultLayout;
+  const pendingLayout =
+    !!result &&
+    (appliedLayout.style !== layout.style ||
+      appliedLayout.cover !== layout.cover ||
+      appliedLayout.subtitle !== layout.subtitle.trim() ||
+      appliedLayout.minutes !== layout.minutes ||
+      (!!title.trim() && title.trim() !== result.title));
+  const actionBusy = busy || editBusy || exportBusy;
+  const exportBlocked = actionBusy || basketUnverified || basketStale;
+
+  async function generate() {
+    if (actionBusy || basketUnverified) return;
+    setBusy(true);
+    setError('');
+    setExportError('');
+    setSavedPath('');
+    try {
+      const next = await request<Composition>('/api/compositions', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject,
+          paperType: paper,
+          mode,
+          ...(target ? { targetMarks: Number(target) } : {}),
+          yearFrom: Number(from),
+          yearTo: Number(to),
+          title,
+          keyword,
+          includeSpecimen,
+          includeReview,
+          preventVariants,
+          layout,
+          syllabusTagIds: picked,
+          weightMode,
+          ...(weightMode === 'manual'
+            ? { syllabusWeights: Object.fromEntries(picked.map((id) => [id, weights[id] ?? 50])) }
+            : {}),
+          lockedQuestionIds,
+        }),
+      });
+      setGeneratedBasketKey(basketKey);
+      setResult(next);
+      setUndoPlans([]);
+      setReplacement(null);
+      setTab('list');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '暂时无法组卷，请重试');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savedLayout(plan: Composition) {
+    if (!pendingLayout) return plan;
+    const saved = await request<Composition>('/api/compositions/' + plan.id, {
+      method: 'PATCH',
+      body: JSON.stringify({ action: 'layout', title, layout }),
+    });
+    setResult(saved);
+    return saved;
+  }
+
+  async function showTab(next: 'list' | 'preview') {
+    if (!result || actionBusy) return;
+    if (next === 'list' || !pendingLayout) {
+      setTab(next);
+      return;
+    }
+    setEditBusy(true);
+    setExportError('');
+    try {
+      await savedLayout(result);
+      setTab(next);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : '排版更新失败，请重试');
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  // Typing a title or changing layout while looking at the print sheet produces a
+  // new immutable render revision, once the user has stopped changing the form.
+  useEffect(() => {
+    if (tab !== 'preview' || !pendingLayout || !result) return;
+    const timer = window.setTimeout(() => {
+      if (actionBusy) return;
+      setEditBusy(true);
+      setExportError('');
+      void savedLayout(result)
+        .catch((e) => setExportError(e instanceof Error ? e.message : '排版更新失败，请重试'))
+        .finally(() => setEditBusy(false));
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [tab, pendingLayout, result, layout, title]);
+
+  async function editPlan(index: number, edit: CompositionEdit) {
+    if (!result || actionBusy) return;
+    setEditBusy(true);
+    setExportError('');
+    setSavedPath('');
+    try {
+      const next = await request<Composition>('/api/compositions/' + result.id, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...edit, index }),
+      });
+      setUndoPlans((old) => [...old.slice(-19), result]);
+      setResult(next);
+      setReplacement(null);
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : '选题调整失败，请重试');
+      setReplacement(null);
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  async function exportPlan(format: 'zip' | 'folder') {
+    if (!result || exportBlocked) return;
+    setExportBusy(true);
+    setExportError('');
+    try {
+      const plan = await savedLayout(result);
+      const saved = await request<{ id: string; path: string; url: string }>(
+        '/api/compositions/' + plan.id + '/export',
+        { method: 'POST', body: JSON.stringify({ format }) },
+      );
+      setSavedPath(saved.path);
+      if (format === 'folder') {
+        await request('/api/compositions/' + plan.id + '/open-folder', {
+          method: 'POST',
+          body: JSON.stringify({ exportId: saved.id }),
+        });
+      } else {
+        const a = document.createElement('a');
+        a.href = saved.url;
+        a.download = '1Question-paper.zip';
+        a.click();
+      }
+    } catch (e) {
+      setExportError(e instanceof Error ? e.message : '导出失败，请调整选题后重试');
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  return (
+    <div className="library-tools page-enter">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">1QUESTION · PAPER COMPOSER</div>
+          <h1>智能组卷</h1>
+          <p>选考点、留住必考题，再核对打印版的题面和评分标准。</p>
+        </div>
+        <FileStack size={30} aria-hidden />
+      </div>
+      <div className="compose-layout">
+        <form
+          className="compose-form"
+          ref={composeForm}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void generate();
+          }}
+        >
+          <fieldset className="composer-controls" disabled={actionBusy}>
+            <h2>选题条件</h2>
+            <label>
+              学科
+              <select
+                value={subject}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  setPaper(Object.keys(packFor(e.target.value)?.papers || {})[0] || 'paper1');
+                  setPicked([]);
+                  setWeights({});
+                  setTree(null);
+                  setResult(null);
+                }}
+              >
+                {packs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nameCn} · {p.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              卷别
+              <select
+                value={paper}
+                onChange={(e) => {
+                  setPaper(e.target.value);
+                  setTarget('');
+                  setResult(null);
+                }}
+              >
+                {Object.entries(packFor(subject)?.papers || {}).map(([v, rule]) => (
+                  <option key={v} value={v}>
+                    {rule.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              组卷方式
+              <select
+                value={mode}
+                onChange={(e) => {
+                  setMode(e.target.value);
+                  setTarget(e.target.value === 'paper' ? '' : '10');
+                  setResult(null);
+                }}
+              >
+                <option value="assignment">专题练习 · 按题选取</option>
+                <option value="paper">模拟试卷 · 保留整题与选答规则</option>
+              </select>
+            </label>
+            <label>
+              目标分值
+              <input
+                aria-label="目标分值"
+                type="number"
+                min="1"
+                max="300"
+                placeholder={String(rule?.targetMarks || 30)}
+                disabled={mode === 'paper' && rule?.formatType !== 'mcq_omr'}
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+              />
+            </label>
+            <div className="compose-years">
+              <label>
+                起始年份
+                <input
+                  type="number"
+                  min="1990"
+                  max="2100"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+              <label>
+                截止年份
+                <input
+                  type="number"
+                  min="1990"
+                  max="2100"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </label>
+            </div>
+            <section className="composer-basket" aria-label="试卷篮">
+              <h3>试卷篮</h3>
+              {basketError ? (
+                <div className="warning" role="status">
+                  <p>{basketError}</p>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setBasketRetry((n) => n + 1)}
+                  >
+                    重试读取试卷篮
+                  </button>
+                </div>
+              ) : basketBusy ? (
+                <p>{basketPending ? '正在保存试卷篮…' : '正在读取已选题…'}</p>
+              ) : selected.length ? (
+                <>
+                  <label className="syllabus-check">
+                    <input
+                      type="checkbox"
+                      checked={retain}
+                      onChange={(e) => setRetain(e.target.checked)}
+                    />
+                    保留已选 {selected.length} 道题（共 {keptMarks} 分），按权重补齐剩余{' '}
+                    {Math.max(0, requestedMarks - keptMarks)} 分
+                  </label>
+                  <ul>
+                    {selected.map((q) => (
+                      <li key={q.id}>
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => onOpen(q.id, openingMinutes)}
+                        >
+                          {q.title || `${q.source} · Q${q.question_no}`} · {q.marks || 0} 分
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {mode === 'paper' && (
+                    <p>模拟试卷会把已选小题扩展为完整题组，最终分值以方案为准。</p>
+                  )}
+                </>
+              ) : (
+                <p>当前卷别尚未选题。可到题库挑题加篮，或直接自动组卷。</p>
+              )}
+              <label className="syllabus-check">
+                <input
+                  type="checkbox"
+                  checked={preventVariants}
+                  onChange={(e) => setPreventVariants(e.target.checked)}
+                />
+                变体防撞
+              </label>
+            </section>
+            <ComposerSyllabus
+              tree={tree}
+              busy={treeBusy}
+              error={treeError}
+              picked={picked}
+              onPick={setPicked}
+              weights={weights}
+              onWeights={setWeights}
+              mode={weightMode}
+              onMode={setWeightMode}
+            />
+            <details>
+              <summary>更多筛选</summary>
+              <label>
+                题库关键词
+                <input value={keyword} onChange={(e) => setKeyword(e.target.value)} />
+              </label>
+              <div className="compose-options">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includeSpecimen}
+                    onChange={(e) => setIncludeSpecimen(e.target.checked)}
+                  />
+                  包括样卷
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={includeReview}
+                    onChange={(e) => setIncludeReview(e.target.checked)}
+                  />
+                  包括待复核题目
+                </label>
+              </div>
+            </details>
+            <button className="primary" type="submit" disabled={basketUnverified}>
+              {busy ? '正在从真实题库选题…' : '生成选题方案'} <ArrowRight size={17} />
+            </button>
+          </fieldset>
+        </form>
+        <section className="compose-result">
+          {error && (
+            <div role="alert" className="compose-error">
+              <h2>组卷失败</h2>
+              <p>{error}</p>
+            </div>
+          )}
+          {result ? (
+            <>
+              <div className="compose-result-top">
+                <span className="eyebrow">YOUR PAPER</span>
+                <h2>{result.title}</h2>
+                <p>
+                  {result.actualQuestions} 题组 · 可作答 {result.actualMarks} 分 · 卷面{' '}
+                  {result.printedMarks} 分
+                </p>
+                {!!result.lockedQuestions && (
+                  <p>
+                    <Lock size={14} /> {result.lockedQuestions} 道必考题 · {result.lockedMarks} 分
+                  </p>
+                )}
+              </div>
+              {(basketUnverified || basketStale) && (
+                <div className="compose-basket-notice warning">
+                  <p role="status">
+                    {basketStale
+                      ? '试卷篮已变更。右侧仍是上一版方案，重新生成后才能按最新试卷篮导出。'
+                      : basketError
+                        ? '试卷篮未核对成功。请重试读取后再导出。'
+                        : '正在核对试卷篮，核对完成后才可导出。'}
+                  </p>
+                  {basketStale && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={actionBusy}
+                      onClick={() => composeForm.current?.requestSubmit()}
+                    >
+                      按最新试卷篮重新生成
+                    </button>
+                  )}
+                </div>
+              )}
+              {!result.exactTarget && (
+                <p className="warning">
+                  目前与目标 {result.targetMarks}{' '}
+                  分不完全一致。模拟卷需满足分值及选答规则后才能导出。
+                </p>
+              )}
+              {!!result.warnings?.length && (
+                <div className="compose-warnings">
+                  {result.warnings.map((w, i) => (
+                    <p key={i}>{w}</p>
+                  ))}
+                </div>
+              )}
+              <fieldset className="compose-print-controls" disabled={exportBusy}>
+                <legend>印刷排版</legend>
+                <label>
+                  试卷标题
+                  <input
+                    value={title}
+                    maxLength={120}
+                    placeholder={result.title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </label>
+                <label>
+                  副标题 / 班级
+                  <input
+                    value={layout.subtitle}
+                    maxLength={120}
+                    onChange={(e) => setLayout({ ...layout, subtitle: e.target.value })}
+                  />
+                </label>
+                <label>
+                  整卷计时（分钟）
+                  <input
+                    type="number"
+                    min={1}
+                    max={480}
+                    value={layout.minutes ?? ''}
+                    placeholder={String(estimatedMinutes)}
+                    onChange={(e) =>
+                      setLayout({
+                        ...layout,
+                        minutes:
+                          e.target.value && e.target.validity.valid ? Number(e.target.value) : null,
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  版式
+                  <select
+                    value={layout.style}
+                    onChange={(e) =>
+                      setLayout({ ...layout, style: e.target.value as Layout['style'] })
+                    }
+                  >
+                    <option value="compact">紧凑刷题版</option>
+                    <option value="exam">标准答题版</option>
+                    <option value="wide">错题留白版</option>
+                  </select>
+                </label>
+                <label className="syllabus-check">
+                  <input
+                    type="checkbox"
+                    checked={layout.cover}
+                    onChange={(e) => setLayout({ ...layout, cover: e.target.checked })}
+                  />
+                  显示封面
+                </label>
+              </fieldset>
+              <div className="compose-tabs" aria-label="方案查看方式">
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-pressed={tab === 'list'}
+                  onClick={() => void showTab('list')}
+                >
+                  题目列表
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  aria-pressed={tab === 'preview'}
+                  disabled={actionBusy}
+                  onClick={() => void showTab('preview')}
+                >
+                  {tab === 'preview' && pendingLayout ? '更新打印预览' : '真实打印预览'}
+                </button>
+              </div>
+              {tab === 'preview' ? (
+                <PrintPreview key={result.id} compositionId={result.id} />
+              ) : (
+                <>
+                  {!!result.buckets?.length && (
+                    <details className="compose-allocation">
+                      <summary>查看考纲目标与实际分配</summary>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>章节／考点</th>
+                            <th>目标</th>
+                            <th>实际</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {result.buckets.map((b) => (
+                            <tr key={b.key}>
+                              <td>{b.label}</td>
+                              <td>
+                                {b.targetMarks} 分 · {b.requestedShare}%
+                              </td>
+                              <td>{b.selectedMarks} 分</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </details>
+                  )}
+                  {undoPlan && (
+                    <button
+                      type="button"
+                      className="text-button compose-undo"
+                      disabled={actionBusy}
+                      onClick={() => {
+                        setResult(undoPlan);
+                        setUndoPlans((old) => old.slice(0, -1));
+                        setSavedPath('');
+                        setExportError('');
+                      }}
+                    >
+                      撤销上次选题调整
+                    </button>
+                  )}
+                  <CompositionQuestionList
+                    items={result.questions}
+                    busy={actionBusy}
+                    onEdit={(index, edit) => void editPlan(index, edit)}
+                    onReplace={setReplacement}
+                    onOpen={(id) => onOpen(id, openingMinutes)}
+                  />
+                </>
+              )}
+              <div className="compose-export-actions">
+                <a
+                  className="primary compose-download"
+                  role="link"
+                  href={exportBlocked ? undefined : result.downloadUrl}
+                  download
+                  aria-disabled={exportBlocked}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void exportPlan('zip');
+                  }}
+                >
+                  <Download size={17} />
+                  {exportBusy ? '正在生成并保存…' : '导出试卷、评分卷和考纲报告'}
+                </a>
+                <button
+                  className="secondary"
+                  type="button"
+                  disabled={exportBlocked}
+                  onClick={() => void exportPlan('folder')}
+                >
+                  导出并打开文件夹
+                </button>
+              </div>
+              {exportError && (
+                <p className="warning" role="alert">
+                  {exportError}
+                </p>
+              )}
+              {!basketStale && !basketUnverified && savedPath && (
+                <p className="basket-saved" role="status">
+                  已保存在本地：
+                  <br />
+                  {savedPath}
+                </p>
+              )}
+              {replacement !== null && (
+                <ReplacementDrawer
+                  candidates={(result.questions[replacement]?.replacementCandidates || []).filter(
+                    (r) => r.id,
+                  )}
+                  busy={editBusy}
+                  onClose={() => setReplacement(null)}
+                  onChoose={(replacementId) =>
+                    void editPlan(replacement, { action: 'replace', replacementId })
+                  }
+                />
+              )}
+            </>
+          ) : !error ? (
+            <div className="compose-welcome">
+              <BarChart3 size={38} />
+              <h2>从考点开始</h2>
+              <p>选择学科、卷别及目标分数。没有手选题时，系统会直接按权重挑题。</p>
+            </div>
+          ) : null}
+        </section>
+      </div>
+    </div>
+  );
 }

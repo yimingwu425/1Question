@@ -7,5 +7,5 @@ if [[ -x "$ROOT/.toolchain/cargo/bin/cargo" ]]; then
 fi
 export STUDY_ROOT="$ROOT"
 (cd "$ROOT/web" && { [[ -d node_modules ]] || npm ci; } && npm run build)
-cargo build --manifest-path "$ROOT/server/Cargo.toml"
-cargo run --manifest-path "$ROOT/desktop/Cargo.toml"
+cargo build --locked --manifest-path "$ROOT/server/Cargo.toml"
+cargo run --locked --manifest-path "$ROOT/desktop/Cargo.toml"

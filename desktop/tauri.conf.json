@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Study",
+  "productName": "1Question",
   "version": "0.1.0",
-  "identifier": "local.study.desktop",
+  "identifier": "local.1question.desktop",
   "build": {
     "frontendDist": "assets"
   },

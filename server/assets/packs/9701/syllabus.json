@@ -1,0 +1,586 @@
+{
+  "chapters": {
+    "1": "原子结构",
+    "2": "原子、分子与化学计量",
+    "3": "化学键",
+    "4": "物质状态",
+    "5": "化学能量学",
+    "6": "电化学",
+    "7": "平衡",
+    "8": "反应动力学",
+    "9": "元素周期性",
+    "10": "第2族",
+    "11": "第17族",
+    "12": "氮和硫",
+    "13": "AS 有机化学导论",
+    "14": "烃",
+    "15": "卤代物",
+    "16": "羟基化合物",
+    "17": "羰基化合物",
+    "18": "羧酸及其衍生物",
+    "19": "含氮化合物",
+    "20": "聚合反应",
+    "21": "有机合成",
+    "22": "分析技术",
+    "23": "化学能量学",
+    "24": "电化学",
+    "25": "平衡",
+    "26": "反应动力学",
+    "27": "第2族",
+    "28": "过渡元素",
+    "29": "A Level 有机化学导论",
+    "30": "烃",
+    "31": "卤代物",
+    "32": "羟基化合物",
+    "33": "羧酸及其衍生物",
+    "34": "含氮化合物",
+    "35": "聚合反应",
+    "36": "有机合成",
+    "37": "分析技术"
+  },
+  "points": {
+    "1.1": {
+      "en": "Particles in the atom and atomic radius",
+      "page": 16,
+      "syllabusRef": "1.1",
+      "cn": "原子内粒子与原子半径"
+    },
+    "1.2": {
+      "en": "Isotopes",
+      "page": 16,
+      "syllabusRef": "1.2",
+      "cn": "同位素"
+    },
+    "1.3": {
+      "en": "Electrons, energy levels and atomic orbitals",
+      "page": 17,
+      "syllabusRef": "1.3",
+      "cn": "电子、能级与原子轨道"
+    },
+    "1.4": {
+      "en": "Ionisation energy",
+      "page": 17,
+      "syllabusRef": "1.4",
+      "cn": "电离能"
+    },
+    "2.1": {
+      "en": "Relative masses of atoms and molecules",
+      "page": 18,
+      "syllabusRef": "2.1",
+      "cn": "原子和分子的相对质量"
+    },
+    "2.2": {
+      "en": "The mole and the Avogadro constant",
+      "page": 18,
+      "syllabusRef": "2.2",
+      "cn": "摩尔与阿伏伽德罗常数"
+    },
+    "2.3": {
+      "en": "Formulas",
+      "page": 18,
+      "syllabusRef": "2.3",
+      "cn": "化学式"
+    },
+    "2.4": {
+      "en": "Reacting masses and volumes (of solutions and gases)",
+      "page": 19,
+      "syllabusRef": "2.4",
+      "cn": "反应物质的质量与体积"
+    },
+    "3.1": {
+      "en": "Electronegativity and bonding",
+      "page": 19,
+      "syllabusRef": "3.1",
+      "cn": "电负性与成键"
+    },
+    "3.2": {
+      "en": "Ionic bonding",
+      "page": 19,
+      "syllabusRef": "3.2",
+      "cn": "离子键"
+    },
+    "3.3": {
+      "en": "Metallic bonding",
+      "page": 20,
+      "syllabusRef": "3.3",
+      "cn": "金属键"
+    },
+    "3.4": {
+      "en": "Covalent bonding and coordinate (dative covalent) bonding",
+      "page": 20,
+      "syllabusRef": "3.4",
+      "cn": "共价键与配位键"
+    },
+    "3.5": {
+      "en": "Shapes of molecules",
+      "page": 21,
+      "syllabusRef": "3.5",
+      "cn": "分子形状"
+    },
+    "3.6": {
+      "en": "Intermolecular forces, electronegativity and bond properties",
+      "page": 21,
+      "syllabusRef": "3.6",
+      "cn": "分子间作用力、电负性与键的性质"
+    },
+    "3.7": {
+      "en": "Dot-and-cross diagrams",
+      "page": 22,
+      "syllabusRef": "3.7",
+      "cn": "电子点叉图"
+    },
+    "4.1": {
+      "en": "The gaseous state: ideal and real gases and pV = nRT",
+      "page": 22,
+      "syllabusRef": "4.1",
+      "cn": "理想气体、实际气体与状态方程"
+    },
+    "4.2": {
+      "en": "Bonding and structure",
+      "page": 22,
+      "syllabusRef": "4.2",
+      "cn": "成键与结构"
+    },
+    "5.1": {
+      "en": "Enthalpy change, ΔH",
+      "page": 23,
+      "syllabusRef": "5.1",
+      "cn": "焓变"
+    },
+    "5.2": {
+      "en": "Hess’s law",
+      "page": 23,
+      "syllabusRef": "5.2",
+      "cn": "盖斯定律"
+    },
+    "6.1": {
+      "en": "Redox processes: electron transfer and changes in oxidation number (oxidation state)",
+      "page": 23,
+      "syllabusRef": "6.1",
+      "cn": "电子转移与氧化数变化"
+    },
+    "7.1": {
+      "en": "Chemical equilibria: reversible reactions, dynamic equilibrium",
+      "page": 24,
+      "syllabusRef": "7.1",
+      "cn": "可逆反应与动态平衡"
+    },
+    "7.2": {
+      "en": "Brønsted–Lowry theory of acids and bases",
+      "page": 24,
+      "syllabusRef": "7.2",
+      "cn": "布朗斯特–劳里酸碱理论"
+    },
+    "8.1": {
+      "en": "Rate of reaction",
+      "page": 25,
+      "syllabusRef": "8.1",
+      "cn": "反应速率"
+    },
+    "8.2": {
+      "en": "Effect of temperature on reaction rates and the concept of activation energy",
+      "page": 25,
+      "syllabusRef": "8.2",
+      "cn": "温度、反应速率与活化能"
+    },
+    "8.3": {
+      "en": "Homogeneous and heterogeneous catalysts",
+      "page": 25,
+      "syllabusRef": "8.3",
+      "cn": "均相和非均相催化剂"
+    },
+    "9.1": {
+      "en": "Periodicity of physical properties of the elements in Period 3",
+      "page": 26,
+      "syllabusRef": "9.1",
+      "cn": "第三周期元素物理性质的周期性"
+    },
+    "9.2": {
+      "en": "Periodicity of chemical properties of the elements in Period 3",
+      "page": 26,
+      "syllabusRef": "9.2",
+      "cn": "第三周期元素化学性质的周期性"
+    },
+    "9.3": {
+      "en": "Chemical periodicity of other elements",
+      "page": 26,
+      "syllabusRef": "9.3",
+      "cn": "其他元素的周期性"
+    },
+    "10.1": {
+      "en": "Similarities and trends in the properties of the Group 2 metals, magnesium to barium, and their compounds",
+      "page": 27,
+      "syllabusRef": "10.1",
+      "cn": "第2族金属及其化合物的性质趋势"
+    },
+    "11.1": {
+      "en": "Physical properties of the Group 17 elements",
+      "page": 27,
+      "syllabusRef": "11.1",
+      "cn": "第17族元素的物理性质"
+    },
+    "11.2": {
+      "en": "The chemical properties of the halogen elements and the hydrogen halides",
+      "page": 27,
+      "syllabusRef": "11.2",
+      "cn": "卤素与卤化氢的化学性质"
+    },
+    "11.3": {
+      "en": "Some reactions of the halide ions",
+      "page": 28,
+      "syllabusRef": "11.3",
+      "cn": "卤离子的反应"
+    },
+    "11.4": {
+      "en": "The reactions of chlorine",
+      "page": 28,
+      "syllabusRef": "11.4",
+      "cn": "氯的反应"
+    },
+    "12.1": {
+      "en": "Nitrogen and sulfur",
+      "page": 28,
+      "syllabusRef": "12.1",
+      "cn": "氮和硫"
+    },
+    "13.1": {
+      "en": "Formulas, functional groups and the naming of organic compounds",
+      "page": 31,
+      "syllabusRef": "13.1",
+      "cn": "有机物的化学式、官能团与命名"
+    },
+    "13.2": {
+      "en": "Characteristic organic reactions",
+      "page": 31,
+      "syllabusRef": "13.2",
+      "cn": "典型有机反应"
+    },
+    "13.3": {
+      "en": "Shapes of organic molecules; σ and π bonds",
+      "page": 32,
+      "syllabusRef": "13.3",
+      "cn": "有机分子形状、σ 键和 π 键"
+    },
+    "13.4": {
+      "en": "Isomerism: structural isomerism and stereoisomerism",
+      "page": 32,
+      "syllabusRef": "13.4",
+      "cn": "构造异构与立体异构"
+    },
+    "14.1": {
+      "en": "Alkanes",
+      "page": 33,
+      "syllabusRef": "14.1",
+      "cn": "烷烃"
+    },
+    "14.2": {
+      "en": "Alkenes",
+      "page": 33,
+      "syllabusRef": "14.2",
+      "cn": "烯烃"
+    },
+    "15.1": {
+      "en": "Halogenoalkanes",
+      "page": 34,
+      "syllabusRef": "15.1",
+      "cn": "卤代烷"
+    },
+    "16.1": {
+      "en": "Alcohols",
+      "page": 35,
+      "syllabusRef": "16.1",
+      "cn": "醇"
+    },
+    "17.1": {
+      "en": "Aldehydes and ketones",
+      "page": 36,
+      "syllabusRef": "17.1",
+      "cn": "醛与酮"
+    },
+    "18.1": {
+      "en": "Carboxylic acids",
+      "page": 36,
+      "syllabusRef": "18.1",
+      "cn": "羧酸"
+    },
+    "18.2": {
+      "en": "Esters",
+      "page": 37,
+      "syllabusRef": "18.2",
+      "cn": "酯"
+    },
+    "19.1": {
+      "en": "Primary amines",
+      "page": 37,
+      "syllabusRef": "19.1",
+      "cn": "伯胺"
+    },
+    "19.2": {
+      "en": "Nitriles and hydroxynitriles",
+      "page": 37,
+      "syllabusRef": "19.2",
+      "cn": "腈与羟基腈"
+    },
+    "20.1": {
+      "en": "Addition polymerisation",
+      "page": 37,
+      "syllabusRef": "20.1",
+      "cn": "加成聚合"
+    },
+    "21.1": {
+      "en": "Organic synthesis",
+      "page": 38,
+      "syllabusRef": "21.1",
+      "cn": "有机合成"
+    },
+    "22.1": {
+      "en": "Infrared spectroscopy",
+      "page": 38,
+      "syllabusRef": "22.1",
+      "cn": "红外光谱"
+    },
+    "22.2": {
+      "en": "Mass spectrometry",
+      "page": 38,
+      "syllabusRef": "22.2",
+      "cn": "质谱"
+    },
+    "23.1": {
+      "en": "Lattice energy and Born-Haber cycles",
+      "page": 39,
+      "syllabusRef": "23.1",
+      "cn": "晶格能与玻恩–哈伯循环"
+    },
+    "23.2": {
+      "en": "Enthalpies of solution and hydration",
+      "page": 39,
+      "syllabusRef": "23.2",
+      "cn": "溶解焓与水合焓"
+    },
+    "23.3": {
+      "en": "Entropy change, ΔS",
+      "page": 40,
+      "syllabusRef": "23.3",
+      "cn": "熵变"
+    },
+    "23.4": {
+      "en": "Gibbs free energy change, ΔG",
+      "page": 40,
+      "syllabusRef": "23.4",
+      "cn": "吉布斯自由能变"
+    },
+    "24.1": {
+      "en": "Electrolysis",
+      "page": 40,
+      "syllabusRef": "24.1",
+      "cn": "电解"
+    },
+    "24.2": {
+      "en": "Standard electrode potentials E , standard cell potentials E cell and the Nernst equation",
+      "page": 41,
+      "syllabusRef": "24.2",
+      "cn": "标准电极电势、电池电势与能斯特方程"
+    },
+    "25.1": {
+      "en": "Acids and bases",
+      "page": 42,
+      "syllabusRef": "25.1",
+      "cn": "酸与碱"
+    },
+    "25.2": {
+      "en": "Partition coefficients",
+      "page": 42,
+      "syllabusRef": "25.2",
+      "cn": "分配系数"
+    },
+    "26.1": {
+      "en": "Simple rate equations, orders of reaction and rate constants",
+      "page": 43,
+      "syllabusRef": "26.1",
+      "cn": "速率方程、反应级数与速率常数"
+    },
+    "26.2": {
+      "en": "Homogeneous and heterogeneous catalysts",
+      "page": 43,
+      "syllabusRef": "26.2",
+      "cn": "均相与非均相催化剂"
+    },
+    "27.1": {
+      "en": "Similarities and trends in the properties of the Group 2 metals, magnesium to barium, and their compounds",
+      "page": 44,
+      "syllabusRef": "27.1",
+      "cn": "第2族金属及其化合物的性质趋势"
+    },
+    "28.1": {
+      "en": "General physical and chemical properties of the first row of transition elements, titanium to copper",
+      "page": 44,
+      "syllabusRef": "28.1",
+      "cn": "第一过渡系元素的物理与化学性质"
+    },
+    "28.2": {
+      "en": "General characteristic chemical properties of the first set of transition elements, titanium to copper",
+      "page": 45,
+      "syllabusRef": "28.2",
+      "cn": "第一过渡系元素的特征化学性质"
+    },
+    "28.3": {
+      "en": "Colour of complexes",
+      "page": 45,
+      "syllabusRef": "28.3",
+      "cn": "配合物的颜色"
+    },
+    "28.4": {
+      "en": "Stereoisomerism in transition element complexes",
+      "page": 46,
+      "syllabusRef": "28.4",
+      "cn": "过渡元素配合物的立体异构"
+    },
+    "28.5": {
+      "en": "Stability constants, Kstab",
+      "page": 46,
+      "syllabusRef": "28.5",
+      "cn": "稳定常数"
+    },
+    "29.1": {
+      "en": "Formulas, functional groups and the naming of organic compounds",
+      "page": 48,
+      "syllabusRef": "29.1",
+      "cn": "有机物的化学式、官能团与命名"
+    },
+    "29.2": {
+      "en": "Characteristic organic reactions",
+      "page": 48,
+      "syllabusRef": "29.2",
+      "cn": "典型有机反应"
+    },
+    "29.3": {
+      "en": "Shapes of aromatic organic molecules; σ and π bonds",
+      "page": 48,
+      "syllabusRef": "29.3",
+      "cn": "芳香分子形状、σ 键和 π 键"
+    },
+    "29.4": {
+      "en": "Isomerism: optical",
+      "page": 48,
+      "syllabusRef": "29.4",
+      "cn": "光学异构"
+    },
+    "30.1": {
+      "en": "Arenes",
+      "page": 49,
+      "syllabusRef": "30.1",
+      "cn": "芳香烃"
+    },
+    "31.1": {
+      "en": "Halogen compounds",
+      "page": 49,
+      "syllabusRef": "31.1",
+      "cn": "卤代物"
+    },
+    "32.1": {
+      "en": "Alcohols",
+      "page": 50,
+      "syllabusRef": "32.1",
+      "cn": "醇"
+    },
+    "32.2": {
+      "en": "Phenol",
+      "page": 50,
+      "syllabusRef": "32.2",
+      "cn": "苯酚"
+    },
+    "33.1": {
+      "en": "Carboxylic acids",
+      "page": 50,
+      "syllabusRef": "33.1",
+      "cn": "羧酸"
+    },
+    "33.2": {
+      "en": "Esters",
+      "page": 51,
+      "syllabusRef": "33.2",
+      "cn": "酯"
+    },
+    "33.3": {
+      "en": "Acyl chlorides",
+      "page": 51,
+      "syllabusRef": "33.3",
+      "cn": "酰氯"
+    },
+    "34.1": {
+      "en": "Primary and secondary amines",
+      "page": 51,
+      "syllabusRef": "34.1",
+      "cn": "伯胺与仲胺"
+    },
+    "34.2": {
+      "en": "Phenylamine and azo compounds",
+      "page": 52,
+      "syllabusRef": "34.2",
+      "cn": "苯胺与偶氮化合物"
+    },
+    "34.3": {
+      "en": "Amides",
+      "page": 52,
+      "syllabusRef": "34.3",
+      "cn": "酰胺"
+    },
+    "34.4": {
+      "en": "Amino acids",
+      "page": 52,
+      "syllabusRef": "34.4",
+      "cn": "氨基酸"
+    },
+    "35.1": {
+      "en": "Condensation polymerisation",
+      "page": 53,
+      "syllabusRef": "35.1",
+      "cn": "缩合聚合"
+    },
+    "35.2": {
+      "en": "Predicting the type of polymerisation",
+      "page": 53,
+      "syllabusRef": "35.2",
+      "cn": "聚合类型预测"
+    },
+    "35.3": {
+      "en": "Degradable polymers",
+      "page": 53,
+      "syllabusRef": "35.3",
+      "cn": "可降解聚合物"
+    },
+    "36.1": {
+      "en": "Organic synthesis",
+      "page": 53,
+      "syllabusRef": "36.1",
+      "cn": "有机合成"
+    },
+    "37.1": {
+      "en": "Thin-layer chromatography",
+      "page": 54,
+      "syllabusRef": "37.1",
+      "cn": "薄层色谱"
+    },
+    "37.2": {
+      "en": "Gas / liquid chromatography",
+      "page": 54,
+      "syllabusRef": "37.2",
+      "cn": "气液色谱"
+    },
+    "37.3": {
+      "en": "Carbon-13 NMR spectroscopy",
+      "page": 54,
+      "syllabusRef": "37.3",
+      "cn": "碳-13 核磁共振谱"
+    },
+    "37.4": {
+      "en": "Proton (1H) NMR spectroscopy",
+      "page": 55,
+      "syllabusRef": "37.4",
+      "cn": "氢-1 核磁共振谱"
+    }
+  },
+  "sourceSha256": "67a91420ed0bd0fab64b90003c34acc7e87052ecf0f05618000d61d703912d55",
+  "source": "https://www.cambridgeinternational.org/Images/664563-2025-2027-syllabus.pdf",
+  "translationNote": "主题级工作译名，页码对应 2025–2027 官方考纲。"
+}

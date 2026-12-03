@@ -1,0 +1,374 @@
+{
+  "paper1": {
+    "label": "Paper 1 (AS Multiple Choice)",
+    "officialPaperName": "Paper 1 AS Level Multiple Choice",
+    "durationText": "1 小时 15 分钟",
+    "durationMinutes": 75,
+    "formatType": "mcq_omr",
+    "components": [
+      "1",
+      "11",
+      "12",
+      "13",
+      "14"
+    ],
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "defaultSection": "2.1",
+    "targetMarks": 30,
+    "totalQuestions": 30,
+    "instructions": [
+      "There are thirty questions on this paper. Answer all questions.",
+      "For each question there are four possible answers A, B, C and D. Choose the one you consider correct and record your choice in soft pencil on the separate multiple choice answer sheet.",
+      "Each correct answer will score one mark. A mark will not be deducted for a wrong answer.",
+      "You may use a calculator."
+    ],
+    "wholeQuestion": false,
+    "teacherDefaults": true
+  },
+  "paper2": {
+    "label": "Paper 2 · Data Response + Essays",
+    "officialPaperName": "Paper 2 AS Level Data Response and Essays",
+    "durationText": "2 小时",
+    "durationMinutes": 120,
+    "formatType": "essay_booklet",
+    "components": [
+      "2",
+      "21",
+      "22",
+      "23",
+      "24"
+    ],
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "defaultSection": "2.1",
+    "targetMarks": 60,
+    "printedMarks": 100,
+    "answerSections": [
+      {
+        "id": "A",
+        "label": "Data Response",
+        "questionCount": 1,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      },
+      {
+        "id": "B",
+        "label": "Microeconomics",
+        "questionCount": 2,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      },
+      {
+        "id": "C",
+        "label": "Macroeconomics",
+        "questionCount": 2,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      }
+    ],
+    "instructions": [
+      "Section A: answer Question 1.",
+      "Section B: answer one question.",
+      "Section C: answer one question."
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true,
+    "sectionFromYear": 2023,
+    "sectionByQuestion": {
+      "1": "A",
+      "2": "B",
+      "3": "B",
+      "4": "C",
+      "5": "C"
+    },
+    "memberRules": {
+      "A": {
+        "marks": 20,
+        "minMembers": 3
+      },
+      "B": {
+        "marks": 20,
+        "requiredParts": {
+          "(a)": 8,
+          "(b)": 12
+        }
+      },
+      "C": {
+        "marks": 20,
+        "requiredParts": {
+          "(a)": 8,
+          "(b)": 12
+        }
+      }
+    }
+  },
+  "paper2dr": {
+    "label": "Paper 2 · Data Response",
+    "officialPaperName": "Paper 2 AS Level Data Response (Section A)",
+    "durationText": "2 小时",
+    "durationMinutes": 120,
+    "formatType": "structured_write_on",
+    "components": [
+      "2",
+      "21",
+      "22",
+      "23",
+      "24"
+    ],
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "defaultSection": "2.1",
+    "targetMarks": 20,
+    "instructions": [
+      "Section A: Answer all questions in the spaces provided on the question paper.",
+      "The number of marks for each question or part question is shown in brackets [ ].",
+      "You may use a calculator."
+    ],
+    "answerSections": [
+      {
+        "id": "A",
+        "label": "Data Response",
+        "questionCount": 1,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      }
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true,
+    "basePaper": "paper2",
+    "essayClass": false,
+    "essayThreshold": 8,
+    "sectionFromYear": 2023,
+    "sectionByQuestion": {
+      "1": "A",
+      "2": "B",
+      "3": "B",
+      "4": "C",
+      "5": "C"
+    },
+    "memberRules": {
+      "A": {
+        "marks": 20,
+        "minMembers": 3
+      },
+      "B": {
+        "marks": 20,
+        "requiredParts": {
+          "(a)": 8,
+          "(b)": 12
+        }
+      },
+      "C": {
+        "marks": 20,
+        "requiredParts": {
+          "(a)": 8,
+          "(b)": 12
+        }
+      }
+    }
+  },
+  "paper2essay": {
+    "label": "Paper 2 · Essays",
+    "officialPaperName": "Paper 2 AS Level Essays (Sections B and C)",
+    "durationText": "2 小时",
+    "durationMinutes": 120,
+    "formatType": "essay_booklet",
+    "components": [
+      "2",
+      "21",
+      "22",
+      "23",
+      "24"
+    ],
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "defaultSection": "2.1",
+    "targetMarks": 40,
+    "printedMarks": 80,
+    "answerSections": [
+      {
+        "id": "B",
+        "label": "Microeconomics",
+        "questionCount": 2,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      },
+      {
+        "id": "C",
+        "label": "Macroeconomics",
+        "questionCount": 2,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      }
+    ],
+    "instructions": [
+      "Section B: answer one question. Section C: answer one question.",
+      "Answer the questions on the separate answer booklet/paper provided.",
+      "The number of marks for each question or part question is shown in brackets [ ].",
+      "You may use a calculator."
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true,
+    "basePaper": "paper2",
+    "essayClass": true,
+    "essayThreshold": 8,
+    "sectionFromYear": 2023,
+    "sectionByQuestion": {
+      "1": "A",
+      "2": "B",
+      "3": "B",
+      "4": "C",
+      "5": "C"
+    },
+    "memberRules": {
+      "A": {
+        "marks": 20,
+        "minMembers": 3
+      },
+      "B": {
+        "marks": 20,
+        "requiredParts": {
+          "(a)": 8,
+          "(b)": 12
+        }
+      },
+      "C": {
+        "marks": 20,
+        "requiredParts": {
+          "(a)": 8,
+          "(b)": 12
+        }
+      }
+    }
+  },
+  "paper3": {
+    "label": "Paper 3 · A Level Multiple Choice",
+    "durationMinutes": 75,
+    "targetMarks": 30,
+    "formatType": "mcq_omr",
+    "components": [
+      "3",
+      "31",
+      "32",
+      "33",
+      "34"
+    ],
+    "officialPaperName": "Paper 3 A Level Multiple Choice",
+    "durationText": "75 分钟",
+    "chapters": [
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultSection": "7.1",
+    "instructions": [
+      "Answer all 30 questions."
+    ],
+    "wholeQuestion": false,
+    "teacherDefaults": true,
+    "totalQuestions": 30
+  },
+  "paper4": {
+    "label": "Paper 4 · A Level Data Response and Essays",
+    "durationMinutes": 120,
+    "targetMarks": 60,
+    "formatType": "essay_booklet",
+    "components": [
+      "4",
+      "41",
+      "42",
+      "43",
+      "44"
+    ],
+    "officialPaperName": "Paper 4 A Level Data Response and Essays",
+    "durationText": "120 分钟",
+    "chapters": [
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultSection": "7.1",
+    "instructions": [
+      "Section A: answer Question 1.",
+      "Section B: answer one question.",
+      "Section C: answer one question."
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true,
+    "printedMarks": 100,
+    "answerSections": [
+      {
+        "id": "A",
+        "label": "Data Response",
+        "questionCount": 1,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      },
+      {
+        "id": "B",
+        "label": "Microeconomics",
+        "questionCount": 2,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      },
+      {
+        "id": "C",
+        "label": "Macroeconomics",
+        "questionCount": 2,
+        "answerCount": 1,
+        "marksPerQuestion": 20
+      }
+    ],
+    "sectionFromYear": 2023,
+    "sectionByQuestion": {
+      "1": "A",
+      "2": "B",
+      "3": "B",
+      "4": "C",
+      "5": "C"
+    },
+    "memberRules": {
+      "A": {
+        "marks": 20,
+        "minMembers": 1
+      },
+      "B": {
+        "marks": 20,
+        "minMembers": 1
+      },
+      "C": {
+        "marks": 20,
+        "minMembers": 1
+      }
+    }
+  }
+}

@@ -15,8 +15,8 @@ ENGINE="$ROOT/.toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal"
 cargo build --release --target "$TARGET" --manifest-path "$ROOT/server/Cargo.toml"
 RUNTIME="$ROOT/desktop/runtime"
 mkdir -p "$RUNTIME/bin" "$RUNTIME/web" "$RUNTIME/tools"
-BIN=study-core
-[[ "$TARGET" == *windows* ]] && BIN=study-core.exe
+BIN=onequestion-core
+[[ "$TARGET" == *windows* ]] && BIN=onequestion-core.exe
 cp "$ROOT/server/target/$TARGET/release/$BIN" "$RUNTIME/bin/$BIN"
 # Replace only generated staging content, never the user's data directory.
 rm -rf "$RUNTIME/web/dist"

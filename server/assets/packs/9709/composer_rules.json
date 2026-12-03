@@ -1,0 +1,98 @@
+{
+  "paper1": {
+    "label": "Paper 1 · Pure Mathematics 1",
+    "durationMinutes": 110,
+    "targetMarks": 75,
+    "components": [
+      "11",
+      "12",
+      "13"
+    ],
+    "formatType": "structured",
+    "wholeQuestion": true,
+    "teacherDefaults": false,
+    "chapters": [
+      1
+    ]
+  },
+  "paper2": {
+    "label": "Paper 2 · Pure Mathematics 2",
+    "durationMinutes": 75,
+    "targetMarks": 50,
+    "components": [
+      "21",
+      "22",
+      "23"
+    ],
+    "formatType": "structured",
+    "wholeQuestion": true,
+    "teacherDefaults": false,
+    "chapters": [
+      2
+    ]
+  },
+  "paper3": {
+    "label": "Paper 3 · Pure Mathematics 3",
+    "durationMinutes": 110,
+    "targetMarks": 75,
+    "components": [
+      "31",
+      "32",
+      "33"
+    ],
+    "formatType": "structured",
+    "wholeQuestion": true,
+    "teacherDefaults": false,
+    "chapters": [
+      3
+    ]
+  },
+  "paper4": {
+    "label": "Paper 4 · Mechanics",
+    "durationMinutes": 75,
+    "targetMarks": 50,
+    "components": [
+      "41",
+      "42",
+      "43"
+    ],
+    "formatType": "structured",
+    "wholeQuestion": true,
+    "teacherDefaults": false,
+    "chapters": [
+      4
+    ]
+  },
+  "paper5": {
+    "label": "Paper 5 · Probability & Statistics 1",
+    "durationMinutes": 75,
+    "targetMarks": 50,
+    "components": [
+      "51",
+      "52",
+      "53"
+    ],
+    "formatType": "structured",
+    "wholeQuestion": true,
+    "teacherDefaults": false,
+    "chapters": [
+      5
+    ]
+  },
+  "paper6": {
+    "label": "Paper 6 · Probability & Statistics 2",
+    "durationMinutes": 75,
+    "targetMarks": 50,
+    "components": [
+      "61",
+      "62",
+      "63"
+    ],
+    "formatType": "structured",
+    "wholeQuestion": true,
+    "teacherDefaults": false,
+    "chapters": [
+      6
+    ]
+  }
+}

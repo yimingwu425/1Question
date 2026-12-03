@@ -1,0 +1,105 @@
+.bank-source-preview {
+  min-width: 0;
+}
+.bank-source-switch,
+.bank-source-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+}
+.bank-source-switch {
+  justify-content: flex-end;
+  margin-block-end: 0.28rem;
+}
+.bank-source-switch button {
+  min-height: 2rem;
+  border-color: var(--1m-line);
+  border-radius: var(--pd-radius-pill);
+  color: var(--1m-text-secondary);
+  font-size: 0.76rem;
+}
+.bank-source-switch button[aria-pressed='true'] {
+  background: var(--1m-accent-subtle);
+  color: var(--1m-on-accent-subtle);
+  border-color: transparent;
+}
+.bank-source-caption {
+  justify-content: space-between;
+  min-height: 1.95rem;
+  color: var(--1m-text-secondary);
+  font-size: 0.76rem;
+}
+.bank-source-caption > span {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.bank-source-caption button {
+  min-height: 1.9rem;
+  padding: 0.18rem 0.4rem;
+}
+.bank-source-window {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  max-height: min(50dvh, 23rem);
+  border: 1px solid var(--1m-line);
+  border-radius: var(--pd-radius-image);
+  background: var(--1m-document);
+}
+.bank-source-window.is-legacy {
+  height: min(47dvh, 19rem);
+}
+.bank-source-crop,
+.bank-source-exact {
+  position: relative;
+  overflow: hidden;
+}
+.bank-source-exact {
+  background: var(--1m-inset);
+}
+.bank-source-crop img,
+.bank-source-exact img,
+.bank-source-placeholder,
+.bank-source-loading {
+  position: absolute;
+  inset: 0;
+}
+.bank-source-window img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.bank-source-exact img {
+  height: 100%;
+  object-fit: contain;
+}
+.bank-source-placeholder,
+.bank-source-loading,
+.bank-source-unavailable {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  gap: 0.3rem;
+  text-align: center;
+  color: var(--1m-text-secondary);
+  background: var(--1m-inset);
+  font-size: 0.8rem;
+}
+.bank-source-unavailable {
+  min-height: 6rem;
+  padding: 0.65rem;
+}
+.bank-source-note,
+.bank-verified-stem {
+  margin-block-start: 0.4rem;
+}
+.bank-source-note {
+  color: var(--1m-text-secondary);
+  font-size: 0.76rem;
+}
+.bank-verified-stem {
+  white-space: pre-wrap;
+}

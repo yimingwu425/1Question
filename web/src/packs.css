@@ -1,0 +1,44 @@
+.library-view {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+.qpack-drop,
+.qpack-preview,
+.library-view ul {
+  padding: clamp(0.85rem, 2vw, 1.35rem);
+  border: 1px solid var(--1m-line);
+  border-radius: var(--1m-radius-panel);
+  background: var(--1m-surface);
+  overflow-wrap: anywhere;
+}
+.qpack-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  border-style: dashed;
+}
+.qpack-drop > p {
+  flex: 1 1 calc(100% - 3rem);
+  color: var(--1m-text-secondary);
+}
+.qpack-preview,
+.library-view > h2 {
+  margin-block-start: 1.2rem;
+}
+.qpack-preview > * + * {
+  margin-block-start: 0.65rem;
+}
+.library-view ul {
+  margin: 0.55rem 0 0;
+  padding-inline-start: 2.1rem;
+}
+.library-view > [role] {
+  margin-block-start: 0.65rem;
+}
+
+.library-view .qpack-limit {
+  flex: 0 0 100%;
+  color: var(--1m-text-secondary);
+  font-size: 0.85rem;
+}

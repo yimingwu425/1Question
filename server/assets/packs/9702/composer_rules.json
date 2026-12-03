@@ -1,0 +1,207 @@
+{
+  "paper1": {
+    "label": "Paper 1 (AS Multiple Choice)",
+    "officialPaperName": "Paper 1 AS Level Multiple Choice",
+    "durationText": "1 小时 15 分钟",
+    "durationMinutes": 75,
+    "formatType": "mcq_omr",
+    "components": [
+      "1",
+      "11",
+      "12",
+      "13",
+      "14"
+    ],
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultSection": "2.1",
+    "targetMarks": 40,
+    "totalQuestions": 40,
+    "instructions": [
+      "There are forty questions on this paper. Answer all questions.",
+      "For each question there are four possible answers A, B, C and D. Choose the one you consider correct and record your choice in soft pencil on the separate multiple choice answer sheet.",
+      "Each correct answer will score one mark. A mark will not be deducted for a wrong answer.",
+      "You may use a calculator."
+    ],
+    "wholeQuestion": false,
+    "teacherDefaults": true
+  },
+  "paper2": {
+    "label": "Paper 2 (AS Structured Questions)",
+    "officialPaperName": "Paper 2 AS Level Structured Questions",
+    "durationText": "1 小时 15 分钟",
+    "durationMinutes": 75,
+    "formatType": "structured_write_on",
+    "components": [
+      "2",
+      "21",
+      "22",
+      "23",
+      "24"
+    ],
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultSection": "2.1",
+    "targetMarks": 60,
+    "instructions": [
+      "Answer all questions.",
+      "Use a black or dark blue pen. You may use an HB pencil for any diagrams or graphs.",
+      "Write your name, centre number and candidate number in the boxes at the top of the page.",
+      "Write your answer to each question in the space provided.",
+      "You should show all your working and use appropriate units.",
+      "The number of marks for each question or part question is shown in brackets [ ]."
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true
+  },
+  "paper3": {
+    "label": "Paper 3 (Advanced Practical Skills)",
+    "officialPaperName": "Paper 3 Advanced Practical Skills",
+    "durationText": "2 小时",
+    "durationMinutes": 120,
+    "formatType": "practical_lab",
+    "components": [
+      "3",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38"
+    ],
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "defaultSection": "1.1",
+    "targetMarks": 40,
+    "instructions": [
+      "Answer both questions. You will be allowed 1 hour for each question.",
+      "Write your name, centre number and candidate number in the boxes at the top of the page.",
+      "Write your answer to each question in the space provided.",
+      "You are expected to record all your observations as soon as these observations are made, and to plan the presentation of the records.",
+      "The number of marks for each question or part question is shown in brackets [ ]."
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true
+  },
+  "paper4": {
+    "label": "Paper 4 · A Level Structured Questions",
+    "durationMinutes": 120,
+    "targetMarks": 100,
+    "formatType": "structured_write_on",
+    "components": [
+      "4",
+      "41",
+      "42",
+      "43",
+      "44"
+    ],
+    "officialPaperName": "Paper 4 A Level Structured Questions",
+    "durationText": "120 分钟",
+    "chapters": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+    ],
+    "defaultSection": "18.1",
+    "instructions": [
+      "Answer all questions."
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true
+  },
+  "paper5": {
+    "label": "Paper 5 · Planning, Analysis and Evaluation",
+    "durationMinutes": 75,
+    "targetMarks": 30,
+    "formatType": "structured_write_on",
+    "components": [
+      "5",
+      "51",
+      "52",
+      "53",
+      "54"
+    ],
+    "officialPaperName": "Paper 5 Planning, Analysis and Evaluation",
+    "durationText": "75 分钟",
+    "chapters": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+    ],
+    "defaultSection": "12.1",
+    "instructions": [
+      "Answer both questions."
+    ],
+    "wholeQuestion": true,
+    "teacherDefaults": true,
+    "totalQuestions": 2
+  }
+}

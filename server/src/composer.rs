@@ -24,6 +24,7 @@ struct Candidate {
     keys: HashSet<String>,
     marks: usize,
     section: String,
+    family: Option<String>,
 }
 #[derive(Clone)]
 struct Node {
@@ -64,7 +65,37 @@ pub fn row(q: &Value) -> Value {
     ] {
         v[to] = primary[from].clone();
     }
+    for field in [
+        "id",
+        "qp_regions",
+        "ms_regions",
+        "layout_hints",
+        "syllabus_tags",
+        "subparts",
+        "mcq_answer",
+        "variant_dedup_key",
+    ] {
+        v[field] = q[field].clone();
+    }
+    v["legacySource"] = if q["legacy_metadata"].is_null() {
+        Value::Null
+    } else {
+        json!(true)
+    };
+    if q["legacy_metadata"].is_null() {
+        v["qpPdfPage"] = q["qp_pages"][0].clone();
+        v["msPdfPage"] = q["ms_pages"][0].clone();
+    }
+    if let Some(component) = text(q, "paper_type").strip_prefix("paper") {
+        v["paperType"] = json!(format!("Paper {component}"));
+    }
     v
+}
+pub fn variant_family(q: &Value) -> Option<String> {
+    q["variant_dedup_key"]
+        .as_str()
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
 }
 fn key(q: &Value) -> String {
     format!("{}::{}", text(q, "paperId"), text(q, "questionRef"))
@@ -72,35 +103,50 @@ fn key(q: &Value) -> String {
 fn section(reference: &str) -> String {
     reference.split('.').take(2).collect::<Vec<_>>().join(".")
 }
-fn answer_section(q: &Value) -> String {
-    if q["year"].as_i64().unwrap_or(0) < 2023 || text(q, "paperType") != "Paper 2" {
+fn answer_section(q: &Value, rule: &Value) -> String {
+    if q["year"].as_u64().unwrap_or(0) < rule["sectionFromYear"].as_u64().unwrap_or(0) {
         return String::new();
     }
-    match text(q, "questionRef").split('(').next().unwrap_or("") {
-        "1" => "A",
-        "2" | "3" => "B",
-        "4" | "5" => "C",
-        _ => "",
-    }
-    .into()
+    rule["sectionByQuestion"][text(q, "questionRef").split('(').next().unwrap_or("")]
+        .as_str()
+        .unwrap_or("")
+        .into()
 }
-fn complete(c: &Candidate) -> bool {
-    if c.marks != 20 {
+fn complete(c: &Candidate, rule: &Value) -> bool {
+    let spec = &rule["memberRules"][&c.section];
+    if spec["marks"].as_u64() != Some(c.marks as u64) {
         return false;
     }
-    if c.section == "A" {
-        c.members.len() > 2
-    } else {
-        c.members.len() == 2
-            && c.members
-                .iter()
-                .any(|q| text(q, "questionRef").ends_with("(a)") && number(q, "marksTotal") == 8.0)
-            && c.members
-                .iter()
-                .any(|q| text(q, "questionRef").ends_with("(b)") && number(q, "marksTotal") == 12.0)
+    let parts: Vec<_> = c
+        .members
+        .iter()
+        .flat_map(|m| {
+            if let Some(parts) = m["subparts"].as_array().filter(|parts| !parts.is_empty()) {
+                parts
+                    .iter()
+                    .map(|p| (text(p, "ref"), p["marks"].as_f64()))
+                    .collect::<Vec<_>>()
+            } else {
+                vec![(text(m, "questionRef"), m["marksTotal"].as_f64())]
+            }
+        })
+        .collect();
+    if let Some(expected) = spec["requiredParts"].as_object() {
+        return parts.len() == expected.len()
+            && expected.iter().all(|(suffix, marks)| {
+                parts.iter().any(|(reference, value)| {
+                    reference.ends_with(suffix) && *value == marks.as_f64()
+                })
+            });
     }
+    parts.len() >= spec["minMembers"].as_u64().unwrap_or(1) as usize
 }
 pub fn revise(plan: &mut Value) {
+    let pack = packs::get(plan["filters"]["subject"].as_str().unwrap_or(""));
+    let rule = pack
+        .as_ref()
+        .map(|p| &p.rules[plan["paperType"].as_str().unwrap_or("")])
+        .unwrap_or(&Value::Null);
     let items = plan["questions"].as_array().unwrap();
     let printed: f64 = items
         .iter()
@@ -120,10 +166,11 @@ pub fn revise(plan: &mut Value) {
                     row: row.clone(),
                     members,
                     marks: number(row, "marksTotal") as usize,
-                    section: answer_section(row),
+                    section: answer_section(row, rule),
                     keys: HashSet::new(),
+                    family: None,
                 };
-                candidate.section == id && complete(&candidate)
+                candidate.section == id && complete(&candidate, rule)
             })
             .count()
     };
@@ -143,6 +190,12 @@ pub fn revise(plan: &mut Value) {
             || sections.iter().all(|s| {
                 complete_in(text(s, "id")) == s["questionCount"].as_u64().unwrap() as usize
             }));
+    let (locked_count, locked_marks) = items
+        .iter()
+        .filter(|item| item["locked"] == true)
+        .fold((0, 0.0), |(count, marks), item| {
+            (count + 1, marks + number(&item["question"], "marksTotal"))
+        });
     let count = items.len();
     let selected: Vec<_> = items
         .iter()
@@ -156,6 +209,9 @@ pub fn revise(plan: &mut Value) {
     plan["actualMarks"] = json!(actual);
     plan["printedMarks"] = json!(printed);
     plan["actualQuestions"] = json!(count);
+    plan["lockedQuestions"] = json!(locked_count);
+    plan["lockedMarks"] = json!(locked_marks);
+
     plan["exactTarget"] = json!(exact);
     if let Some(bs) = plan["buckets"].as_array_mut() {
         for b in bs {
@@ -197,6 +253,22 @@ fn select(candidates: &[Candidate], buckets: &[Bucket], target: usize) -> Vec<(u
             })
             .then_with(|| natural(&key(&candidates[a].row), &key(&candidates[b].row)))
     });
+    // Treat each variant family as one multiple-choice group. Alternatives are evaluated
+    // against the previous reachable states, never against each other.
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    let mut family_indices = HashMap::new();
+    for ci in ranked {
+        let position = if let Some(family) = &candidates[ci].family {
+            *family_indices.entry(family).or_insert_with(|| {
+                groups.push(Vec::new());
+                groups.len() - 1
+            })
+        } else {
+            groups.push(Vec::new());
+            groups.len() - 1
+        };
+        groups[position].push(ci);
+    }
     let mut reachable: Vec<Vec<Arc<Node>>> = vec![Vec::new(); target + 1];
     reachable[0].push(Arc::new(Node {
         allocation: vec![0; buckets.len()],
@@ -204,66 +276,69 @@ fn select(candidates: &[Candidate], buckets: &[Bucket], target: usize) -> Vec<(u
         previous: None,
         chosen: None,
     }));
-    for ci in ranked {
-        let c = &candidates[ci];
-        let m = c.marks;
-        if m == 0 || m > target {
-            continue;
-        }
-        let matching: Vec<_> = buckets
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| c.keys.contains(&b.key))
-            .map(|(i, _)| i)
-            .collect();
-        let matching = if matching.is_empty() {
-            (0..buckets.len()).collect()
-        } else {
-            matching
-        };
-        if matching.is_empty() {
-            continue;
-        }
-        for total in (0..=target - m).rev() {
-            if reachable[total].is_empty() {
+    for group in groups {
+        let previous_group = (group.len() > 1).then(|| reachable.clone());
+        for ci in group {
+            let c = &candidates[ci];
+            let m = c.marks;
+            if m == 0 || m > target {
                 continue;
             }
-            let next = total + m;
-            let previous = reachable[total].clone();
-            let mut options = reachable[next].clone();
-            let mut seen: HashSet<Vec<usize>> =
-                options.iter().map(|n| n.allocation.clone()).collect();
-            for state in previous {
-                let mut choices = matching.clone();
-                choices.sort_by(|&a, &b| {
-                    let a_def = buckets[a].target_marks as i64 - state.allocation[a] as i64;
-                    let b_def = buckets[b].target_marks as i64 - state.allocation[b] as i64;
-                    b_def
-                        .cmp(&a_def)
-                        .then_with(|| natural(&buckets[a].key, &buckets[b].key))
-                });
-                let bi = choices[0];
-                let mut allocation = state.allocation.clone();
-                allocation[bi] += m;
-                if !seen.insert(allocation.clone()) {
+            let matching: Vec<_> = buckets
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| c.keys.contains(&b.key))
+                .map(|(i, _)| i)
+                .collect();
+            let matching = if matching.is_empty() {
+                (0..buckets.len()).collect()
+            } else {
+                matching
+            };
+            if matching.is_empty() {
+                continue;
+            }
+            for total in (0..=target - m).rev() {
+                let previous = previous_group.as_ref().unwrap_or(&reachable)[total].clone();
+                if previous.is_empty() {
                     continue;
                 }
-                let deficit = state.deficit
-                    - m.min(
-                        buckets[bi]
-                            .target_marks
-                            .saturating_sub(state.allocation[bi]),
-                    );
-                options.push(Arc::new(Node {
-                    allocation,
-                    deficit,
-                    previous: Some(state),
-                    chosen: Some((ci, bi)),
-                }));
+                let next = total + m;
+                let mut options = reachable[next].clone();
+                let mut seen: HashSet<Vec<usize>> =
+                    options.iter().map(|n| n.allocation.clone()).collect();
+                for state in previous {
+                    let mut choices = matching.clone();
+                    choices.sort_by(|&a, &b| {
+                        let a_def = buckets[a].target_marks as i64 - state.allocation[a] as i64;
+                        let b_def = buckets[b].target_marks as i64 - state.allocation[b] as i64;
+                        b_def
+                            .cmp(&a_def)
+                            .then_with(|| natural(&buckets[a].key, &buckets[b].key))
+                    });
+                    let bi = choices[0];
+                    let mut allocation = state.allocation.clone();
+                    allocation[bi] += m;
+                    if !seen.insert(allocation.clone()) {
+                        continue;
+                    }
+                    let deficit = state.deficit
+                        - m.min(
+                            buckets[bi]
+                                .target_marks
+                                .saturating_sub(state.allocation[bi]),
+                        );
+                    options.push(Arc::new(Node {
+                        allocation,
+                        deficit,
+                        previous: Some(state),
+                        chosen: Some((ci, bi)),
+                    }));
+                }
+                options.sort_by_key(|s| s.deficit);
+                options.truncate(8);
+                reachable[next] = options;
             }
-            options.sort_by_key(|s| s.deficit);
-            options.truncate(8);
-            reachable[next] = options;
         }
         if reachable[target].first().is_some_and(|s| s.deficit == 0) {
             break;
@@ -286,8 +361,18 @@ fn flag(input: &Value, key: &str) -> bool {
 }
 pub fn manual(qs: &[Value], subject: &str, title: &str) -> Result<Value, ApiError> {
     let paper = qs.first().map(|q| text(q, "paper_type")).unwrap_or("");
-    if !["paper1", "paper2", "paper3"].contains(&paper) {
+    if packs::get(subject).is_none_or(|p| p.rules[paper].is_null()) {
         return Err(bad("所选题目尚未具有可靠的卷别映射"));
+    }
+    let mut families = HashSet::new();
+    if qs
+        .iter()
+        .filter_map(variant_family)
+        .any(|key| !families.insert(key))
+    {
+        return Err(bad(
+            "试卷篮包含同一变体组。请在智能组卷中调整题目或变体防撞开关。",
+        ));
     }
     let members: Vec<_> = qs.iter().map(row).collect();
     let marks = members
@@ -311,20 +396,11 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
             return Err(bad("年份必须是整数"));
         }
     }
-    let subject = input["subject"].as_str().unwrap_or("9702");
-    if !["9702", "9708"].contains(&subject) {
-        return Err(bad("学科无效"));
-    }
+    let default_subject = packs::default_code();
+    let subject = input["subject"].as_str().unwrap_or(&default_subject);
+    let pack = packs::get(subject).ok_or_else(|| bad("学科包未安装"))?;
     let paper = input["paperType"].as_str().unwrap_or("paper1");
-    let subjects: Value =
-        serde_json::from_str(include_str!("../assets/subjects.json")).map_err(internal)?;
-    let rules = &subjects["subjects"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|v| v["id"] == subject)
-        .unwrap()["paperRules"];
-    let rule = &rules[paper];
+    let rule = &pack.rules[paper];
     if rule.is_null() {
         return Err(bad("当前学科不支持这个卷别"));
     }
@@ -332,11 +408,78 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
     if !["assignment", "paper"].contains(&mode) {
         return Err(bad("组卷方式无效"));
     }
-    let basis = input["basis"].as_str().unwrap_or("subchapter");
+    let selected_tags = input["syllabusTagIds"]
+        .as_array()
+        .map(|v| {
+            v.iter()
+                .map(|t| {
+                    t.as_str()
+                        .ok_or_else(|| bad("考纲选择必须使用有效的考点编号"))
+                })
+                .collect::<Result<Vec<_>, ApiError>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+    if selected_tags.len() > 1500
+        || selected_tags
+            .iter()
+            .any(|id| pack.syllabus["points"][*id].is_null())
+        || selected_tags.iter().collect::<HashSet<_>>().len() != selected_tags.len()
+        || (!input["syllabusTagIds"].is_null() && !input["syllabusTagIds"].is_array())
+    {
+        return Err(bad("考纲选择包含重复或不存在的考点"));
+    }
+    let prevent_variants = input["preventVariants"] != false;
+    if !input["preventVariants"].is_null() && !input["preventVariants"].is_boolean() {
+        return Err(bad("变体防撞开关无效"));
+    }
+    let weight_mode = input["weightMode"].as_str().unwrap_or("frequency");
+    if !["frequency", "equal", "manual"].contains(&weight_mode) {
+        return Err(bad("未知的考点权重模式"));
+    }
+    let manual_weights = input["syllabusWeights"].as_object();
+    if weight_mode == "manual" && !selected_tags.is_empty() {
+        let valid = manual_weights.is_some_and(|ws| {
+            ws.len() == selected_tags.len()
+                && selected_tags.iter().all(|id| {
+                    ws.get(*id)
+                        .and_then(Value::as_f64)
+                        .is_some_and(|w| w.is_finite() && w > 0.0 && w <= 100.0)
+                })
+        });
+        if !valid {
+            return Err(bad("每个所选考点都需要 0–100 之间的正权重"));
+        }
+    }
+    let locked_ids = input["lockedQuestionIds"]
+        .as_array()
+        .map(|v| {
+            v.iter()
+                .map(|q| {
+                    q.as_str()
+                        .filter(|s| !s.is_empty() && s.len() <= 250)
+                        .ok_or_else(|| bad("必考题标识无效"))
+                })
+                .collect::<Result<Vec<_>, ApiError>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
+    if locked_ids.len() > 200
+        || locked_ids.iter().collect::<HashSet<_>>().len() != locked_ids.len()
+        || (!input["lockedQuestionIds"].is_null() && !input["lockedQuestionIds"].is_array())
+    {
+        return Err(bad("锁定题最多 200 道，且不可重复"));
+    }
+    let selected_tags_set: HashSet<_> = selected_tags.iter().copied().collect();
+    let basis = if selected_tags.is_empty() {
+        input["basis"].as_str().unwrap_or("subchapter")
+    } else {
+        "knowledgePoint"
+    };
     if !["subchapter", "knowledgePoint"].contains(&basis) {
         return Err(bad("比例依据无效"));
     }
-    let fixed = mode == "paper" && paper != "paper1";
+    let fixed = mode == "paper" && rule["formatType"] != "mcq_omr";
     let target = if fixed || input["targetMarks"].is_null() {
         rule["targetMarks"].as_u64().unwrap_or(30)
     } else {
@@ -347,19 +490,11 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
     if !(1..=300).contains(&target) {
         return Err(bad("每次组卷的目标分值需在 1–300 之间"));
     }
-    let answer_sections = if subject == "9708" && mode == "paper" && paper.starts_with("paper2") {
-        let sections = rules[if paper == "paper2essay" {
-            "paper2essay"
-        } else {
-            "paper2"
-        }]["answerSections"]
+    let answer_sections = if mode == "paper" {
+        rule["answerSections"]
             .as_array()
-            .unwrap();
-        sections
-            .iter()
-            .filter(|s| paper != "paper2dr" || s["id"] == "A")
             .cloned()
-            .collect::<Vec<_>>()
+            .unwrap_or_default()
     } else {
         vec![]
     };
@@ -384,15 +519,18 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
         ),
         (
             "excludeReview".into(),
-            (!flag(input, "includeReview")).to_string(),
+            (rule["teacherDefaults"] != false && !flag(input, "includeReview")).to_string(),
         ),
         (
             "excludeLowConfidence".into(),
             (!flag(input, "includeLowConfidence")).to_string(),
         ),
-        ("strictPaperSyllabus".into(), "true".into()),
+        (
+            "strictPaperSyllabus".into(),
+            (rule["teacherDefaults"] != false).to_string(),
+        ),
     ]);
-    if !flag(input, "includeSpecimen") {
+    if !flag(input, "includeSpecimen") && rule["teacherDefaults"] != false {
         filters.insert("sourceType".into(), "past_paper".into());
     }
     for k in ["keyword", "knowledgePointText"] {
@@ -400,11 +538,52 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
             filters.insert(k.into(), s.trim().into());
         }
     }
-    let all = all_questions(app)?;
-    let matches = bank::selected(all.clone(), &filters)?;
-    if matches.is_empty() {
+    let matches = indexed::selected(app, &filters)?;
+    let locked: Vec<_> = locked_ids
+        .iter()
+        .map(|id| get_question(app, id))
+        .collect::<Result<_, _>>()?;
+    let base_paper = rule["basePaper"].as_str().unwrap_or(paper);
+    if locked.iter().any(|q| {
+        q["subject"] != subject
+            || q["paper_type"] != base_paper
+            || q["kind"] == "demo"
+            || !q["marks"]
+                .as_f64()
+                .is_some_and(|m| m.is_finite() && m > 0.0 && m.fract() == 0.0)
+    }) {
+        return Err(bad("必考题必须属于当前学科与卷别，并有核实分值"));
+    }
+    let group_whole = mode == "paper" && rule["wholeQuestion"] != false;
+    let group_key = |q: &Value| {
+        if group_whole {
+            bank::top(q)
+        } else {
+            text(q, "id").to_owned()
+        }
+    };
+    // Multiple basket subparts in one mock-paper group become one locked question group.
+    let mut locked_seen = HashSet::new();
+    let lock_order: Vec<_> = locked
+        .iter()
+        .map(group_key)
+        .filter(|id| locked_seen.insert(id.clone()))
+        .collect();
+    if matches.is_empty() && locked.is_empty() {
         return Err(bad("这个范围内没有满足考纲和复核条件的题目，请调整筛选"));
     }
+    let simple_bucket = |key: &str, label: &str| Bucket {
+        key: key.into(),
+        label: label.into(),
+        topic: String::new(),
+        historical_marks: 0.,
+        historical_questions: 0,
+        historical_share: 0.,
+        requested_share: 0.,
+        target_marks: 0,
+        selected_marks: 0,
+        selected_questions: 0,
+    };
     let mut coverage: BTreeMap<String, (Bucket, HashSet<String>)> = BTreeMap::new();
     for q in &matches {
         for tag in bank::tags(q) {
@@ -440,6 +619,16 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
             entry.0.historical_marks += number(tag, "weighted_marks_for_tag");
             entry.1.insert(text(q, "id").into());
         }
+    }
+    for id in &selected_tags {
+        let pt = &pack.syllabus["points"][*id];
+        let label = pt["cn"]
+            .as_str()
+            .or_else(|| pt["en"].as_str())
+            .unwrap_or(id);
+        coverage
+            .entry((*id).into())
+            .or_insert_with(|| (simple_bucket(id, label), HashSet::new()));
     }
     let grand: f64 = coverage.values().map(|(b, _)| b.historical_marks).sum();
     let mut available: Vec<Bucket> = coverage
@@ -495,9 +684,13 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
         }
         ratios.insert(k.to_owned(), share);
     }
+    let explicit_weights = !selected_tags.is_empty() || !sections.is_empty() || !ratios.is_empty();
     let mut buckets: Vec<_> = available
         .into_iter()
         .filter(|b| {
+            if !selected_tags.is_empty() {
+                return selected_tags_set.contains(b.key.as_str());
+            }
             sections.is_empty()
                 || sections.iter().any(|s| {
                     section(b.topic.split_whitespace().next().unwrap_or("")) == *s
@@ -512,15 +705,27 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
                 || ratios.contains_key(&section(b.topic.split_whitespace().next().unwrap_or("")))
         })
         .map(|mut b| {
-            b.requested_share = ratios
-                .get(&b.key)
-                .or_else(|| ratios.get(&section(b.topic.split_whitespace().next().unwrap_or(""))))
-                .copied()
-                .unwrap_or(0.0);
+            b.requested_share = match weight_mode {
+                "equal" => 1.,
+                "manual" if !selected_tags.is_empty() => {
+                    manual_weights.unwrap()[&b.key].as_f64().unwrap()
+                }
+                _ => ratios
+                    .get(&b.key)
+                    .or_else(|| {
+                        ratios.get(&section(b.topic.split_whitespace().next().unwrap_or("")))
+                    })
+                    .copied()
+                    .unwrap_or(0.0),
+            };
             b
         })
-        .filter(|b| b.historical_marks > 0.0 || b.requested_share > 0.0)
         .collect();
+    if !explicit_weights && buckets.is_empty() {
+        let mut bucket = simple_bucket("unclassified", "未标考纲");
+        bucket.requested_share = 1.;
+        buckets.push(bucket);
+    }
     if buckets.is_empty() {
         return Err(bad("所选章节没有可用题目，请检查考纲编号和筛选范围"));
     }
@@ -538,14 +743,20 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
     let ratio_total: f64 = buckets.iter().map(|b| b.requested_share).sum();
     let history_total: f64 = buckets.iter().map(|b| b.historical_marks).sum();
     let mut remainders = Vec::new();
+    let mut share_remainders = Vec::new();
+    let count = buckets.len();
     for (i, b) in buckets.iter_mut().enumerate() {
         let share = if ratio_total > 0.0 {
             b.requested_share / ratio_total
+        } else if history_total > 0.0 {
+            b.historical_marks / history_total
         } else {
-            b.historical_marks / history_total.max(1.0)
+            1. / count as f64
         };
         let exact = share * printed_target as f64;
-        b.requested_share = (share * 10000.0).round() / 100.0;
+        let basis_points = share * 10000.0;
+        b.requested_share = basis_points.floor() / 100.0;
+        share_remainders.push((i, basis_points.fract(), b.key.clone()));
         b.target_marks = exact.floor() as usize;
         remainders.push((i, exact - exact.floor(), b.key.clone()));
     }
@@ -554,33 +765,87 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
     for (i, _, _) in remainders.into_iter().take(remaining) {
         buckets[i].target_marks += 1;
     }
+    share_remainders.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| natural(&a.2, &b.2)));
+    let remaining = 10_000usize.saturating_sub(
+        buckets
+            .iter()
+            .map(|b| (b.requested_share * 100.).round() as usize)
+            .sum(),
+    );
+    for (i, _, _) in share_remainders.into_iter().take(remaining) {
+        buckets[i].requested_share = ((buckets[i].requested_share * 100.).round() + 1.) / 100.;
+    }
+    let other_bucket =
+        if !locked.is_empty() || (!explicit_weights && buckets[0].key != "unclassified") {
+            buckets.push(simple_bucket("outside", "未标考纲／锁定范围外"));
+            Some(buckets.len() - 1)
+        } else {
+            None
+        };
     let match_ids: HashSet<_> = matches.iter().map(|q| text(q, "id").to_owned()).collect();
     let mut eligible_filters = filters.clone();
     eligible_filters.remove("keyword");
     eligible_filters.remove("knowledgePointText");
-    let eligible_ids: HashSet<_> = bank::selected(all.clone(), &eligible_filters)?
-        .iter()
-        .map(|q| text(q, "id").to_owned())
-        .collect();
+    let eligible_ids = indexed::ids(app, &eligible_filters)?;
+    let all = if !group_whole {
+        let mut all = matches.clone();
+        all.extend(
+            locked
+                .iter()
+                .filter(|q| !match_ids.contains(text(q, "id")))
+                .cloned(),
+        );
+        all
+    } else {
+        let groups: std::collections::BTreeSet<_> = matches
+            .iter()
+            .chain(locked.iter())
+            .map(|q| {
+                (
+                    text(q, "source"),
+                    text(q, "question_no").split('(').next().unwrap_or(""),
+                )
+            })
+            .collect();
+        indexed::whole_groups(app, subject, &json!(groups))?
+    };
     let mut grouped: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
     for q in &all {
-        if q["subject"] != subject {
-            continue;
+        if q["subject"] == subject && q["paper_type"] == base_paper {
+            grouped.entry(group_key(q)).or_default().push(q);
         }
-        let k = if mode == "assignment" || paper == "paper1" {
-            text(q, "id").to_owned()
-        } else {
-            bank::top(q)
-        };
-        grouped.entry(k).or_default().push(q);
     }
     let mut candidates = Vec::new();
     let mut omitted = 0;
     let mut stimulus_cache = HashMap::new();
-    for group in grouped.values_mut() {
-        if !group.iter().any(|q| match_ids.contains(text(q, "id")))
-            || !group.iter().all(|q| eligible_ids.contains(text(q, "id")))
+    let mut locked_indices = HashMap::new();
+    for (group_id, group) in grouped.iter_mut() {
+        let is_locked = locked_seen.contains(group_id);
+        if !is_locked
+            && (!group.iter().any(|q| match_ids.contains(text(q, "id")))
+                || !group.iter().all(|q| eligible_ids.contains(text(q, "id"))))
         {
+            continue;
+        }
+        if group.iter().any(|q| {
+            let has_mapping = ["qp_file_id", "ms_file_id"].iter().all(|key| {
+                q[*key]
+                    .as_str()
+                    .and_then(|v| uuid::Uuid::parse_str(v).ok())
+                    .is_some()
+            }) && ["qp_pages", "ms_pages"]
+                .iter()
+                .all(|key| q[*key].as_array().is_some_and(|v| !v.is_empty()));
+            !has_mapping
+                || (q["legacy_metadata"].is_null()
+                    && !matches!(
+                        q["status"].as_str(),
+                        Some("reviewed" | "agent_verified" | "unclassified")
+                    ))
+        }) {
+            if is_locked {
+                return Err(bad("必考题缺少可导出的原卷与评分标准映射"));
+            }
             continue;
         }
         group.sort_by(|a, b| {
@@ -592,6 +857,12 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
             .iter()
             .map(|m| number(m, "marksTotal").round() as usize)
             .sum();
+        if marks == 0 || marks > 300 {
+            if is_locked {
+                return Err(bad("必考题的整题分值超出组卷范围"));
+            }
+            continue;
+        }
         let mut row = members[0].clone();
         row["marksTotal"] = json!(marks);
         let mut keys = HashSet::new();
@@ -605,23 +876,41 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
             }
         }
         if !buckets.iter().any(|b| keys.contains(&b.key)) {
-            continue;
+            if !explicit_weights && buckets[0].key == "unclassified" {
+                keys.insert("unclassified".into());
+            } else if is_locked || (!explicit_weights && keys.is_empty()) {
+                keys.insert(buckets[other_bucket.unwrap()].key.clone());
+            } else {
+                continue;
+            }
         }
+        let family = prevent_variants
+            .then(|| group.iter().find_map(|q| variant_family(q)))
+            .flatten();
         let c = Candidate {
-            section: answer_section(&row),
+            section: answer_section(&row, rule),
             row,
             members,
             keys,
             marks,
+            family,
         };
         if !answer_sections.is_empty()
-            && (!complete(&c) || !answer_sections.iter().any(|s| s["id"] == c.section))
+            && (!complete(&c, rule) || !answer_sections.iter().any(|s| s["id"] == c.section))
         {
+            if is_locked {
+                return Err(bad("必考题不满足模拟试卷的完整选答题组规则"));
+            }
             continue;
         }
         if c.section == "A" && answer_sections.iter().any(|s| s["id"] == "A") {
             let id = text(group[0], "qp_file_id");
-            let valid = if let Some(&valid) = stimulus_cache.get(id) {
+            let verified_regions = group[0]["qp_regions"]
+                .as_array()
+                .is_some_and(|v| !v.is_empty());
+            let valid = if verified_regions {
+                true
+            } else if let Some(&valid) = stimulus_cache.get(id) {
                 valid
             } else {
                 let valid = pdf_engine::stimulus_available(app, id).await?;
@@ -629,33 +918,93 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
                 valid
             };
             if !valid {
+                if is_locked {
+                    return Err(bad("必考题的原题背景材料无法核对"));
+                }
                 omitted += 1;
                 continue;
             }
         }
+        if is_locked {
+            locked_indices.insert(group_id.as_str(), candidates.len());
+        }
         candidates.push(c);
     }
     let mut chosen = Vec::new();
+    let mut remaining_buckets = buckets.clone();
+    let mut used_families = HashSet::new();
+    let mut locked_set = HashSet::new();
+    for id in lock_order {
+        let &ci = locked_indices
+            .get(id.as_str())
+            .ok_or_else(|| bad("有必考题无法组成完整题组"))?;
+        let c = &candidates[ci];
+        if c.family
+            .as_ref()
+            .is_some_and(|family| !used_families.insert(family.clone()))
+        {
+            return Err(bad("必考题属于同一变体组。请移除其中一题或关闭变体防撞。"));
+        }
+        let bi = remaining_buckets
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| c.keys.contains(&b.key))
+            .max_by_key(|(_, b)| b.target_marks)
+            .map(|(bi, _)| bi)
+            .ok_or_else(|| bad("无法分配必考题"))?;
+        remaining_buckets[bi].target_marks =
+            remaining_buckets[bi].target_marks.saturating_sub(c.marks);
+        locked_set.insert(ci);
+        chosen.push((ci, bi));
+    }
+    let mut fill = |section: Option<&str>, section_target: usize| -> Result<(), ApiError> {
+        let locked_marks: usize = chosen
+            .iter()
+            .filter(|(i, _)| section.is_none_or(|s| s == candidates[*i].section))
+            .map(|(i, _)| candidates[*i].marks)
+            .sum();
+        let deficit = section_target
+            .checked_sub(locked_marks)
+            .ok_or_else(|| bad("必考题分值超过当前目标或分区限额"))?;
+        if deficit == 0 {
+            return Ok(());
+        }
+        let pool: Vec<_> = candidates
+            .iter()
+            .enumerate()
+            .filter(|(i, c)| {
+                !locked_set.contains(i)
+                    && section.is_none_or(|s| s == c.section)
+                    && c.family.as_ref().is_none_or(|f| !used_families.contains(f))
+            })
+            .map(|(i, c)| (i, c.clone()))
+            .collect();
+        for (ci, bi) in select(
+            &pool.iter().map(|(_, c)| c.clone()).collect::<Vec<_>>(),
+            &remaining_buckets,
+            deficit,
+        ) {
+            let (i, c) = &pool[ci];
+            if let Some(family) = &c.family {
+                used_families.insert(family.clone());
+            }
+            remaining_buckets[bi].target_marks =
+                remaining_buckets[bi].target_marks.saturating_sub(c.marks);
+            chosen.push((*i, bi));
+        }
+        Ok(())
+    };
     if answer_sections.is_empty() {
-        chosen = select(&candidates, &buckets, target);
+        fill(None, target)?;
     } else {
         for s in &answer_sections {
-            let pool: Vec<_> = candidates
-                .iter()
-                .enumerate()
-                .filter(|(_, c)| s["id"] == c.section)
-                .map(|(i, c)| (i, c.clone()))
-                .collect();
-            let selected = select(
-                &pool.iter().map(|(_, c)| c.clone()).collect::<Vec<_>>(),
-                &buckets,
+            fill(
+                s["id"].as_str(),
                 s["questionCount"].as_u64().unwrap() as usize
                     * s["marksPerQuestion"].as_u64().unwrap() as usize,
-            );
-            for (ci, bi) in selected {
-                chosen.push((pool[ci].0, bi));
-            }
+            )?;
         }
+        chosen.sort_by(|(a, _), (b, _)| candidates[*a].section.cmp(&candidates[*b].section));
     }
     if chosen.is_empty() {
         return Err(bad("没有完整且分值合适的题目，请扩大年份或调整章节"));
@@ -674,6 +1023,9 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
                 !selected_indices.contains(i)
                     && r.marks == c.marks
                     && r.keys.contains(&b.key)
+                    && r.family.as_ref().is_none_or(|family| {
+                        c.family.as_ref() == Some(family) || !used_families.contains(family)
+                    })
                     && (answer_sections.is_empty() || r.section == c.section)
             })
             .take(4)
@@ -683,7 +1035,7 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
                 row
             })
             .collect();
-        questions.push(json!({"key":key(&c.row),"bucketKey":b.key,"bucketLabel":b.label,"question":c.row,"members":c.members,"replacementCandidates":replacements}));
+        questions.push(json!({"key":key(&c.row),"bucketKey":b.key,"bucketLabel":b.label,"question":c.row,"members":c.members,"locked":locked_set.contains(&ci),"section":c.section,"replacementCandidates":replacements}));
     }
     let printed: usize = chosen.iter().map(|(ci, _)| candidates[*ci].marks).sum();
     let actual: usize = if answer_sections.is_empty() {
@@ -735,11 +1087,7 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
         .unwrap_or_else(|| {
             format!(
                 "{} · {} · {}",
-                if subject == "9702" {
-                    "Physics 9702"
-                } else {
-                    "Economics 9708"
-                },
+                pack.manifest["name"].as_str().unwrap_or(subject),
                 rule["label"].as_str().unwrap_or(paper),
                 if mode == "paper" {
                     "Mock paper"
@@ -756,8 +1104,8 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
     ] {
         base_filters.remove(k);
     }
-    let before = bank::selected(all, &base_filters)?;
-    let excluded = json!({"totalBeforeTeacherDefaults":before.len(),"totalAfterTeacherDefaults":matches.len(),"excludedTotal":before.len().saturating_sub(matches.len()),"lowConfidence":before.iter().filter(|q|q["legacy_metadata"]["question"]["confidence"]=="low").count(),"needsReview":before.iter().filter(|q|q["legacy_metadata"]["question"]["needs_review"]==1).count(),"paperSyllabusMismatch":before.iter().filter(|q|{let max=if subject=="9702"{11}else{6};let ts:Vec<_>=bank::tags(q).collect();ts.is_empty()||ts.iter().any(|t|!(1..=max).contains(&text(t,"syllabus_ref").split('.').next().unwrap_or("").parse::<i64>().unwrap_or(0)))}).count()});
+    let before = indexed::selected(app, &base_filters)?;
+    let excluded = json!({"totalBeforeTeacherDefaults":before.len(),"totalAfterTeacherDefaults":matches.len(),"excludedTotal":before.len().saturating_sub(matches.len()),"lowConfidence":before.iter().filter(|q|q["legacy_metadata"]["question"]["confidence"]=="low").count(),"needsReview":before.iter().filter(|q|q["legacy_metadata"]["question"]["needs_review"]==1).count(),"paperSyllabusMismatch":before.iter().filter(|q|{let max=pack.syllabus["chapters"].as_object().into_iter().flatten().filter_map(|(k,_)|k.parse::<i64>().ok()).max().unwrap_or(0);let ts:Vec<_>=bank::tags(q).collect();ts.is_empty()||ts.iter().any(|t|!(1..=max).contains(&text(t,"syllabus_ref").split('.').next().unwrap_or("").parse::<i64>().unwrap_or(0)))}).count()});
     let mut json_filters = json!({"subject":subject});
     for (k, v) in &filters {
         json_filters[k] = if [
@@ -773,7 +1121,7 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
         };
     }
     Ok(
-        json!({"title":title,"mode":mode,"paperType":paper,"basis":basis,"targetMarks":target,"actualMarks":actual,"printedMarks":printed,"actualQuestions":questions.len(),"exactTarget":exact,"answerSections":answer_sections,"filters":json_filters,"buckets":buckets,"questions":questions,"warnings":warnings,"shortageAdjustments":shortages,"excludedSummary":excluded,"selectionEngine":"rust"}),
+        json!({"title":title,"mode":mode,"paperType":paper,"basis":basis,"preventVariants":prevent_variants,"lockedQuestions":locked_set.len(),"lockedMarks":locked_set.iter().map(|i|candidates[*i].marks).sum::<usize>(),"sourcePagePlan":chosen.iter().any(|(i,_)| candidates[*i].members.iter().any(|m| m["legacySource"].is_null() && m["qp_regions"].is_null())),"targetMarks":target,"actualMarks":actual,"printedMarks":printed,"actualQuestions":questions.len(),"exactTarget":exact,"answerSections":answer_sections,"filters":json_filters,"buckets":buckets,"questions":questions,"warnings":warnings,"shortageAdjustments":shortages,"excludedSummary":excluded,"selectionEngine":"rust"}),
     )
 }
 #[cfg(test)]
@@ -788,7 +1136,7 @@ mod tests {
             row["marksTotal"] = json!(20);
             json!({"question":row,"members":[a,b],"bucketKey":"x"})
         };
-        let mut plan = json!({"targetMarks":40,"answerSections":[{"id":"B","questionCount":2,"answerCount":1,"marksPerQuestion":20},{"id":"C","questionCount":2,"answerCount":1,"marksPerQuestion":20}],"questions":[question(2),question(3),question(4),question(5)],"buckets":[],"warnings":["原始材料核对说明"]});
+        let mut plan = json!({"filters":{"subject":"9708"},"paperType":"paper2essay","targetMarks":40,"answerSections":[{"id":"B","questionCount":2,"answerCount":1,"marksPerQuestion":20},{"id":"C","questionCount":2,"answerCount":1,"marksPerQuestion":20}],"questions":[question(2),question(3),question(4),question(5)],"buckets":[],"warnings":["原始材料核对说明"]});
         revise(&mut plan);
         assert_eq!(plan["actualMarks"], 40.0);
         assert_eq!(plan["printedMarks"], 80.0);
@@ -800,6 +1148,133 @@ mod tests {
         assert_eq!(plan["exactTarget"], false);
         assert_eq!(plan["warnings"][0], "原始材料核对说明");
     }
+
+    #[tokio::test]
+    async fn locks_basket_rows_and_fills_fifty_marks_without_family_collisions() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Connection::open_in_memory().unwrap();
+        init_db(&db).unwrap();
+        let app = App {
+            db: Arc::new(Mutex::new(db)),
+            data: dir.path().into(),
+            root: dir.path().into(),
+        };
+        let pack = packs::get("9702").unwrap();
+        let points: Vec<_> = pack.syllabus["points"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .take(3)
+            .collect();
+        let file = uuid::Uuid::new_v4().to_string();
+        let mut ids = vec![];
+        for (i, (tag, pos, marks, family, year)) in [
+            (0, 1, 10, "a", 2019), // explicit locks may be outside the automatic year range
+            (1, 2, 10, "b", 2025),
+            (1, 3, 10, "b", 2025), // alternate variant of the second locked question
+            (2, 4, 20, "c", 2026),
+            (0, 5, 10, "d", 2026),
+            (1, 6, 10, "e", 2025),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let id = format!("question-{i}");
+            let (tag_id, info) = points[tag];
+            let q = json!({
+                "id":id,"subject":"9702","paper_type":"paper2","question_no":pos.to_string(),
+                "source":format!("paper-{i}"),"year":year,"marks":marks,"kind":"real","status":"reviewed",
+                "qp_file_id":file,"ms_file_id":file,"qp_pages":[1],"ms_pages":[1],
+                "variant_dedup_key":family,
+                "legacy_metadata":{"paper":{"source_type":"past_paper"},
+                  "question":{"confidence":"high","needs_review":0,"qp_pdf_page":1,"ms_pdf_page":1},
+                  "tags":[{"tag_id":tag_id,"tag_role":"primary","syllabus_ref":info["syllabusRef"],"weighted_marks_for_tag":marks}]}
+            });
+            app.db
+                .lock()
+                .unwrap()
+                .execute(
+                    "INSERT INTO questions(id,subject,data) VALUES(?1,'9702',?2)",
+                    params![&id, q.to_string()],
+                )
+                .unwrap();
+            ids.push(id);
+        }
+        let picked = points
+            .iter()
+            .map(|(id, _)| id.to_string())
+            .collect::<Vec<_>>();
+        let mut input = json!({"subject":"9702","paperType":"paper2","targetMarks":50,"yearFrom":2023,
+          "yearTo":2026,"syllabusTagIds":picked,"weightMode":"manual","syllabusWeights":{picked[0].clone():40,picked[1].clone():20,picked[2].clone():40},
+          "lockedQuestionIds":[ids[0],ids[1]]});
+        let result = generate(&app, &input).await.unwrap();
+        assert_eq!(result["actualMarks"], 50);
+        assert_eq!(result["exactTarget"], true);
+        assert_eq!(result["lockedMarks"], 20);
+        assert_eq!(result["questions"][0]["question"]["id"], ids[0]);
+        assert_eq!(result["questions"][1]["question"]["id"], ids[1]);
+        let ids_out = result["questions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|q| q["question"]["id"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert!(!ids_out.contains(&ids[2].as_str()));
+        assert_eq!(
+            result["buckets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|b| number(b, "requestedShare"))
+                .sum::<f64>(),
+            100.
+        );
+        input["lockedQuestionIds"] = json!([ids[1], ids[2]]);
+        assert!(generate(&app, &input).await.unwrap_err().1 .0["error"]
+            .as_str()
+            .unwrap()
+            .contains("同一变体组"));
+        input["preventVariants"] = json!(false);
+        assert_eq!(generate(&app, &input).await.unwrap()["lockedQuestions"], 2);
+    }
+
+    #[test]
+    fn family_solver_can_pick_a_later_alternative_with_different_marks() {
+        let b = Bucket {
+            key: "x".into(),
+            label: "x".into(),
+            topic: "x".into(),
+            historical_marks: 1.,
+            historical_questions: 3,
+            historical_share: 100.,
+            requested_share: 100.,
+            target_marks: 10,
+            selected_marks: 0,
+            selected_questions: 0,
+        };
+        let c = |id: &str, family: &str, marks: usize| Candidate {
+            row: json!({"paperId":id,"questionRef":"1"}),
+            members: vec![],
+            keys: HashSet::from(["x".into()]),
+            marks,
+            section: String::new(),
+            family: Some(family.into()),
+        };
+        let candidates = vec![
+            c("a", "family-1", 4),
+            c("b", "family-1", 6),
+            c("c", "family-2", 4),
+        ];
+        let result = select(&candidates, &[b.clone()], 10);
+        assert_eq!(
+            result.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        let result = select(&candidates[..2], &[b], 10);
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].0, 1);
+    }
+
     #[test]
     fn subset_sum_never_reuses_a_question() {
         let bucket = Bucket {
@@ -820,6 +1295,7 @@ mod tests {
             keys: HashSet::from(["1.1".into()]),
             marks: m,
             section: "".into(),
+            family: None,
         };
         let cs = vec![c(6), c(4), c(3)];
         let result = select(&cs, &[bucket], 10);
