@@ -112,8 +112,8 @@ jobs:
             --target universal-apple-darwin \
             --bundles dmg \
             --config tauri.bundle.conf.json
-          lipo -info target/universal-apple-darwin/release/bundle/macos/1Question.app/Contents/MacOS/onequestion-desktop
-          lipo -info target/universal-apple-darwin/release/bundle/macos/1Question.app/Contents/Resources/runtime/bin/onequestion-core
+          lipo -info target/universal-apple-darwin/release/onequestion-desktop
+          lipo -info runtime/bin/onequestion-core
       - name: Collect macOS artifacts
         shell: bash
         run: |
@@ -132,6 +132,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
+      - name: Preserve LF line endings on Windows checkout
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -147,9 +149,9 @@ jobs:
           workspaces: |
             server -> target
             desktop -> target
-      - name: Cache built PdfCraft CLI for Windows
+      - name: Restore cached PdfCraft CLI for Windows
         id: pdfcraft-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .toolchain/pdfcraft-cli/win
           key: pdfcraft-cli-v0.20.0-windows-x64-v1
@@ -163,6 +165,12 @@ jobs:
           Pop-Location
           New-Item -ItemType Directory -Force -Path .toolchain/pdfcraft-cli/win | Out-Null
           Copy-Item $env:RUNNER_TEMP/pdfcraft-src/target/release/pdfcraft-cli.exe .toolchain/pdfcraft-cli/win/pdfcraft-cli.exe
+      - name: Save PdfCraft CLI cache for Windows
+        if: steps.pdfcraft-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .toolchain/pdfcraft-cli/win
+          key: pdfcraft-cli-v0.20.0-windows-x64-v1
       - name: Verify PdfCraft CLI on Windows
         shell: pwsh
         run: |
