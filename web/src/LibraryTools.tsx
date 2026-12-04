@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowRight, BarChart3, Download, FileStack, Lock } from 'lucide-react';
+import { ArrowRight, Download, Lock } from 'lucide-react';
 import { request, type Question } from './api';
 import {
   ComposerSyllabus,
@@ -507,71 +507,14 @@ export function ComposerView({
     }
   }
 
+  const hasOutput = !!(result || error);
   return (
-    <div className="library-tools page-enter">
+    <div className={'library-tools page-enter ' + (hasOutput ? 'has-result' : 'idle')}>
       <div className="page-heading">
         <div>
-          <div className="eyebrow">1QUESTION · PAPER COMPOSER</div>
           <h1>智能组卷</h1>
-          <p>选考点、留住必考题，再核对打印版的题面和评分标准。</p>
         </div>
-        <FileStack size={30} aria-hidden />
       </div>
-      <details
-        className="compose-form compose-allocation compose-history"
-        open={historyOpen}
-        onToggle={(e) => setHistoryOpen(e.currentTarget.open)}
-      >
-        <summary>历史组卷记录</summary>
-        {historyStatus && (
-          <p role="status" className="quiet">
-            {historyStatus}
-          </p>
-        )}
-        <div className="compose-question-list">
-          {historyRows.map((entry) => (
-            <article className="compose-question-row" key={entry.id}>
-              <strong>{entry.title || entry.id}</strong>
-              <small className="quiet">
-                {[
-                  entry.subject,
-                  entry.paperType,
-                  entry.actualMarks != null && `${entry.actualMarks} 分`,
-                  entry.createdAt && new Date(entry.createdAt).toLocaleString('zh-CN'),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-              <div className="compose-tabs">
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={actionBusy}
-                  onClick={() => void reopen(entry, 'list')}
-                >
-                  打开方案
-                </button>
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={actionBusy}
-                  onClick={() => void reopen(entry, 'copy')}
-                >
-                  复制并编辑
-                </button>
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={actionBusy}
-                  onClick={() => void reopen(entry, 'preview')}
-                >
-                  打印预览
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </details>
       <div className="compose-layout">
         <form
           className="compose-form"
@@ -582,71 +525,74 @@ export function ComposerView({
           }}
         >
           <fieldset className="composer-controls" disabled={actionBusy}>
-            <h2>选题条件</h2>
-            <label>
-              学科
-              <select
-                value={subject}
-                onChange={(e) => {
-                  setSubject(e.target.value);
-                  setPaper(Object.keys(packFor(e.target.value)?.papers || {})[0] || 'paper1');
-                  setPicked([]);
-                  setWeights({});
-                  setTree(null);
-                  clearSelectionResult();
-                }}
-              >
-                {packs.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nameCn} · {p.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              卷别
-              <select
-                value={paper}
-                onChange={(e) => {
-                  setPaper(e.target.value);
-                  setTarget('');
-                  clearSelectionResult();
-                }}
-              >
-                {Object.entries(packFor(subject)?.papers || {}).map(([v, rule]) => (
-                  <option key={v} value={v}>
-                    {rule.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              组卷方式
-              <select
-                value={mode}
-                onChange={(e) => {
-                  setMode(e.target.value);
-                  setTarget(e.target.value === 'paper' ? '' : '10');
-                  clearSelectionResult();
-                }}
-              >
-                <option value="assignment">专题练习 · 按题选取</option>
-                <option value="paper">模拟试卷 · 保留整题与选答规则</option>
-              </select>
-            </label>
-            <label>
-              目标分值
-              <input
-                aria-label="目标分值"
-                type="number"
-                min="1"
-                max="300"
-                placeholder={String(rule?.targetMarks || 30)}
-                disabled={mode === 'paper' && rule?.formatType !== 'mcq_omr'}
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-              />
-            </label>
+            <div className="compose-pair">
+              <label>
+                学科
+                <select
+                  value={subject}
+                  onChange={(e) => {
+                    setSubject(e.target.value);
+                    setPaper(Object.keys(packFor(e.target.value)?.papers || {})[0] || 'paper1');
+                    setPicked([]);
+                    setWeights({});
+                    setTree(null);
+                    clearSelectionResult();
+                  }}
+                >
+                  {packs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nameCn} · {p.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                卷别
+                <select
+                  value={paper}
+                  onChange={(e) => {
+                    setPaper(e.target.value);
+                    setTarget('');
+                    clearSelectionResult();
+                  }}
+                >
+                  {Object.entries(packFor(subject)?.papers || {}).map(([v, rule]) => (
+                    <option key={v} value={v}>
+                      {rule.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="compose-pair">
+              <label>
+                组卷方式
+                <select
+                  value={mode}
+                  onChange={(e) => {
+                    setMode(e.target.value);
+                    setTarget(e.target.value === 'paper' ? '' : '10');
+                    clearSelectionResult();
+                  }}
+                >
+                  <option value="assignment">专题练习</option>
+                  <option value="paper">模拟试卷</option>
+                </select>
+              </label>
+              <label>
+                目标分值
+                <input
+                  aria-label="目标分值"
+                  type="number"
+                  min="1"
+                  max="300"
+                  placeholder={String(rule?.targetMarks || 30)}
+                  disabled={mode === 'paper' && rule?.formatType !== 'mcq_omr'}
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                />
+              </label>
+            </div>
             <div className="compose-years">
               <label>
                 起始年份
@@ -712,9 +658,7 @@ export function ComposerView({
                     <p>模拟试卷会把已选小题扩展为完整题组，最终分值以方案为准。</p>
                   )}
                 </>
-              ) : (
-                <p>当前卷别尚未选题。可到题库挑题加篮，或直接自动组卷。</p>
-              )}
+              ) : null}
               <label className="syllabus-check">
                 <input
                   type="checkbox"
@@ -765,258 +709,308 @@ export function ComposerView({
             </button>
           </fieldset>
         </form>
-        <section className="compose-result">
-          {error && (
-            <div role="alert" className="compose-error error">
-              <h2>组卷失败</h2>
-              <p>{error}</p>
-            </div>
-          )}
-          {result ? (
-            <>
-              <div className="compose-result-top">
-                <span className="eyebrow">YOUR PAPER</span>
-                <h2>{result.title}</h2>
-                <p>
-                  {result.actualQuestions} 题组 · 可作答 {result.actualMarks} 分 · 卷面{' '}
-                  {result.printedMarks} 分
-                </p>
-                {!!result.lockedQuestions && (
+        {hasOutput && (
+          <section className="compose-result">
+            {error && (
+              <div role="alert" className="compose-error error">
+                <h2>组卷失败</h2>
+                <p>{error}</p>
+              </div>
+            )}
+            {result && (
+              <>
+                <div className="compose-result-top">
+                  <h2>{result.title}</h2>
                   <p>
-                    <Lock size={14} /> {result.lockedQuestions} 道必考题 · {result.lockedMarks} 分
+                    {result.actualQuestions} 题组 · 可作答 {result.actualMarks} 分 · 卷面{' '}
+                    {result.printedMarks} 分
                   </p>
-                )}
-              </div>
-              {(basketUnverified || basketStale) && (
-                <div className="compose-basket-notice warning">
-                  <p role="status">
-                    {basketStale
-                      ? '试卷篮已变更。右侧仍是上一版方案，重新生成后才能按最新试卷篮导出。'
-                      : basketError
-                        ? '试卷篮未核对成功。请重试读取后再导出。'
-                        : '正在核对试卷篮，核对完成后才可导出。'}
-                  </p>
-                  {basketStale && (
-                    <button
-                      type="button"
-                      className="secondary"
-                      disabled={actionBusy}
-                      onClick={() => composeForm.current?.requestSubmit()}
-                    >
-                      按最新试卷篮重新生成
-                    </button>
+                  {!!result.lockedQuestions && (
+                    <p>
+                      <Lock size={14} /> {result.lockedQuestions} 道必考题 · {result.lockedMarks} 分
+                    </p>
                   )}
                 </div>
-              )}
-              {!result.exactTarget && (
-                <p className="warning">
-                  目前与目标 {result.targetMarks}{' '}
-                  分不完全一致。模拟卷需满足分值及选答规则后才能导出。
-                </p>
-              )}
-              {!!result.warnings?.length && (
-                <div className="compose-warnings warning">
-                  {result.warnings.map((w, i) => (
-                    <p key={i}>{w}</p>
-                  ))}
-                </div>
-              )}
-              <fieldset className="compose-print-controls" disabled={exportBusy}>
-                <legend>印刷排版</legend>
-                <label>
-                  试卷标题
-                  <input
-                    value={title}
-                    maxLength={120}
-                    placeholder={result.title}
-                    onChange={(e) => setTitle(e.target.value)}
-                  />
-                </label>
-                <label>
-                  副标题 / 班级
-                  <input
-                    value={layout.subtitle}
-                    onChange={(e) =>
-                      setLayout({
-                        ...layout,
-                        subtitle: subtitleDraft(e.target.value),
-                      })
-                    }
-                  />
-                </label>
-                <label>
-                  整卷计时（分钟）
-                  <input
-                    ref={minutesInput}
-                    type="number"
-                    min={1}
-                    max={480}
-                    value={minutesDraft.text}
-                    aria-invalid={minutesInvalid}
-                    aria-describedby={minutesInvalid ? 'composer-minutes-error' : undefined}
-                    placeholder={String(estimatedMinutes)}
-                    // onChange can miss badInput transitions when both exposed values are ''.
-                    onInput={updateMinutes}
-                    onChange={updateMinutes}
-                  />
-                </label>
-                {minutesInvalid && (
-                  <span id="composer-minutes-error" role="alert">
-                    请输入 1–480 之间的整数分钟数。
-                  </span>
+                {(basketUnverified || basketStale) && (
+                  <div className="compose-basket-notice warning">
+                    <p role="status">
+                      {basketStale
+                        ? '试卷篮已变更。右侧仍是上一版方案，重新生成后才能按最新试卷篮导出。'
+                        : basketError
+                          ? '试卷篮未核对成功。请重试读取后再导出。'
+                          : '正在核对试卷篮，核对完成后才可导出。'}
+                    </p>
+                    {basketStale && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={actionBusy}
+                        onClick={() => composeForm.current?.requestSubmit()}
+                      >
+                        按最新试卷篮重新生成
+                      </button>
+                    )}
+                  </div>
                 )}
-                <label>
-                  版式
-                  <select
-                    value={layout.style}
-                    onChange={(e) =>
-                      setLayout({ ...layout, style: e.target.value as Layout['style'] })
-                    }
+                {!result.exactTarget && (
+                  <p className="warning">
+                    目前与目标 {result.targetMarks}{' '}
+                    分不完全一致。模拟卷需满足分值及选答规则后才能导出。
+                  </p>
+                )}
+                {!!result.warnings?.length && (
+                  <div className="compose-warnings warning">
+                    {result.warnings.map((w, i) => (
+                      <p key={i}>{w}</p>
+                    ))}
+                  </div>
+                )}
+                <fieldset className="compose-print-controls" disabled={exportBusy}>
+                  <legend>印刷排版</legend>
+                  <label>
+                    试卷标题
+                    <input
+                      value={title}
+                      maxLength={120}
+                      placeholder={result.title}
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    副标题 / 班级
+                    <input
+                      value={layout.subtitle}
+                      onChange={(e) =>
+                        setLayout({
+                          ...layout,
+                          subtitle: subtitleDraft(e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    整卷计时（分钟）
+                    <input
+                      ref={minutesInput}
+                      type="number"
+                      min={1}
+                      max={480}
+                      value={minutesDraft.text}
+                      aria-invalid={minutesInvalid}
+                      aria-describedby={minutesInvalid ? 'composer-minutes-error' : undefined}
+                      placeholder={String(estimatedMinutes)}
+                      // onChange can miss badInput transitions when both exposed values are ''.
+                      onInput={updateMinutes}
+                      onChange={updateMinutes}
+                    />
+                  </label>
+                  {minutesInvalid && (
+                    <span id="composer-minutes-error" role="alert">
+                      请输入 1–480 之间的整数分钟数。
+                    </span>
+                  )}
+                  <label>
+                    版式
+                    <select
+                      value={layout.style}
+                      onChange={(e) =>
+                        setLayout({ ...layout, style: e.target.value as Layout['style'] })
+                      }
+                    >
+                      <option value="compact">紧凑刷题版</option>
+                      <option value="exam">标准答题版</option>
+                      <option value="wide">错题留白版</option>
+                    </select>
+                  </label>
+                  <label className="syllabus-check">
+                    <input
+                      type="checkbox"
+                      checked={layout.cover}
+                      onChange={(e) => setLayout({ ...layout, cover: e.target.checked })}
+                    />
+                    显示封面
+                  </label>
+                </fieldset>
+                <div className="compose-tabs" aria-label="方案查看方式">
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-pressed={tab === 'list'}
+                    onClick={() => void showTab('list')}
                   >
-                    <option value="compact">紧凑刷题版</option>
-                    <option value="exam">标准答题版</option>
-                    <option value="wide">错题留白版</option>
-                  </select>
-                </label>
-                <label className="syllabus-check">
-                  <input
-                    type="checkbox"
-                    checked={layout.cover}
-                    onChange={(e) => setLayout({ ...layout, cover: e.target.checked })}
-                  />
-                  显示封面
-                </label>
-              </fieldset>
-              <div className="compose-tabs" aria-label="方案查看方式">
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-pressed={tab === 'list'}
-                  onClick={() => void showTab('list')}
-                >
-                  题目列表
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-pressed={tab === 'preview'}
-                  disabled={actionBusy || minutesInvalid}
-                  onClick={() => void showTab('preview')}
-                >
-                  {tab === 'preview' && pendingLayout ? '更新打印预览' : '真实打印预览'}
-                </button>
-              </div>
-              {tab === 'preview' ? (
-                <PrintPreview key={result.id} compositionId={result.id} />
-              ) : (
-                <>
-                  {!!result.buckets?.length && (
-                    <details className="compose-allocation">
-                      <summary>查看考纲目标与实际分配</summary>
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>章节／考点</th>
-                            <th>目标</th>
-                            <th>实际</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {result.buckets.map((b) => (
-                            <tr key={b.key}>
-                              <td>{b.label}</td>
-                              <td>
-                                {b.targetMarks} 分 · {b.requestedShare}%
-                              </td>
-                              <td>{b.selectedMarks} 分</td>
+                    题目列表
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    aria-pressed={tab === 'preview'}
+                    disabled={actionBusy || minutesInvalid}
+                    onClick={() => void showTab('preview')}
+                  >
+                    {tab === 'preview' && pendingLayout ? '更新打印预览' : '真实打印预览'}
+                  </button>
+                </div>
+                {tab === 'preview' ? (
+                  <PrintPreview key={result.id} compositionId={result.id} />
+                ) : (
+                  <>
+                    {!!result.buckets?.length && (
+                      <details className="compose-allocation">
+                        <summary>查看考纲目标与实际分配</summary>
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>章节／考点</th>
+                              <th>目标</th>
+                              <th>实际</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </details>
-                  )}
-                  {undoPlan && (
-                    <button
-                      type="button"
-                      className="text-button compose-undo"
-                      disabled={actionBusy}
-                      onClick={() => {
-                        setResult(undoPlan);
-                        setUndoPlans((old) => old.slice(0, -1));
-                        setSavedPath('');
-                        setExportError('');
-                      }}
-                    >
-                      撤销上次选题调整
-                    </button>
-                  )}
-                  <CompositionQuestionList
-                    items={result.questions}
-                    busy={actionBusy}
-                    onEdit={(index, edit) => void editPlan(index, edit)}
-                    onReplace={setReplacement}
-                    onOpen={(id) => onOpen(id, openingMinutes)}
+                          </thead>
+                          <tbody>
+                            {result.buckets.map((b) => (
+                              <tr key={b.key}>
+                                <td>{b.label}</td>
+                                <td>
+                                  {b.targetMarks} 分 · {b.requestedShare}%
+                                </td>
+                                <td>{b.selectedMarks} 分</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </details>
+                    )}
+                    {undoPlan && (
+                      <button
+                        type="button"
+                        className="text-button compose-undo"
+                        disabled={actionBusy}
+                        onClick={() => {
+                          setResult(undoPlan);
+                          setUndoPlans((old) => old.slice(0, -1));
+                          setSavedPath('');
+                          setExportError('');
+                        }}
+                      >
+                        撤销上次选题调整
+                      </button>
+                    )}
+                    <CompositionQuestionList
+                      items={result.questions}
+                      busy={actionBusy}
+                      onEdit={(index, edit) => void editPlan(index, edit)}
+                      onReplace={setReplacement}
+                      onOpen={(id) => onOpen(id, openingMinutes)}
+                    />
+                  </>
+                )}
+                <div className="compose-export-actions">
+                  <a
+                    className="primary compose-download"
+                    role="link"
+                    href={exportBlocked ? undefined : result.downloadUrl}
+                    download
+                    aria-disabled={exportBlocked}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void exportPlan('zip');
+                    }}
+                  >
+                    <Download size={17} />
+                    {exportBusy ? '正在生成并保存…' : '导出试卷、评分卷和考纲报告'}
+                  </a>
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={exportBlocked}
+                    onClick={() => void exportPlan('folder')}
+                  >
+                    导出并打开文件夹
+                  </button>
+                </div>
+                {exportError && (
+                  <p className="warning" role="alert">
+                    {exportError}
+                  </p>
+                )}
+                {!basketStale && !basketUnverified && savedPath && (
+                  <p className="basket-saved" role="status">
+                    已保存在本地：
+                    <br />
+                    {savedPath}
+                  </p>
+                )}
+                {replacement !== null && (
+                  <ReplacementDrawer
+                    candidates={(result.questions[replacement]?.replacementCandidates || []).filter(
+                      (r) => r.id,
+                    )}
+                    busy={editBusy}
+                    onClose={() => setReplacement(null)}
+                    onChoose={(replacementId) =>
+                      void editPlan(replacement, { action: 'replace', replacementId })
+                    }
                   />
-                </>
-              )}
-              <div className="compose-export-actions">
-                <a
-                  className="primary compose-download"
-                  role="link"
-                  href={exportBlocked ? undefined : result.downloadUrl}
-                  download
-                  aria-disabled={exportBlocked}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    void exportPlan('zip');
-                  }}
-                >
-                  <Download size={17} />
-                  {exportBusy ? '正在生成并保存…' : '导出试卷、评分卷和考纲报告'}
-                </a>
+                )}
+              </>
+            )}
+          </section>
+        )}
+      </div>
+      <details
+        className="compose-allocation compose-history"
+        open={historyOpen}
+        onToggle={(e) => setHistoryOpen(e.currentTarget.open)}
+      >
+        <summary>历史组卷记录</summary>
+        {historyStatus && (
+          <p role="status" className="quiet">
+            {historyStatus}
+          </p>
+        )}
+        <div className="compose-question-list">
+          {historyRows.map((entry) => (
+            <article className="compose-question-row" key={entry.id}>
+              <strong>{entry.title || entry.id}</strong>
+              <small className="quiet">
+                {[
+                  entry.subject,
+                  entry.paperType,
+                  entry.actualMarks != null && `${entry.actualMarks} 分`,
+                  entry.createdAt && new Date(entry.createdAt).toLocaleString('zh-CN'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+              <div className="compose-tabs">
                 <button
-                  className="secondary"
                   type="button"
-                  disabled={exportBlocked}
-                  onClick={() => void exportPlan('folder')}
+                  className="secondary"
+                  disabled={actionBusy}
+                  onClick={() => void reopen(entry, 'list')}
                 >
-                  导出并打开文件夹
+                  打开方案
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={actionBusy}
+                  onClick={() => void reopen(entry, 'copy')}
+                >
+                  复制并编辑
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={actionBusy}
+                  onClick={() => void reopen(entry, 'preview')}
+                >
+                  打印预览
                 </button>
               </div>
-              {exportError && (
-                <p className="warning" role="alert">
-                  {exportError}
-                </p>
-              )}
-              {!basketStale && !basketUnverified && savedPath && (
-                <p className="basket-saved" role="status">
-                  已保存在本地：
-                  <br />
-                  {savedPath}
-                </p>
-              )}
-              {replacement !== null && (
-                <ReplacementDrawer
-                  candidates={(result.questions[replacement]?.replacementCandidates || []).filter(
-                    (r) => r.id,
-                  )}
-                  busy={editBusy}
-                  onClose={() => setReplacement(null)}
-                  onChoose={(replacementId) =>
-                    void editPlan(replacement, { action: 'replace', replacementId })
-                  }
-                />
-              )}
-            </>
-          ) : !error ? (
-            <div className="compose-welcome">
-              <BarChart3 size={38} />
-              <h2>从考点开始</h2>
-              <p>选择学科、卷别及目标分数。没有手选题时，系统会直接按权重挑题。</p>
-            </div>
-          ) : null}
-        </section>
-      </div>
+            </article>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }

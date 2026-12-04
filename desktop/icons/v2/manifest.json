@@ -1,19 +1,19 @@
 {
-  "version": "2026-11-10-approved-v2",
-  "source": "User-approved icon design; source-approved.png retained unchanged.",
-  "normalization": "Lanczos size variants; alpha 0 or 1 becomes 0, alpha 254 or 255 becomes 255. No artwork changes.",
+  "version": "2026-12-04-1product-twin-v2",
+  "source": "1Product unified isometric Hex-Q twin icon matching 1Paper design language.",
+  "normalization": "Clean RGBA PNGs; alpha <= 1 -> 0 with zeroed RGB, alpha >= 254 -> 255.",
   "sha256": {
-    "1024x1024.png": "1375b6381d4a7acd81069b2495747ab5402f830dc9cea8e02dcaddfbbae7dac5",
-    "128x128.png": "214e2862e582b67044622b050ef3b864d7922a8af6ca2dcc3f7c796fe6619e0b",
-    "128x128@2x.png": "109ccb5aabfbe458663c5ed852de676404817fd8f6850dce34f73e24879c73e8",
-    "16x16.png": "474340331a613fcd1f057f7b1ad723c4a4974ed0d1af40f2fb8047164a3019bf",
-    "256x256.png": "109ccb5aabfbe458663c5ed852de676404817fd8f6850dce34f73e24879c73e8",
-    "32x32.png": "3b8e34bd2c32bffdf66896fc8e2690ee5b7611371486322907d330fa5a42f769",
-    "512x512.png": "a2e075d63ed670bd03808d33fbbc56d53f1eae08596a4b08987279a0d653802f",
-    "64x64.png": "6cf84207d45741e4bd3fd4e0992dc0ab0fba5133d0e4cc2eb515586a1e569874",
-    "icon.icns": "f68504be0a83f6e7370491430df1561bea980a98a1f75ebffc29530ae4c99d85",
-    "icon.ico": "e1d5a7923c89c36cd87af427dff1f2a49f9ff756e73230ec6bbf539ff40fcb59",
-    "icon.png": "1375b6381d4a7acd81069b2495747ab5402f830dc9cea8e02dcaddfbbae7dac5",
-    "source-approved.png": "cbe0204fc47d7fc779f15c30943fd81b869845762d9fbcf13e899be6d33aac9b"
+    "1024x1024.png": "04455970507a1f4ca535680e5029ea17b0897b8b0aecf78cab316b826aa2605e",
+    "128x128.png": "0c08547480695cca3ba18a5abdb4616726409b6e26438539fd5c24c37ee1fc14",
+    "128x128@2x.png": "32130bc9c9f7397607dc9a41ff40f0ce9f3a02c47c92e967bd45c900b413533f",
+    "16x16.png": "24138b20c4c6bacc2df7713e9e9f768df5f2bf8cdc349bf0c752f652b0e0dabc",
+    "256x256.png": "32130bc9c9f7397607dc9a41ff40f0ce9f3a02c47c92e967bd45c900b413533f",
+    "32x32.png": "8defde457cbcfb9dc038e5c8fb665f6bb0a9d6a812a75e39cb74cdf13724e9d2",
+    "512x512.png": "afff905737ef22a2869382925512fe91db87b901d28913df49af15fcbe7fd493",
+    "64x64.png": "c472657fa50cbe9a36f88b34bb00e60010cef9924881fd5da74a298ffef1eeca",
+    "icon.icns": "e67276700f67da98190dc6a34b36789b9bf5a0c151170b5cc5a6fd1c62e0c22d",
+    "icon.ico": "87a3995b625c3e7ddd2b5b63e00c0fab800f8f1123187ae13efff56f523fcb95",
+    "icon.png": "04455970507a1f4ca535680e5029ea17b0897b8b0aecf78cab316b826aa2605e",
+    "source-approved.png": "04455970507a1f4ca535680e5029ea17b0897b8b0aecf78cab316b826aa2605e"
   }
 }

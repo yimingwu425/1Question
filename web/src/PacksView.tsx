@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { FolderOpen, PackagePlus, Upload } from 'lucide-react';
+import { ArrowUpRight, FolderOpen, PackagePlus, Trash2 } from 'lucide-react';
 import { request } from './api';
 import { usePacks } from './subjectPacks';
 
@@ -237,52 +237,47 @@ export function PacksView({ onChange }: { onChange: () => void }) {
   }, []);
   const directory = { webkitdirectory: '', directory: '' };
   return (
-    <section className="library-view">
+    <section
+      className="library-view qpack-drop"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (busyLock.current) return;
+        const items = Array.from(e.dataTransfer.items || []).filter((item) => item.kind === 'file');
+        if (items.length === 1) {
+          const entry = items[0].webkitGetAsEntry?.();
+          if (entry?.isDirectory) {
+            scanFolder(entry);
+            return;
+          }
+        }
+        const dropped = Array.from(e.dataTransfer.files);
+        if (items.length > 1 || dropped.length !== 1)
+          setError('请每次拖入一个 .1qpack 文件或原卷文件夹。');
+        else select(dropped[0]);
+      }}
+    >
       <header className="section-head">
         <div>
-          <div className="eyebrow">DATA PACKS</div>
           <h1>数据包管理</h1>
         </div>
-      </header>
-      <div
-        className="qpack-drop"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          if (busyLock.current) return;
-          const items = Array.from(e.dataTransfer.items || []).filter(
-            (item) => item.kind === 'file',
-          );
-          if (items.length === 1) {
-            const entry = items[0].webkitGetAsEntry?.();
-            if (entry?.isDirectory) {
-              scanFolder(entry);
-              return;
-            }
-          }
-          const dropped = Array.from(e.dataTransfer.files);
-          if (items.length > 1 || dropped.length !== 1)
-            setError('请每次拖入一个 .1qpack 文件或原卷文件夹。');
-          else select(dropped[0]);
-        }}
-      >
-        <Upload size={20} aria-hidden="true" />
-        <p>拖入一个 .1qpack 文件导入，或拖入 1Paper 导出的原卷文件夹进行扫描。</p>
-        <button className="primary" disabled={busy} onClick={() => picker.current?.click()}>
-          <PackagePlus size={16} /> 导入 .1qpack 数据包
-        </button>
-        <button
-          className="secondary"
-          disabled={busy}
-          aria-describedby={scanLimitHint}
-          onClick={() => folderPicker.current?.click()}
-        >
-          <FolderOpen size={16} /> 快速扫描本地原卷文件夹
-        </button>
-        <p id={scanLimitHint} className="qpack-limit">
+        <div className="packs-actions">
+          <button className="primary" disabled={busy} onClick={() => picker.current?.click()}>
+            <PackagePlus size={16} /> 导入 .1qpack
+          </button>
+          <button
+            className="secondary"
+            disabled={busy}
+            aria-describedby={scanLimitHint}
+            onClick={() => folderPicker.current?.click()}
+          >
+            <FolderOpen size={16} /> 扫描本地文件夹
+          </button>
+        </div>
+        <p id={scanLimitHint} className="sr-only">
           单次扫描上限 240 MiB，单份 PDF 上限 25 MiB。大目录请按年份或学科选择子文件夹。
         </p>
-      </div>
+      </header>
       <input
         hidden
         type="file"
@@ -363,50 +358,67 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           </button>
         </section>
       )}
-      <h2>已安装学科</h2>
-      <ul>
-        {packs.map((pack) => (
-          <li key={pack.id}>
-            {pack.id} · {pack.nameCn} · v{pack.version ?? 1}
-          </li>
-        ))}
-      </ul>
-      <h2>已导入数据包</h2>
-      {installed.length ? (
+      <div className="packs-group">
+        <h2>已安装学科</h2>
         <ul>
-          {installed.map((p) => (
-            <li key={p.pack_id}>
-              {p.pack_id} · {p.subject} · v{p.schema_version} ·{' '}
-              {p.installed_questions ?? p.question_count} 道题
-              <div className="compose-tabs">
-                <a className="secondary" href="#/bank">
-                  在题库中查看
-                </a>
-                <button
-                  className="text-button destructive"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(`确认卸载数据包「${p.pack_id}」？`)) return;
-                    void action(async () => {
-                      await request('/api/qpacks/' + encodeURIComponent(p.pack_id), {
-                        method: 'DELETE',
-                      });
-                      setPlan(null);
-                      setStatus(`已卸载数据包：${p.pack_id}`);
-                      onChange();
-                      await reload();
-                    });
-                  }}
-                >
-                  卸载数据包
-                </button>
+          {packs.map((pack) => (
+            <li key={pack.id}>
+              <div className="pack-item-main">
+                <span className="pack-code">{pack.id}</span>
+                <strong>{pack.nameCn}</strong>
               </div>
+              <span className="pack-meta">v{pack.version ?? 1}</span>
             </li>
           ))}
         </ul>
-      ) : (
-        <p>还没有导入数据包。</p>
-      )}
+      </div>
+      <div className="packs-group">
+        <h2>已导入数据包</h2>
+        {installed.length ? (
+          <ul>
+            {installed.map((p) => (
+              <li key={p.pack_id}>
+                <div className="pack-item-main">
+                  <span className="pack-code">{p.subject}</span>
+                  <div>
+                    <strong>{p.pack_id}</strong>
+                    <span className="pack-meta">
+                      {p.installed_questions ?? p.question_count} 题
+                    </span>
+                  </div>
+                </div>
+                <div className="compose-tabs">
+                  <a className="text-button" href="#/bank">
+                    <ArrowUpRight size={14} />
+                    在题库中查看
+                  </a>
+                  <button
+                    className="text-button destructive"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!window.confirm(`确认卸载数据包「${p.pack_id}」？`)) return;
+                      void action(async () => {
+                        await request('/api/qpacks/' + encodeURIComponent(p.pack_id), {
+                          method: 'DELETE',
+                        });
+                        setPlan(null);
+                        setStatus(`已卸载数据包：${p.pack_id}`);
+                        onChange();
+                        await reload();
+                      });
+                    }}
+                  >
+                    <Trash2 size={14} />
+                    卸载数据包
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="quiet">还没有导入数据包。</p>
+        )}
+      </div>
     </section>
   );
 }

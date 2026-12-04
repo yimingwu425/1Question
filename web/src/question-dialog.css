@@ -3,10 +3,13 @@
   overflow-wrap: anywhere;
   max-height: 91dvh;
   padding: clamp(0.7rem, 2vw, 1.25rem);
-  border: 1px solid var(--1m-line);
+  border: 1px solid var(--1m-line-strong);
   border-radius: var(--1m-radius-panel);
   color: var(--1m-text);
-  background: var(--1m-surface);
+  background: var(--1m-surface-strong);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.55);
 }
 .question-dialog::backdrop {
   background: var(--1m-backdrop);

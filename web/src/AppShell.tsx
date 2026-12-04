@@ -58,30 +58,29 @@ export function App() {
       >
         跳到主要内容
       </a>
-      <header className="topbar">
-        <div className="breadcrumb">{nav.find(([id]) => id === page)?.[2]}</div>
-        <div className="im-top-actions">
-          <ThemeControl storageKey="1question.theme" />
-        </div>
-      </header>
-      <nav className="rail" aria-label="主导航">
+      <aside className="rail">
         <div className="brand">
-          <img src="/icons/v2/app-icon.png" width="28" height="28" alt="" className="brand-icon" />
+          <img src="/icons/v2/app-icon.png" width="36" height="36" alt="" className="brand-icon" />
           <div className="brand-name">1Question</div>
         </div>
-        {nav.map(([id, Icon, label]) => (
-          <button
-            key={id}
-            className={id === page ? 'selected' : ''}
-            aria-current={id === page ? 'page' : undefined}
-            onClick={() => {
-              location.hash = '/' + id;
-            }}
-          >
-            <Icon size={20} /> <span>{label}</span>
-          </button>
-        ))}
-      </nav>
+        <nav aria-label="主导航">
+          {nav.map(([id, Icon, label]) => (
+            <button
+              key={id}
+              className={id === page ? 'selected' : ''}
+              aria-current={id === page ? 'page' : undefined}
+              onClick={() => {
+                location.hash = '/' + id;
+              }}
+            >
+              <Icon size={18} /> <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="rail-footer">
+          <ThemeControl storageKey="1question.theme" />
+        </div>
+      </aside>
       <main id="pd-main" tabIndex={-1} className="main">
         {error && <p role="alert">{error}</p>}
         {page === 'coverage' && (

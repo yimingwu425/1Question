@@ -300,7 +300,6 @@ export function BankView({
     <div className="library-page bank-view page-enter">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">QUESTION LIBRARY</div>
           <h1>题库挑题</h1>
         </div>
         <button

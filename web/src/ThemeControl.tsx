@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Moon, Sun } from 'lucide-react';
 
 type Theme = 'system' | 'light' | 'dark';
 const isTheme = (value: string | null): value is Theme =>
@@ -29,7 +30,12 @@ export function ThemeControl({ storageKey }: { storageKey: string }) {
   }
   return (
     <label className="im-theme-control">
-      <span>外观</span>
+      {theme === 'dark' ? (
+        <Moon size={15} aria-hidden="true" />
+      ) : (
+        <Sun size={15} aria-hidden="true" />
+      )}
+      <span className="sr-only">外观</span>
       <select aria-label="外观" value={theme} onChange={(event) => choose(event.target.value)}>
         <option value="system">跟随系统</option>
         <option value="light">浅色</option>

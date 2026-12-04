@@ -120,13 +120,7 @@ export function CoverageView({
     <div className="library-tools analysis-view page-enter">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">YOUR QUESTION BANK, IN PERSPECTIVE</div>
-          <h1>按考纲学习，看清重点。</h1>
-          <p>主列表依考纲顺序展开，右侧独立查看历史排名。中英对照，保留原始考纲记录。</p>
-          <p className="analysis-intro-en" lang="en">
-            Follow syllabus order here; compare historical chapter and learning-objective rankings
-            in the sidebar.
-          </p>
+          <h1>考纲与分布</h1>
         </div>
         <div className="coverage-actions">
           {onCompose && (
@@ -239,33 +233,23 @@ export function CoverageView({
               <div>
                 <span>真题记录</span>
                 <strong>{number(data.sample.questions)}</strong>
-                <small>
-                  {data.sample.yearFirst}–{data.sample.yearLast}
-                </small>
               </div>
               <div>
                 <span>原始试卷</span>
                 <strong>{number(data.sample.papers)}</strong>
-                <small>套题面与评分标准</small>
               </div>
               <div>
                 <span>考纲知识点</span>
                 <strong>{data.points.length}</strong>
-                <small>{data.points.filter((p) => p.questionCount > 0).length} 个有题目标签</small>
               </div>
               <div>
                 <span>题目总分</span>
                 <strong>{number(data.sample.marks)}</strong>
-                <small>按当前筛选范围统计</small>
               </div>
             </div>
             <div className="analysis-layout">
               <div className="syllabus-main">
                 <section className="chapter-section">
-                  <div className="section-line">
-                    <h2>考纲章节</h2>
-                    <span>Syllabus order · 按考纲顺序</span>
-                  </div>
                   <div className="chapter-grid">
                     {chapters.map((c) => (
                       <button
@@ -287,15 +271,6 @@ export function CoverageView({
                         <div className="chapter-track">
                           <span style={{ width: `${Math.min(100, c.marksPct)}%` }} />
                         </div>
-                        <p className="chapter-caption">
-                          {number(c.questionCount)} 道关联题 · {c.seenPointCount}/{c.pointCount}{' '}
-                          个考点覆盖
-                          <br />
-                          <span lang="en">
-                            {number(c.questionCount)} linked questions · {c.seenPointCount}/
-                            {c.pointCount} objectives covered
-                          </span>
-                        </p>
                       </button>
                     ))}
                   </div>
@@ -433,12 +408,6 @@ export function CoverageView({
               <aside className="analysis-ranking" aria-label="独立历史排名">
                 <div className="ranking-heading">
                   <h2>历史考查排名</h2>
-                  <p>
-                    Weighted marks · 加权分值占比
-                    <br />
-                    已收录试卷
-                    <br />
-                  </p>
                 </div>
                 <div className="ranking-tabs">
                   <button

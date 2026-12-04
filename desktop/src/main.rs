@@ -56,14 +56,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .find_map(|path| incoming_pack::stage(&app.state::<Inbox>().0, &path).ok())
         .and_then(|key| inbox_url(&url, &key))
         .unwrap_or_else(|| url.clone());
-    tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(initial))
+    let builder = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(initial))
         .title("1Question")
         .inner_size(1280.0, 860.0)
         .min_inner_size(900.0, 600.0)
         .disable_drag_drop_handler()
         // This web UI has no Tauri IPC grants and cannot navigate to another origin.
-        .on_navigation(move |url| navigation_allowed(&expected_origin, url))
-        .build()?;
+        .on_navigation(move |url| navigation_allowed(&expected_origin, url));
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+    builder.build()?;
     // Until all fallible setup completes, Core's Drop reaps the sidecar on error.
     app.manage(Mutex::new(Some(core)));
     Ok(())

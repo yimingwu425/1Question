@@ -1,60 +1,76 @@
 @import './product-design.tokens.css';
 
-/* Product-wide tokens are immutable mirrors. Workbench roles are defined only here. */
+/* 1Product · Cold Light Daylight (default) & Obsidian Glass (dark).
+ * Unified 1:1 with 1Paper; PDF document surfaces stay pure white paper. */
 :root {
-  color-scheme: light dark;
-  --1m-workspace: light-dark(var(--pd-paper), #111826);
-  --1m-navigation-surface: light-dark(#f2f3f8, #171f30);
-  --1m-surface: light-dark(var(--pd-white), #192338);
-  --1m-surface-subtle: light-dark(#eef2fa, #26354e);
-  --1m-inset: light-dark(#f5f7fc, #141e30);
-  --1m-text: light-dark(#192234, #f2f5fa);
-  --1m-text-secondary: light-dark(#526279, #b9c8de);
-  --1m-line: light-dark(#d9e0ec, #364864);
-  --1m-accent: light-dark(#214fc8, #aac8ff);
-  --1m-on-accent: light-dark(var(--pd-white), #102650);
-  --1m-accent-subtle: light-dark(#e6edff, #294372);
-  --1m-on-accent-subtle: light-dark(#1d47a9, #c8d9ff);
-  --1m-focus: light-dark(var(--pd-brand), #a8c8ff);
-  --1m-error: light-dark(#972c2c, #ffb4ab);
-  --1m-error-bg: light-dark(#fff0ee, #402426);
-  --1m-warning: light-dark(#834412, #ffcd9a);
-  --1m-warning-bg: light-dark(#fff4e7, #392a21);
-  --1m-positive: light-dark(#185839, #a9e3c3);
-  --1m-positive-bg: light-dark(#e9f7f0, #143128);
-  --1m-document: var(--pd-white);
-  --1m-radius-control: var(--pd-radius-input);
-  --1m-radius-panel: var(--pd-radius-panel);
-  --1m-backdrop: rgb(8 9 12 / 66%);
-}
-:root[data-theme='light'] {
   color-scheme: light;
+  --1m-workspace: #f4f7fc;
+  --1m-navigation-surface: rgb(238 244 252 / 0.68);
+  --1m-nav-selected: rgb(255 255 255 / 0.94);
+  --1m-nav-selected-shadow: 0 3px 14px rgb(37 99 235 / 0.06);
+  --1m-surface: rgb(255 255 255 / 0.78);
+  --1m-surface-strong: rgb(255 255 255 / 0.94);
+  --1m-surface-subtle: rgb(30 64 175 / 0.045);
+  --1m-inset: #ffffff;
+  --1m-text: #0f172a;
+  --1m-text-secondary: #5b687c;
+  --1m-line: rgb(30 64 175 / 0.075);
+  --1m-line-strong: rgb(30 64 175 / 0.13);
+  --1m-accent: #2563eb;
+  --1m-accent-solid: #2563eb;
+  --1m-accent-border: rgb(37 99 235 / 0.34);
+  --1m-on-accent: #ffffff;
+  --1m-primary-bg: #0f172a;
+  --1m-primary-fg: #ffffff;
+  --1m-primary-hover: #1e293b;
+  --1m-accent-subtle: rgb(37 99 235 / 0.095);
+  --1m-on-accent-subtle: #1d4ed8;
+  --1m-glint: #8a8172;
+  --1m-focus: #4d6bfe;
+  --1m-error: #b42318;
+  --1m-error-bg: #fff2f0;
+  --1m-warning: #8a4b08;
+  --1m-warning-bg: #fff7e8;
+  --1m-positive: #146c43;
+  --1m-positive-bg: #ecfaf2;
+  --1m-document: var(--pd-white);
+  --1m-radius-control: 12px;
+  --1m-radius-panel: 20px;
+  --1m-backdrop: rgb(15 23 42 / 0.44);
+  --1m-card-shadow: 0 4px 20px rgb(15 23 42 / 0.038), inset 0 1px 0 rgb(255 255 255 / 0.95);
 }
+
 :root[data-theme='dark'] {
   color-scheme: dark;
-}
-/* A readable fallback for older embedded WebKit without CSS Color 5. */
-@supports not (color: light-dark(white, black)) {
-  :root {
-    color-scheme: light;
-    --1m-workspace: var(--pd-paper);
-    --1m-navigation-surface: #f2f3f8;
-    --1m-surface: var(--pd-white);
-    --1m-surface-subtle: #eef2fa;
-    --1m-inset: #f5f7fc;
-    --1m-text: #192234;
-    --1m-text-secondary: #526279;
-    --1m-line: #d9e0ec;
-    --1m-accent: #214fc8;
-    --1m-on-accent: var(--pd-white);
-    --1m-accent-subtle: #e6edff;
-    --1m-on-accent-subtle: #1d47a9;
-    --1m-focus: var(--pd-brand);
-    --1m-error: #972c2c;
-    --1m-error-bg: #fff0ee;
-    --1m-warning: #834412;
-    --1m-warning-bg: #fff4e7;
-    --1m-positive: #185839;
-    --1m-positive-bg: #e9f7f0;
-  }
+  --1m-workspace: #08090c;
+  --1m-navigation-surface: rgb(8 10 15 / 0.58);
+  --1m-nav-selected: rgb(255 255 255 / 0.11);
+  --1m-nav-selected-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --1m-surface: rgb(255 255 255 / 0.048);
+  --1m-surface-strong: rgb(14 19 30 / 0.92);
+  --1m-surface-subtle: rgb(255 255 255 / 0.06);
+  --1m-inset: rgb(6 8 13 / 0.56);
+  --1m-text: #f5f7fb;
+  --1m-text-secondary: rgb(226 234 248 / 0.64);
+  --1m-line: rgb(255 255 255 / 0.1);
+  --1m-line-strong: rgb(255 255 255 / 0.2);
+  --1m-accent: #7a96ff;
+  --1m-accent-solid: #4d6bfe;
+  --1m-accent-border: rgb(118 144 255 / 0.55);
+  --1m-on-accent: #08090c;
+  --1m-primary-bg: #ffffff;
+  --1m-primary-fg: #08090c;
+  --1m-primary-hover: #e7eeff;
+  --1m-accent-subtle: rgb(77 107 254 / 0.2);
+  --1m-on-accent-subtle: #e8eeff;
+  --1m-glint: #cec8bb;
+  --1m-focus: #4d6bfe;
+  --1m-error: #ffb4ab;
+  --1m-error-bg: rgb(180 35 24 / 0.24);
+  --1m-warning: #ffd29d;
+  --1m-warning-bg: rgb(131 68 18 / 0.28);
+  --1m-positive: #8ce2b6;
+  --1m-positive-bg: rgb(22 115 75 / 0.24);
+  --1m-backdrop: rgb(4 6 10 / 0.76);
+  --1m-card-shadow: 0 18px 48px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
