@@ -9,6 +9,14 @@ export interface PdfRegion {
   page_rotation?: 0 | 90 | 180 | 270;
 }
 export interface Question {
+  legacy_metadata?: {
+    tags?: {
+      knowledge_point_cn?: string;
+      topic_cn?: string;
+      syllabusRef?: string;
+      syllabus_ref?: string;
+    }[];
+  };
   qp_regions?: PdfRegion[];
   ms_regions?: PdfRegion[];
   variant_dedup_key?: string;
@@ -86,6 +94,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     } catch {}
     throw new Error(s.slice(0, 300) || `请求失败 (${r.status})`);
   }
+  if (r.status === 204) return undefined as T;
   return r.json();
 }
 export const labelStatus = (s: string) =>

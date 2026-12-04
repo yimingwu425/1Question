@@ -16,6 +16,8 @@
   --1m-accent-subtle: light-dark(#e6edff, #294372);
   --1m-on-accent-subtle: light-dark(#1d47a9, #c8d9ff);
   --1m-focus: light-dark(var(--pd-brand), #a8c8ff);
+  --1m-error: light-dark(#972c2c, #ffb4ab);
+  --1m-error-bg: light-dark(#fff0ee, #402426);
   --1m-warning: light-dark(#834412, #ffcd9a);
   --1m-warning-bg: light-dark(#fff4e7, #392a21);
   --1m-positive: light-dark(#185839, #a9e3c3);
@@ -48,6 +50,8 @@
     --1m-accent-subtle: #e6edff;
     --1m-on-accent-subtle: #1d47a9;
     --1m-focus: var(--pd-brand);
+    --1m-error: #972c2c;
+    --1m-error-bg: #fff0ee;
     --1m-warning: #834412;
     --1m-warning-bg: #fff4e7;
     --1m-positive: #185839;

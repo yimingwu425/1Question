@@ -1,0 +1,254 @@
+name: Release 1Question (macOS Universal DMG & Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.1.0); leave empty to build artifacts only'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-1question-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify Server, Desktop & Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+          rustup update stable --no-self-update
+          rustup default stable
+          python -m pip install -r tools/qpack_pipeline/requirements.txt
+          npm --prefix web ci
+      - name: Install verified official PDF engine
+        run: |
+          mkdir -p .toolchain/pdfcraft-cli
+          curl -fL --retry 2 https://github.com/storytold/pdfcraft/releases/download/v0.20.0/pdfcraft-cli-0.20.0-linux-x86_64.tar.gz -o .toolchain/pdfcraft-cli/linux.tar.gz
+          echo 'a5b2967d057a12091f8ddaf5e247a608b16628ee0c9752c9c1fac286107dc238  .toolchain/pdfcraft-cli/linux.tar.gz' | sha256sum -c -
+          tar -xzf .toolchain/pdfcraft-cli/linux.tar.gz -C .toolchain/pdfcraft-cli
+          echo "STUDY_PDFCRAFT_BIN=$GITHUB_WORKSPACE/.toolchain/pdfcraft-cli/pdfcraft-cli-0.20.0-linux-x86_64/pdfcraft-cli" >> "$GITHUB_ENV"
+      - name: Validate icons
+        run: python3 scripts/app-icons.py --check
+      - name: Run full regression suite
+        run: ./scripts/test-all.sh
+
+  build-macos-universal:
+    name: Build macOS Universal (.dmg)
+    needs: verify
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Setup Rust universal targets
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            server -> target
+            desktop -> target
+      - name: Download verified official PdfCraft macOS universal CLI
+        run: |
+          mkdir -p .toolchain/pdfcraft-cli/bin
+          curl -fL --retry 2 \
+            https://github.com/storytold/pdfcraft/releases/download/v0.20.0/pdfcraft-cli-0.20.0-macos-universal.zip \
+            -o .toolchain/pdfcraft-cli/macos-universal.zip
+          echo 'dd10f837318c3fce81f893a988de13efd7ba4be95e281f277cd7c23247aaa122  .toolchain/pdfcraft-cli/macos-universal.zip' | shasum -a 256 -c -
+          ditto -x -k .toolchain/pdfcraft-cli/macos-universal.zip .toolchain/pdfcraft-cli/bin
+          lipo -info .toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal/pdfcraft-cli
+      - name: Build web UI
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+      - name: Build universal onequestion-core sidecar & stage runtime
+        run: |
+          cargo build --locked --release --target aarch64-apple-darwin --manifest-path server/Cargo.toml
+          cargo build --locked --release --target x86_64-apple-darwin --manifest-path server/Cargo.toml
+          rm -rf desktop/runtime
+          mkdir -p desktop/runtime/bin desktop/runtime/web desktop/runtime/tools desktop/runtime/server desktop/runtime/.toolchain/pdfcraft-cli/bin
+          lipo -create \
+            server/target/aarch64-apple-darwin/release/onequestion-core \
+            server/target/x86_64-apple-darwin/release/onequestion-core \
+            -output desktop/runtime/bin/onequestion-core
+          chmod +x desktop/runtime/bin/onequestion-core
+          lipo -info desktop/runtime/bin/onequestion-core
+          cp -R web/dist desktop/runtime/web/dist
+          cp -R .toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal desktop/runtime/.toolchain/pdfcraft-cli/bin/
+          cp -R server/assets desktop/runtime/server/
+          cp -R tools/schemas desktop/runtime/tools/
+          printf '%s\n' 'universal-apple-darwin' > desktop/runtime/target-triple.txt
+      - name: Build macOS Universal DMG via Tauri
+        working-directory: desktop
+        run: |
+          npx --yes @tauri-apps/cli@2 build \
+            --target universal-apple-darwin \
+            --bundles dmg \
+            --config tauri.bundle.conf.json
+          lipo -info target/universal-apple-darwin/release/bundle/macos/1Question.app/Contents/MacOS/onequestion-desktop
+          lipo -info target/universal-apple-darwin/release/bundle/macos/1Question.app/Contents/Resources/runtime/bin/onequestion-core
+      - name: Collect macOS artifacts
+        shell: bash
+        run: |
+          mkdir -p release-artifacts
+          cp desktop/target/universal-apple-darwin/release/bundle/dmg/*.dmg release-artifacts/
+          ls -lh release-artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 1question-macos-universal
+          path: release-artifacts/*.dmg
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows x64 (.exe / .msi)
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Setup Rust toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            server -> target
+            desktop -> target
+      - name: Cache built PdfCraft CLI for Windows
+        id: pdfcraft-cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain/pdfcraft-cli/win
+          key: pdfcraft-cli-v0.20.0-windows-x64-v1
+      - name: Build official PdfCraft CLI v0.20.0 for Windows
+        if: steps.pdfcraft-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch v0.20.0 https://github.com/storytold/pdfcraft.git $env:RUNNER_TEMP/pdfcraft-src
+          Push-Location $env:RUNNER_TEMP/pdfcraft-src
+          cargo build --release --no-default-features -p pdfcraft-cli
+          Pop-Location
+          New-Item -ItemType Directory -Force -Path .toolchain/pdfcraft-cli/win | Out-Null
+          Copy-Item $env:RUNNER_TEMP/pdfcraft-src/target/release/pdfcraft-cli.exe .toolchain/pdfcraft-cli/win/pdfcraft-cli.exe
+      - name: Verify PdfCraft CLI on Windows
+        shell: pwsh
+        run: |
+          .\.toolchain\pdfcraft-cli\win\pdfcraft-cli.exe --version
+      - name: Build web UI
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+      - name: Test Rust crates on Windows
+        shell: pwsh
+        run: |
+          $env:STUDY_PDFCRAFT_BIN = (Resolve-Path .toolchain/pdfcraft-cli/win/pdfcraft-cli.exe).Path
+          cargo test --locked --manifest-path desktop/Cargo.toml
+          cargo test --locked --manifest-path server/Cargo.toml
+      - name: Build and stage Windows runtime
+        shell: pwsh
+        run: |
+          cargo build --locked --release --manifest-path server/Cargo.toml
+          if (Test-Path desktop/runtime) { Remove-Item -Recurse -Force desktop/runtime }
+          New-Item -ItemType Directory -Force -Path desktop/runtime/bin, desktop/runtime/web, desktop/runtime/server, desktop/runtime/tools | Out-Null
+          Copy-Item server/target/release/onequestion-core.exe desktop/runtime/bin/onequestion-core.exe
+          Copy-Item .toolchain/pdfcraft-cli/win/pdfcraft-cli.exe desktop/runtime/bin/pdfcraft-cli.exe
+          Copy-Item -Recurse web/dist desktop/runtime/web/dist
+          Copy-Item -Recurse server/assets desktop/runtime/server/assets
+          Copy-Item -Recurse tools/schemas desktop/runtime/tools/schemas
+          Set-Content -Path desktop/runtime/target-triple.txt -Value 'x86_64-pc-windows-msvc'
+      - name: Build Windows installers via Tauri
+        working-directory: desktop
+        run: |
+          npx --yes @tauri-apps/cli@2 build --bundles nsis,msi --config tauri.bundle.conf.json
+      - name: Collect Windows artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
+          Copy-Item desktop/target/release/bundle/nsis/*.exe release-artifacts/
+          Copy-Item desktop/target/release/bundle/msi/*.msi release-artifacts/
+          Get-ChildItem release-artifacts/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 1question-windows-x64
+          path: |
+            release-artifacts/*.exe
+            release-artifacts/*.msi
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-macos-universal, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        working-directory: dist
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag }}
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## 1Question
+
+          独立的本地题库与智能组卷桌面工作台（离线运行，内置 Rust + SQLite + PdfCraft 0.20.0，不连接其他应用或模型账户）。
+
+          ### 下载说明 / Downloads
+          - **macOS (Apple Silicon & Intel Universal)**: `*_universal.dmg`（内含 `arm64 + x86_64` 双架构桌面端、`onequestion-core` 与官方 `PdfCraft 0.20.0` 通用引擎）
+          - **Windows (x64)**: `*_x64-setup.exe`（NSIS 安装包）或 `*_x64_*.msi`（MSI 安装包，内置 `onequestion-core.exe` 与 `pdfcraft-cli.exe`）
+          - **校验文件**: `SHA256SUMS.txt`
+
+          ### 安装与上手提示
+          - **macOS 首次打开**：当前版本尚未经过 Apple Developer ID 公证，首次打开如提示“无法验证开发者”，请在核对 `SHA256SUMS.txt` 后，于「系统设置 → 隐私与安全性」点击「仍要打开」，或右键应用选择「打开」。
+          - **Windows 首次打开**：如弹出 Microsoft Defender SmartScreen 提示，核对哈希后点击「更多信息 → 仍要运行」即可。
+          - **快速导入真题**：首次打开后前往「数据包管理」，拖入 `.1qpack` 或直接扫描由 1Paper 导出的 QP/MS 文件夹即可开始按考纲分布挑题与组卷。
+          EOF
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG_NAME" --notes-file release-notes.md --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG_NAME" dist/* \
+              --title "1Question $TAG_NAME" \
+              --notes-file release-notes.md \
+              --repo "$GITHUB_REPOSITORY"
+          fi

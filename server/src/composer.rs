@@ -1105,8 +1105,27 @@ pub async fn generate(app: &App, input: &Value) -> Result<Value, ApiError> {
     ] {
         base_filters.remove(k);
     }
-    let before = indexed::selected(app, &base_filters)?;
-    let excluded = json!({"totalBeforeTeacherDefaults":before.len(),"totalAfterTeacherDefaults":matches.len(),"excludedTotal":before.len().saturating_sub(matches.len()),"lowConfidence":before.iter().filter(|q|q["legacy_metadata"]["question"]["confidence"]=="low").count(),"needsReview":before.iter().filter(|q|q["legacy_metadata"]["question"]["needs_review"]==1).count(),"paperSyllabusMismatch":before.iter().filter(|q|{let max=pack.syllabus["chapters"].as_object().into_iter().flatten().filter_map(|(k,_)|k.parse::<i64>().ok()).max().unwrap_or(0);let ts:Vec<_>=bank::tags(q).collect();ts.is_empty()||ts.iter().any(|t|!(1..=max).contains(&text(t,"syllabus_ref").split('.').next().unwrap_or("").parse::<i64>().unwrap_or(0)))}).count()});
+    let base = indexed::Filter::new(&base_filters)?;
+    let max = pack.syllabus["chapters"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, _)| k.parse::<u32>().ok())
+        .max()
+        .unwrap_or(0);
+    let sql = format!("SELECT count(*),count(*) FILTER (WHERE b.confidence='low'),count(*) FILTER (WHERE b.needs_review=1),
+        count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM question_tags t WHERE t.question_id=b.id AND t.raw IS NOT NULL)
+        OR EXISTS (SELECT 1 FROM question_tags t WHERE t.question_id=b.id AND t.raw IS NOT NULL AND coalesce(cast(t.syllabus_ref as integer),0) NOT BETWEEN 1 AND {max}))
+        FROM bank_index b WHERE {}",base.sql);
+    let (before, low, review, mismatch): (usize, usize, usize, usize) = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row(&sql, rusqlite::params_from_iter(&base.args), |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })
+        .map_err(internal)?;
+    let excluded = json!({"totalBeforeTeacherDefaults":before,"totalAfterTeacherDefaults":matches.len(),"excludedTotal":before.saturating_sub(matches.len()),"lowConfidence":low,"needsReview":review,"paperSyllabusMismatch":mismatch});
     let mut json_filters = json!({"subject":subject});
     for (k, v) in &filters {
         json_filters[k] = if [

@@ -27,3 +27,11 @@
 同一考点的不同题不算变体。对每道题核对 PDF 区域、题文、官方答案、分值与考纲。
 根据校验错误回读原证据修复，不修改原 PDF 或门禁。输出通过校验的 .1qpack 路径和题数，并报告无法从证据确认的原件。
 ```
+
+### 批量扫描和制包报告
+
+- `--render-pages all`（默认）生成所有 PNG；`flagged` 仅生成旋转、文字层为空或含替换字符的页；`none` 不生成 PNG。三种模式都提取所有页的文字和坐标。未生成 PNG 不代表已人工核对；需要看图时打开对应源 PDF。
+- 可用 `--pack-manifest path/to/manifest.json` 单独指定命名规则，优先于学科包的 `filenameRegex`。未设置规则时使用 CAIE 默认式。正则的捕获组依次为科目、季节、两位年份、角色和两位变体，可选第六组为补充材料角色。标准 GT/ER 仍可识别。自定义名称保留在原件清单中；导入端也需使用同一命名规则。
+- evidence 文件包含 `source_sha256` 和 `pages`；旋转页及其候选框带 `page_rotation`，仍使用未旋转坐标。制包仅在原件散列、inventory 记录的 evidence 散列及 evidence 里的原件散列匹配时复用。缺失、旧版或已改动的缓存触发重新提取。只复用自己生成的可信工作目录。
+- 未分类的候选题从 `topics: []` 开始，候选文件的 `topic_chapters` 来自考纲。标好标签后，按每个 `syllabus_ref` 第一个点之前的章号查 `syllabus.chapters`，按标签顺序填入去重的章节名称，不使用 tag_id 猜章号。存在章表时，制包按同一规则生成最终 topics。
+- QA 中 unclassified 统计最终 topics 为空的题；needs_review 统计同名质量状态。每个文字校验字段的重合度在 [70%, 85%) 记一次提醒，低于 70% 仍阻止制包。missing_companion_pages 按考试统计候选题既无对应 MS 锚点/答案键、也无已校验提案时涉及的不同 QP 页数，不是缺失 GT/ER 数。

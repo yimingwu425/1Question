@@ -34,7 +34,7 @@ export function QuestionPreview({
   mode?: PreviewRole;
 }) {
   const [selected, setSelected] = useState<PreviewRole>('qp');
-  const canShowMs = !!(q.ms_file_id || q.ms_url);
+  const canShowMs = !!(q.ms_file_id || q.ms_url || q.ms_regions?.length);
   const role = mode ?? (canShowMs ? selected : 'qp');
   const regions = role === 'qp' ? q.qp_regions : q.ms_regions;
   const region = regions?.[0];
@@ -43,10 +43,20 @@ export function QuestionPreview({
     <div className="bank-source-preview">
       {!mode && canShowMs && (
         <div className="bank-source-switch" role="group" aria-label="题目来源预览">
-          <button type="button" aria-pressed={role === 'qp'} onClick={() => setSelected('qp')}>
+          <button
+            className="secondary"
+            type="button"
+            aria-pressed={role === 'qp'}
+            onClick={() => setSelected('qp')}
+          >
             看原题
           </button>
-          <button type="button" aria-pressed={role === 'ms'} onClick={() => setSelected('ms')}>
+          <button
+            className="secondary"
+            type="button"
+            aria-pressed={role === 'ms'}
+            onClick={() => setSelected('ms')}
+          >
             看评分标准 (MS)
           </button>
         </div>
@@ -67,7 +77,7 @@ export function QuestionPreview({
   );
 }
 
-function validRegion({ page, bbox, page_width: w, page_height: h }: PdfRegion) {
+export function validRegion({ page, bbox, page_width: w, page_height: h }: PdfRegion) {
   if (!Array.isArray(bbox) || bbox.length !== 4) return false;
   const [x0, y0, x1, y1] = bbox;
   return (
@@ -83,17 +93,19 @@ function validRegion({ page, bbox, page_width: w, page_height: h }: PdfRegion) {
   );
 }
 
-function ExactRegion({
+export function ExactRegion({
   id,
   role,
   region,
   regions,
+  index = 0,
   onOpen,
 }: {
   id: string;
   role: PreviewRole;
   region: PdfRegion;
   regions: number;
+  index?: number;
   onOpen?: () => void;
 }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -119,7 +131,7 @@ function ExactRegion({
         <div className="bank-source-exact" style={{ aspectRatio: `${width} / ${height}` }}>
           {state !== 'failed' && (
             <img
-              src={`/api/questions/${encodeURIComponent(id)}/regions/${role}/0`}
+              src={`/api/questions/${encodeURIComponent(id)}/regions/${role}/${index}`}
               alt={`${label}第 ${region.page} 页指定区域`}
               loading="lazy"
               decoding="async"

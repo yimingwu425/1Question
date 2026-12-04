@@ -1,19 +1,20 @@
-mod qpack;
-mod qpack_inbox;
-mod folder_scan;
-mod multilingual;
-mod packs;
-mod indexed;
-mod render_cache;
 mod bank;
 mod basket;
 mod composer;
+mod folder_scan;
+mod history;
+mod indexed;
 mod library_features;
+mod multilingual;
 mod native_assembler;
 mod native_packet;
-mod print_output;
+mod packs;
 mod pdf_document;
 mod pdf_engine;
+mod print_output;
+mod qpack;
+mod qpack_inbox;
+mod render_cache;
 mod semantic;
 // Retained verifier for the pre-QPack proposal protocol, not an HTTP route.
 #[cfg(test)]
@@ -24,7 +25,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, patch, post},
+    routing::{get, post},
     Json, Router,
 };
 use rusqlite::{params, Connection, OptionalExtension};
@@ -198,25 +199,7 @@ async fn export_packet(
         if q["status"] != "reviewed" && q["status"] != "agent_verified" {
             warnings.push(format!("{} 为旧题库迁移记录，页码/题面尚待复核", qid))
         }
-        let note: String = app
-            .db
-            .lock()
-            .unwrap()
-            .query_row(
-                "SELECT note FROM attempts WHERE question_id=?1 ORDER BY created_at DESC LIMIT 1",
-                [&qid],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(internal)?
-            .unwrap_or_default();
-        if mode == "study" && note.chars().count() > 2000 {
-            return Err(bad(format!(
-                "{} 的笔记超过导出上限2000字，请缩短后重试",
-                qid
-            )));
-        }
-        questions.push(json!({"id":qid,"source":q["source"],"question_no":q["question_no"],"qp_path":qp,"qp_pages":q["qp_pages"],"ms_path":ms,"ms_pages":q["ms_pages"],"note":if mode=="study"{note}else{String::new()}}));
+        questions.push(json!({"id":qid,"source":q["source"],"question_no":q["question_no"],"qp_path":qp,"qp_pages":q["qp_pages"],"ms_path":ms,"ms_pages":q["ms_pages"].as_array().cloned().unwrap_or_default(),"note":""}));
     }
     let id = uuid::Uuid::new_v4().to_string();
     let manifest = app.data.join("exports").join(format!("{id}.json"));
@@ -272,7 +255,10 @@ async fn health() -> Json<Value> {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args:Vec<_>=std::env::args_os().collect();if args.len()==3&&args[1]=="--embedding-worker"{multilingual::worker(PathBuf::from(&args[2]))}
+    let args: Vec<_> = std::env::args_os().collect();
+    if args.len() == 3 && args[1] == "--embedding-worker" {
+        multilingual::worker(PathBuf::from(&args[2]))
+    }
     let root = std::env::var("STUDY_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
@@ -284,28 +270,60 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let data = std::env::var("STUDY_DATA_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| root.join("data"));
-    packs::start(&root,&data).map_err(std::io::Error::other)?;
+    packs::start(&root, &data).map_err(std::io::Error::other)?;
     std::fs::create_dir_all(data.join("files"))?;
     std::fs::create_dir_all(data.join("exports"))?;
     let db = Connection::open(data.join("study.sqlite"))?;
-    init_db(&db)?;packs::seed(&db)?;
+    init_db(&db)?;
+    packs::seed(&db)?;
     let app = App {
         db: Arc::new(Mutex::new(db)),
         data,
         root: root.clone(),
     };
-    render_cache::reconcile(&app).map_err(|e|std::io::Error::other(e.1.0.to_string()))?;
+    render_cache::reconcile(&app).map_err(|e| std::io::Error::other(e.1 .0.to_string()))?;
     let port = std::env::var("STUDY_PORT").unwrap_or("4317".into());
     let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{port}")).await?;
     let actual_port = listener.local_addr()?.port();
-    let router = Router::new()
+    let router = routes(app.clone());
+    let url = format!("http://127.0.0.1:{actual_port}");
+    if let Ok(ready) = std::env::var("STUDY_READY_FILE") {
+        std::fs::write(ready, &url)?;
+    }
+    println!("1Question core ready: {url}");
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
+    app.db
+        .lock()
+        .unwrap()
+        .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")?;
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("register SIGTERM");
+        tokio::select! { _ = term.recv() => (), _ = tokio::signal::ctrl_c() => () }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = tokio::signal::ctrl_c().await;
+    }
+}
+
+fn routes(app: App) -> Router {
+    Router::new()
         .route("/api/health", get(health))
+        .route("/api/qpacks/{id}", axum::routing::delete(qpack::uninstall))
         .route("/api/qpacks", get(qpack::list))
         .route("/api/qpacks/incoming/{key}", get(qpack_inbox::open))
         .route("/api/qpacks/preview", post(qpack::preview))
         .route("/api/qpacks/import", post(qpack::import))
         .route("/api/folder-scan", post(folder_scan::scan))
-        .route("/api/subjects",get(packs::subjects))
+        .route("/api/subjects", get(packs::subjects))
         .route("/api/exports", post(export_packet))
         .route("/api/exports/{id}", get(download_export))
         .route("/api/questions", get(bank::questions))
@@ -314,8 +332,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/basket", get(basket::get).put(basket::save))
         .route("/api/basket/export", post(basket::export))
         .route("/api/coverage", get(library_features::coverage))
-        .route("/api/compositions", post(library_features::compose))
-        .route("/api/compositions/{id}", patch(library_features::edit))
+        .route(
+            "/api/compositions",
+            get(history::list).post(library_features::compose),
+        )
+        .route(
+            "/api/compositions/{id}",
+            get(library_features::get_plan).patch(library_features::edit),
+        )
         .route(
             "/api/compositions/{id}/export",
             post(print_output::save_export),
@@ -324,32 +348,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/api/compositions/{id}/download",
             get(print_output::download),
         )
-        .route("/api/compositions/{id}/render-preview", post(print_output::render_preview))
-        .route("/api/compositions/{id}/render-preview/{page}", get(print_output::preview_image))
-        .route("/api/compositions/{id}/render-preview/{document}/{page}", get(print_output::preview_document_image))
-        .route("/api/compositions/{id}/open-folder", post(print_output::open_folder))
+        .route(
+            "/api/compositions/{id}/render-preview",
+            post(print_output::render_preview),
+        )
+        .route(
+            "/api/compositions/{id}/render-preview/{page}",
+            get(print_output::preview_image),
+        )
+        .route(
+            "/api/compositions/{id}/render-preview/{document}/{page}",
+            get(print_output::preview_document_image),
+        )
+        .route(
+            "/api/compositions/{id}/open-folder",
+            post(print_output::open_folder),
+        )
         .route("/api/questions/{id}", get(question))
         .route("/api/questions/{id}/focus", get(pdf_engine::focus))
-        .route("/api/questions/{id}/regions/{role}/{index}", get(render_cache::region))
+        .route(
+            "/api/questions/{id}/regions/{role}/{index}",
+            get(render_cache::region),
+        )
         .route("/api/topics", get(topics))
         .route("/api/files/{id}", get(file))
         .route("/api/files/{id}/info", get(pdf_engine::info))
         .route("/api/files/{id}/pages/{page}", get(render_cache::http))
         .fallback_service(
-            ServeDir::new(root.join("web/dist")).append_index_html_on_directories(true),
+            ServeDir::new(app.root.join("web/dist")).append_index_html_on_directories(true),
         )
         .layer(DefaultBodyLimit::max(248 * 1024 * 1024))
         .layer(middleware::from_fn(guard))
-        .with_state(app);
-    let url = format!("http://127.0.0.1:{actual_port}");
-    if let Ok(ready) = std::env::var("STUDY_READY_FILE") {
-        std::fs::write(ready, &url)?;
-    }
-    println!("1Question core ready: {url}");
-    axum::serve(listener, router)
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
-    Ok(())
+        .with_state(app)
 }
+#[cfg(test)]
+mod api_tests;

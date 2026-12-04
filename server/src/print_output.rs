@@ -55,17 +55,44 @@ impl PreviewDocument {
     }
 }
 
-async fn snapshot(app: &App, id: &str) -> Result<PathBuf, ApiError> {
+// Pin snapshots until readers finish (including the render subprocess).
+static PINS: std::sync::LazyLock<Mutex<std::collections::HashMap<PathBuf, usize>>> =
+    std::sync::LazyLock::new(Default::default);
+struct Pin(PathBuf);
+impl Pin {
+    fn new(p: PathBuf) -> Self {
+        *PINS.lock().unwrap().entry(p.clone()).or_default() += 1;
+        Self(p)
+    }
+}
+impl std::ops::Deref for Pin {
+    type Target = FsPath;
+    fn deref(&self) -> &FsPath {
+        &self.0
+    }
+}
+impl Drop for Pin {
+    fn drop(&mut self) {
+        let mut pins = PINS.lock().unwrap();
+        let n = pins.get_mut(&self.0).unwrap();
+        *n -= 1;
+        if *n == 0 {
+            pins.remove(&self.0);
+        }
+    }
+}
+async fn snapshot(app: &App, id: &str) -> Result<Pin, ApiError> {
     let cache = app.data.join("renders").join("print").join(VERSION);
     let dst = cache.join(id);
+    let pin = Pin::new(dst.clone());
     if dst.join(COUNTS).is_file() {
-        return Ok(dst);
+        return Ok(pin);
     }
     let mut h = DefaultHasher::new();
     dst.hash(&mut h);
     let _lock = LOCKS[h.finish() as usize % LOCKS.len()].lock().await;
     if dst.join(COUNTS).is_file() {
-        return Ok(dst);
+        return Ok(pin);
     }
     let plan_path = app.data.join("compositions").join(format!("{id}.json"));
     let raw = tokio::fs::read(plan_path)
@@ -78,19 +105,12 @@ async fn snapshot(app: &App, id: &str) -> Result<PathBuf, ApiError> {
     })
     .map_err(internal)?;
     let packet = native_assembler::packet(app, &plan).await?;
-    for (name, bytes) in FILENAMES.into_iter().zip(packet.files) {
+    let mut counts = [0u32; FILENAMES.len()];
+    for (i, (name, bytes)) in FILENAMES.into_iter().zip(packet.files).enumerate() {
+        counts[i] = pdf_pages(&bytes)?;
         tokio::fs::write(dir.path().join(name), bytes)
             .await
             .map_err(internal)?;
-    }
-    let mut counts = [0u32; FILENAMES.len()];
-    for (i, name) in FILENAMES.into_iter().enumerate() {
-        let info = pdf_document::info(app, &dir.path().join(name)).await?;
-        counts[i] = info["pages"]
-            .as_array()
-            .and_then(|p| u32::try_from(p.len()).ok())
-            .filter(|n| *n > 0)
-            .ok_or_else(|| bad(format!("{name} 没有可显示页面")))?;
     }
     tokio::fs::write(
         dir.path().join(COUNTS),
@@ -101,7 +121,11 @@ async fn snapshot(app: &App, id: &str) -> Result<PathBuf, ApiError> {
     tokio::fs::rename(dir.path(), &dst)
         .await
         .map_err(internal)?;
-    Ok(dst)
+    {
+        let pins = PINS.lock().unwrap();
+        history::trim(&cache, true, 64, |p| pins.contains_key(p)).map_err(internal)?;
+    }
+    Ok(pin)
 }
 
 async fn page_count(dir: &FsPath, document: PreviewDocument) -> Result<u32, ApiError> {
@@ -221,6 +245,7 @@ async fn preview_image_for(
         .join("print")
         .join(VERSION)
         .join(id);
+    let _pin = Pin::new(dir.clone());
     if !dir.join(COUNTS).is_file() || page == 0 || page > page_count(&dir, document).await? {
         return Err(err(StatusCode::NOT_FOUND, "预览页不存在"));
     }
@@ -371,4 +396,33 @@ pub async fn open_folder(
     let mut command = tokio::process::Command::new("xdg-open");
     command.arg(&canonical).spawn().map_err(internal)?;
     Ok(Json(json!({"path":canonical,"opened":true})))
+}
+
+fn pdf_pages(bytes: &[u8]) -> Result<u32, ApiError> {
+    let n = lopdf::Document::load_mem(bytes)
+        .map_err(internal)?
+        .get_pages()
+        .len();
+    u32::try_from(n)
+        .ok()
+        .filter(|n| *n > 0)
+        .ok_or_else(|| bad("PDF 没有可显示页面"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn counts_generated_pdf_bytes_and_rejects_non_pdf() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("test.pdf");
+        let app = App {
+            db: Arc::new(Mutex::new(Connection::open_in_memory().unwrap())),
+            data: dir.path().into(),
+            root: dir.path().into(),
+        };
+        pdf_document::write_text_pdf(&app, &p, "Count", &[vec![], vec![]]).unwrap();
+        assert_eq!(pdf_pages(&std::fs::read(p).unwrap()).unwrap(), 2);
+        assert!(pdf_pages(b"invalid").is_err());
+    }
 }

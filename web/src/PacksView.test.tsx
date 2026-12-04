@@ -2,6 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PacksView } from './PacksView';
+import * as catalog from './subjectPacks';
 import { request } from './api';
 
 vi.mock('./api', () => ({ request: vi.fn() }));
@@ -106,4 +107,118 @@ test('retains previously matched originals when selecting another external folde
   await screen.findByText(/成功入库 1 道新题/);
   const sent = (calls('/api/qpacks/import')[0][1]?.body as FormData).getAll('sources');
   expect(sent.map((f) => (f as File).name)).toEqual(names);
+});
+
+test('reports skipped names and server warnings without marking a successful scan as failed', async () => {
+  vi.mocked(request).mockImplementation(async (url) =>
+    url === '/api/folder-scan'
+      ? { indexed_papers: 1, new_questions: 1, warnings: ['评分卷缺失'] }
+      : { packs: [] },
+  );
+  const { container } = render(<PacksView onChange={vi.fn()} />);
+  fireEvent.change(folderInputs(container)[0], {
+    target: {
+      files: [file('9702_s24_qp_22.pdf', 1), file('9702_s24_ms_22.pdf', 26), file('notes.txt', 1)],
+    },
+  });
+  const notice = await screen.findByRole('status', { name: '扫描与选件提示' });
+  await waitFor(() => expect(notice.textContent).toContain('评分卷缺失'));
+  expect(notice.textContent).toMatch(/9702_s24_ms_22.pdf.*25 MiB/);
+  expect(notice.textContent).toContain('notes.txt');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect((calls('/api/folder-scan')[0][1]?.body as FormData).getAll('sources')).toHaveLength(1);
+});
+
+test('requires confirmation before uninstall and refreshes the list', async () => {
+  let installed = true;
+  vi.mocked(request).mockImplementation(async (url, options) => {
+    if (url === '/api/qpacks/external-test' && options?.method === 'DELETE') installed = false;
+    return { packs: installed ? [manifest] : [] };
+  });
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  try {
+    render(<PacksView onChange={vi.fn()} />);
+    const button = await screen.findByRole('button', { name: '卸载数据包' });
+    expect(screen.getByRole('link', { name: '在题库中查看' }).getAttribute('href')).toBe('#/bank');
+    fireEvent.click(button);
+    expect(installed).toBe(true);
+    fireEvent.click(button);
+    await screen.findByText('还没有导入数据包。');
+    expect(installed).toBe(false);
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+test('uses a pack filename rule with a Rust case flag and falls back for absent rules', async () => {
+  const base = { id: 'custom', name: 'Custom', nameCn: '自定义', papers: {} };
+  const packs = vi.spyOn(catalog, 'usePacks').mockReturnValue([
+    { ...base, filenameRegex: '(?i)^example_[0-9]+\\.pdf$' },
+    { ...base, id: 'legacy' },
+  ]);
+  try {
+    vi.mocked(request).mockImplementation(async (url) =>
+      url === '/api/folder-scan'
+        ? { indexed_papers: 2, new_questions: 2, warnings: [] }
+        : { packs: [] },
+    );
+    const { container } = render(<PacksView onChange={vi.fn()} />);
+    fireEvent.change(folderInputs(container)[0], {
+      target: {
+        files: [file('EXAMPLE_7.PDF', 1), file('9702_s24_qp_22.pdf', 1), file('other.pdf', 1)],
+      },
+    });
+    await screen.findByText(/扫描 2 套原卷/);
+    const sent = (calls('/api/folder-scan')[0][1]?.body as FormData).getAll('sources');
+    expect(sent.map((f) => (f as File).name)).toEqual(['EXAMPLE_7.PDF', '9702_s24_qp_22.pdf']);
+  } finally {
+    packs.mockRestore();
+  }
+});
+
+test('scans nested 1Paper directories and drains every directory reader batch', async () => {
+  vi.mocked(request).mockImplementation(async (url) =>
+    url === '/api/folder-scan' ? { indexed_papers: 1, new_questions: 3 } : { packs: [] },
+  );
+  const leaf = (name: string) => ({
+    isFile: true,
+    file: (done: (value: File) => void) => done(file(name, 1)),
+  });
+  const dir = (name: string, ...batches: unknown[][]) => ({
+    name,
+    isDirectory: true,
+    createReader: () => ({
+      readEntries: (done: (value: unknown[]) => void) => done(batches.shift() ?? []),
+    }),
+  });
+  const names = ['9702_s24_qp_22.pdf', '9702_s24_ms_22.pdf'];
+  const root = dir(
+    '1Question-导入包-9702',
+    [dir('2024', [leaf(names[0])])],
+    [leaf(names[1]), leaf('notes.txt')],
+  );
+  const { container } = render(<PacksView onChange={vi.fn()} />);
+  fireEvent.drop(container.querySelector('.qpack-drop')!, {
+    dataTransfer: { items: [{ kind: 'file', webkitGetAsEntry: () => root }], files: [] },
+  });
+  await screen.findByText(/扫描 1 套原卷，新增 3 道题/);
+  const sent = (calls('/api/folder-scan')[0][1]?.body as FormData).getAll('sources');
+  expect(sent.map((f) => (f as File).name)).toEqual(names);
+  expect(screen.getByText(/已跳过 notes.txt/)).toBeTruthy();
+});
+
+test('reports a directory read failure without uploading a partial scan', async () => {
+  vi.mocked(request).mockResolvedValue({ packs: [] });
+  const { container } = render(<PacksView onChange={vi.fn()} />);
+  const root = {
+    isDirectory: true,
+    createReader: () => ({
+      readEntries: (_: unknown, fail: (error: Error) => void) => fail(new Error('目录读取失败')),
+    }),
+  };
+  fireEvent.drop(container.querySelector('.qpack-drop')!, {
+    dataTransfer: { items: [{ kind: 'file', webkitGetAsEntry: () => root }], files: [] },
+  });
+  expect((await screen.findByRole('alert')).textContent).toBe('目录读取失败');
+  expect(calls('/api/folder-scan')).toHaveLength(0);
 });

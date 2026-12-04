@@ -5,11 +5,11 @@ use pdf_document::{Document, Rect};
 use std::{
     collections::{BTreeMap, HashSet},
     fs,
-    io::{Cursor, Read},
+    io::Read,
     path::Path as FsPath,
     sync::OnceLock,
 };
-use tempfile::TempDir;
+use tempfile::{NamedTempFile, TempDir};
 use zip::ZipArchive;
 
 const MIB: usize = 1024 * 1024;
@@ -34,9 +34,19 @@ fn schema(v: &Value, manifest: bool) -> Result<(), String> {
     } else {
         (&QUESTION, QUESTION_SCHEMA)
     };
-    slot.get_or_init(|| jsonschema::validator_for(&serde_json::from_str(spec).unwrap()).unwrap())
-        .validate(v)
-        .map_err(|e| format!("{}: {}", e.instance_path, e))
+    slot.get_or_init(|| {
+        let mut schema: Value = serde_json::from_str(spec).unwrap();
+        // Only the filename spelling is pack-defined; verify all derived identity fields below.
+        let field = if manifest {
+            &mut schema["properties"]["sources"]["items"]["properties"]["filename"]
+        } else {
+            &mut schema["properties"]["source"]
+        };
+        field.as_object_mut().unwrap().remove("pattern");
+        jsonschema::validator_for(&schema).unwrap()
+    })
+    .validate(v)
+    .map_err(|e| format!("{}: {}", e.instance_path, e))
 }
 // JSON Schema treats 1.0 as an integer; serde_json stores it as a float.
 fn require_integer(v: &Value, field: &str) -> Result<(), ApiError> {
@@ -75,19 +85,85 @@ pub(crate) fn sha(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 pub(crate) fn source_name(name: &str) -> Option<Value> {
+    source_with(name, None)
+}
+fn safe_pdf(name: &str) -> bool {
+    name.len() <= 255
+        && name.to_ascii_lowercase().ends_with(".pdf")
+        && !name.starts_with('.')
+        && !name
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '/' | '\\' | ':'))
+}
+fn source_with(name: &str, supplied: Option<&packs::Pack>) -> Option<Value> {
+    if !safe_pdf(name) {
+        return None;
+    }
+    let registry = packs::all();
+    for pack in supplied.into_iter().chain(
+        registry
+            .values()
+            .map(|p| p.as_ref())
+            .filter(|p| supplied.is_none_or(|s| s.manifest["id"] != p.manifest["id"])),
+    ) {
+        if let Some(caps) = pack.filename_re.as_ref().and_then(|re| re.captures(name)) {
+            if caps
+                .get(1)
+                .is_some_and(|m| pack.manifest["id"] == m.as_str())
+            {
+                return source_meta(name, &caps);
+            }
+        }
+    }
     static NAME: OnceLock<regex::Regex> = OnceLock::new();
     let caps = NAME
         .get_or_init(|| {
-            regex::Regex::new(r"^([0-9]{4})_([msw])([0-9]{2})_(?:(qp|ms)_([0-9]{2})|(gt|er))\.pdf$")
-                .unwrap()
+            regex::Regex::new(
+                r"(?i)^([0-9]{4})_([msw])([0-9]{2})_(?:(qp|ms)_([0-9]{2})|(gt|er))\.pdf$",
+            )
+            .unwrap()
         })
         .captures(name)?;
+    let pack = supplied
+        .filter(|p| p.manifest["id"] == &caps[1])
+        .or_else(|| registry.get(&caps[1]).map(|p| p.as_ref()));
+    if caps.get(4).is_some() && pack.is_some_and(|p| p.filename_re.is_some()) {
+        return None;
+    }
+    source_meta(name, &caps)
+}
+fn source_meta(name: &str, caps: &regex::Captures<'_>) -> Option<Value> {
+    for n in [1, 2, 3] {
+        caps.get(n)?;
+    }
     let variant = caps.get(5).map_or("", |m| m.as_str());
+    let role = caps
+        .get(4)
+        .or_else(|| caps.get(6))?
+        .as_str()
+        .to_ascii_lowercase();
+    let season = caps[2].to_ascii_lowercase();
+    if !["m", "s", "w"].contains(&season.as_str())
+        || caps[3].len() != 2
+        || !caps[3].bytes().all(|c| c.is_ascii_digit())
+    {
+        return None;
+    }
+    if !matches!(role.as_str(), "gt" | "er")
+        && (!matches!(role.as_str(), "qp" | "ms")
+            || variant.len() != 2
+            || !variant.bytes().all(|c| c.is_ascii_digit()))
+    {
+        return None;
+    }
+    if matches!(role.as_str(), "gt" | "er") && !variant.is_empty() {
+        return None;
+    }
     let component = variant.get(..1).unwrap_or("");
     let exam = format!(
         "{}_{}{}{}",
         &caps[1],
-        &caps[2],
+        &season,
         &caps[3],
         if variant.is_empty() {
             String::new()
@@ -95,11 +171,9 @@ pub(crate) fn source_name(name: &str) -> Option<Value> {
             format!("_{variant}")
         }
     );
-    Some(
-        json!({"filename":name,"subject":&caps[1],"role":caps.get(4).or_else(||caps.get(6))?.as_str(),
+    Some(json!({"filename":name,"subject":&caps[1],"role":role,
         "exam_code":exam,"paper_type":if component.is_empty(){String::new()}else{format!("paper{component}")},
-        "season":&caps[2],"year":2000+caps[3].parse::<u64>().ok()?,"variant":variant,"component":component}),
-    )
+        "season":season,"year":2000+caps[3].parse::<u64>().ok()?,"variant":variant,"component":component}))
 }
 
 struct Checked {
@@ -133,36 +207,48 @@ fn member<R: Read + std::io::Seek>(
 pub(crate) async fn read_upload(
     mut form: Multipart,
     accepts_pack: bool,
-) -> Result<(Option<Vec<u8>>, BTreeMap<String, Vec<u8>>), ApiError> {
+    data: &FsPath,
+) -> Result<(Option<NamedTempFile>, BTreeMap<String, NamedTempFile>), ApiError> {
     let mut pack = None;
     let mut sources = BTreeMap::new();
     let mut total = 0usize;
     while let Some(mut field) = form.next_field().await.map_err(bad)? {
-        let name = field.file_name().unwrap_or("").to_ascii_lowercase();
+        let name = field.file_name().unwrap_or("").to_owned();
         let is_pack = field.name() == Some("pack")
             && accepts_pack
-            && name.ends_with(".1qpack")
+            && name.to_ascii_lowercase().ends_with(".1qpack")
             && pack.is_none();
+        let key = if accepts_pack {
+            name.to_ascii_lowercase()
+        } else {
+            name.clone()
+        };
         let is_source = field.name() == Some("sources")
-            && source_name(&name).is_some()
-            && !sources.contains_key(&name);
+            && safe_pdf(&name)
+            && (accepts_pack || source_name(&name).is_some())
+            && !sources.contains_key(&key);
         if !is_pack && !is_source {
             return Err(bad(format!("无效或重复的上传项：{name}")));
         }
-        let mut bytes = Vec::new();
+        use tokio::io::AsyncWriteExt;
+        let tmp = NamedTempFile::new_in(data).map_err(internal)?;
+        let mut out = tokio::fs::File::from_std(tmp.reopen().map_err(internal)?);
+        let mut len = 0;
         while let Some(chunk) = field.chunk().await.map_err(bad)? {
             total += chunk.len();
             if total > TOTAL_LIMIT
-                || bytes.len() + chunk.len() > if is_pack { PACK_LIMIT } else { PDF_LIMIT }
+                || len + chunk.len() > if is_pack { PACK_LIMIT } else { PDF_LIMIT }
             {
                 return Err(bad("数据包或原卷超过导入上限，请分批导入"));
             }
-            bytes.extend_from_slice(&chunk);
+            len += chunk.len();
+            out.write_all(&chunk).await.map_err(internal)?;
         }
+        out.flush().await.map_err(internal)?;
         if is_pack {
-            pack = Some(bytes);
+            pack = Some(tmp);
         } else {
-            sources.insert(name, bytes);
+            sources.insert(key, tmp);
         }
     }
     Ok((pack, sources))
@@ -170,10 +256,11 @@ pub(crate) async fn read_upload(
 
 fn inspect_zip(
     app: &App,
-    bytes: Vec<u8>,
-    mut external: BTreeMap<String, Vec<u8>>,
+    bytes: NamedTempFile,
+    mut external: BTreeMap<String, NamedTempFile>,
 ) -> Result<Checked, ApiError> {
-    let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|e| bad(format!("ZIP: {e}")))?;
+    let mut archive =
+        ZipArchive::new(bytes.reopen().map_err(internal)?).map_err(|e| bad(format!("ZIP: {e}")))?;
     if archive.len() > 2006 {
         return Err(bad("ZIP 文件数量超出上限"));
     }
@@ -273,7 +360,8 @@ fn inspect_zip(
     let mut ids = HashSet::new();
     for source in manifest["sources"].as_array().unwrap() {
         let name = text(source, "filename");
-        let derived = source_name(name).ok_or_else(|| bad(format!("sources.filename: {name}")))?;
+        let derived = source_with(name, subject_pack.as_ref())
+            .ok_or_else(|| bad(format!("sources.filename: {name}")))?;
         if derived["subject"] != subject
             || !used.insert(name)
             || !ids.insert(text(source, "file_id"))
@@ -297,7 +385,11 @@ fn inspect_zip(
             allowed.insert(path);
             Some(b)
         } else {
-            external.remove(name)
+            external
+                .remove(&name.to_ascii_lowercase())
+                .map(|f| fs::read(f.path()))
+                .transpose()
+                .map_err(internal)?
         };
         let path = if let Some(bytes) = bytes {
             if !bytes.starts_with(b"%PDF-") || sha(&bytes) != text(source, "sha256") {
@@ -310,7 +402,12 @@ fn inspect_zip(
             missing.push(name.to_owned());
             None
         };
-        files.push((source.clone(), path));
+        let mut meta = source.clone();
+        meta["subject"] = json!(subject);
+        files.push((meta, path));
+    }
+    if !external.is_empty() {
+        return Err(bad("存在未声明的原件"));
     }
     if embedded && names.contains("sources/") {
         allowed.insert("sources/".into());
@@ -343,7 +440,7 @@ pub(crate) async fn load_doc(app: &App, meta: &Value, path: &FsPath) -> Result<D
     let subject = if meta["subject"].is_string() {
         text(meta, "subject")
     } else {
-        &text(meta, "filename")[..4]
+        return Err(bad("缺少学科编号"));
     };
     let variant = text(meta, "variant");
     let exam = if variant.is_empty() {
@@ -580,7 +677,6 @@ pub(crate) fn init(db: &Connection) -> rusqlite::Result<()> {
         "CREATE TABLE IF NOT EXISTS qpacks(pack_id TEXT PRIMARY KEY, installed_at TEXT NOT NULL, data TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS qpack_questions(question_id TEXT PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE,
              pack_id TEXT NOT NULL REFERENCES qpacks(pack_id) ON DELETE CASCADE);
-         CREATE TABLE IF NOT EXISTS templates(id TEXT PRIMARY KEY, data TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS baskets(subject TEXT PRIMARY KEY, ids TEXT NOT NULL);",
     )
 }
@@ -615,12 +711,46 @@ impl Drop for Published {
     }
 }
 
+// Check existing content without monopolising the shared SQLite connection. Publication
+// rechecks the identity/metadata under the write lock; a concurrent change requires a retry.
+pub(crate) type Verified = BTreeMap<String, (u64, std::time::SystemTime)>;
+pub(crate) fn verify_existing<'a>(
+    app: &App,
+    sources: impl Iterator<Item = &'a Value>,
+) -> Result<Verified, ApiError> {
+    let mut verified = Verified::new();
+    for source in sources {
+        let hash = text(source, "sha256");
+        let id: Option<String> = app
+            .db
+            .lock()
+            .unwrap()
+            .query_row("SELECT id FROM imports WHERE hash=?1", [hash], |r| r.get(0))
+            .optional()
+            .map_err(internal)?;
+        if let Some(id) = id {
+            uuid::Uuid::parse_str(&id).map_err(internal)?;
+            let path = app.data.join("files").join(format!("{id}.pdf"));
+            let meta = match fs::symlink_metadata(&path) {
+                Ok(m) => m,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(internal(e)),
+            };
+            if !meta.is_file() || sha(&fs::read(path).map_err(internal)?) != hash {
+                return Err(err(StatusCode::CONFLICT, "现有原卷已变化"));
+            }
+            verified.insert(id, (meta.len(), meta.modified().map_err(internal)?));
+        }
+    }
+    Ok(verified)
+}
 pub(crate) fn save_source(
     app: &App,
     tx: &Connection,
     source: &Value,
     path: &FsPath,
     published: &mut Published,
+    verified: &Verified,
 ) -> Result<String, ApiError> {
     let hash = text(source, "sha256");
     let found: Option<String> = tx
@@ -633,9 +763,8 @@ pub(crate) fn save_source(
     }
     let dest = app.data.join("files").join(format!("{id}.pdf"));
     if dest.exists() {
-        if !fs::symlink_metadata(&dest).map_err(internal)?.is_file()
-            || sha(&fs::read(&dest).map_err(internal)?) != hash
-        {
+        let m = fs::symlink_metadata(&dest).map_err(internal)?;
+        if !m.is_file() || verified.get(&id) != Some(&(m.len(), m.modified().map_err(internal)?)) {
             return Err(err(StatusCode::CONFLICT, "现有原卷已变化，未发布新数据"));
         }
     } else {
@@ -644,7 +773,7 @@ pub(crate) fn save_source(
     }
     let mut payload = source.clone();
     payload["id"] = json!(id);
-    payload["subject"] = json!(&text(source, "filename")[..4]);
+    payload["subject"] = source["subject"].clone();
     payload["hash"] = json!(hash);
     payload["status"] = json!("published");
     payload["file_url"] = json!(format!("/api/files/{id}"));
@@ -661,9 +790,13 @@ pub(crate) fn question_for_bank(mut q: Value, pack: &packs::Pack, qp: &str, ms: 
     tags.sort_by_key(|t| t["tag_role"] != "primary");
     for tag in &mut tags {
         let point = &pack.syllabus["points"][text(tag, "tag_id")];
-        let chapter = text(tag, "syllabus_ref").split('.').next().unwrap_or("");
-        tag["topic"] = pack.syllabus["chapters"][chapter].clone();
-        tag["topic_cn"] = tag["topic"].clone();
+        let chapter = text(tag, "syllabus_ref")
+            .split('.')
+            .next()
+            .unwrap_or("")
+            .to_owned();
+        tag["topic"] = pack.syllabus["chaptersEn"][&chapter].clone();
+        tag["topic_cn"] = pack.syllabus["chapters"][&chapter].clone();
         tag["knowledge_point_cn"] = point["cn"].clone();
         tag["knowledge_point_en"] = point["en"].clone();
     }
@@ -743,7 +876,7 @@ fn conflict_stats(
 }
 
 async fn load_request(app: &App, form: Multipart) -> Result<Checked, ApiError> {
-    let (pack, sources) = read_upload(form, true).await?;
+    let (pack, sources) = read_upload(form, true, &app.data).await?;
     let pack = pack.ok_or_else(|| bad("请选择 .1qpack 文件"))?;
     let clone = app.clone();
     let mut checked = tokio::task::spawn_blocking(move || inspect_zip(&clone, pack, sources))
@@ -779,6 +912,7 @@ pub async fn import(State(app): State<App>, form: Multipart) -> Result<Json<Valu
 fn install(app: &App, mut checked: Checked) -> Result<Json<Value>, ApiError> {
     let id = text(&checked.manifest, "pack_id");
     let subject = text(&checked.manifest, "subject");
+    let verified = verify_existing(app, checked.sources.iter().map(|(s, _)| s))?;
     let mut db = app.db.lock().unwrap();
     let (replaced, foreign, _) = conflict_stats(&db, &checked)?;
     if !foreign.is_empty() {
@@ -789,6 +923,14 @@ fn install(app: &App, mut checked: Checked) -> Result<Json<Value>, ApiError> {
     }
     let mut publish = Published::new();
     let tx = db.transaction().map_err(internal)?;
+    let old = old_sources(&tx, id)?;
+    let incoming = json!(checked
+        .questions
+        .iter()
+        .map(|q| text(q, "id"))
+        .collect::<Vec<_>>())
+    .to_string();
+    remove_owned(&tx, id, &incoming)?;
     tx.execute("INSERT INTO qpacks VALUES(?1,?2,?3) ON CONFLICT(pack_id) DO UPDATE SET installed_at=excluded.installed_at,data=excluded.data",
         params![id,now(),checked.manifest.to_string()]).map_err(internal)?;
     let installed = packs::get(subject);
@@ -801,7 +943,14 @@ fn install(app: &App, mut checked: Checked) -> Result<Json<Value>, ApiError> {
     for (source, path) in &checked.sources {
         sources.insert(
             text(source, "file_id"),
-            save_source(app, &tx, source, path.as_ref().unwrap(), &mut publish)?,
+            save_source(
+                app,
+                &tx,
+                source,
+                path.as_ref().unwrap(),
+                &mut publish,
+                &verified,
+            )?,
         );
     }
     for q in &checked.questions {
@@ -833,7 +982,9 @@ fn install(app: &App, mut checked: Checked) -> Result<Json<Value>, ApiError> {
         fs::rename(&pack.dir, &dest).map_err(internal)?;
         pack.dir = dest;
     }
+    let mut gc = prune(app, &tx, &old)?;
     tx.commit().map_err(internal)?;
+    gc.committed = true;
     publish.committed = true;
     if let Some(pack) = checked.subject_pack {
         packs::activate(subject.into(), pack);
@@ -855,4 +1006,148 @@ pub async fn list(State(app): State<App>) -> Result<Json<Value>, ApiError> {
         installed.push(manifest);
     }
     Ok(Json(json!({"packs":installed})))
+}
+
+fn old_sources(db: &Connection, id: &str) -> Result<Vec<String>, ApiError> {
+    let mut stmt=db.prepare("SELECT json_extract(s.value,'$.sha256') FROM qpacks p,json_each(p.data,'$.sources') s WHERE p.pack_id=?1").map_err(internal)?;
+    let rows = stmt.query_map([id], |r| r.get(0)).map_err(internal)?;
+    rows.collect::<Result<_, _>>().map_err(internal)
+}
+fn remove_owned(tx: &Connection, id: &str, keep: &str) -> Result<usize, ApiError> {
+    tx.execute("DELETE FROM question_focus WHERE question_id IN (SELECT question_id FROM qpack_questions WHERE pack_id=?1)",[id]).map_err(internal)?;
+    let n=tx.execute("DELETE FROM questions WHERE id IN (SELECT question_id FROM qpack_questions WHERE pack_id=?1) AND id NOT IN (SELECT value FROM json_each(?2))",params![id,keep]).map_err(internal)?;
+    tx.execute("DELETE FROM qpack_questions WHERE pack_id=?1", [id])
+        .map_err(internal)?;
+    if n > 0 {
+        for (table, col, guard) in [
+            ("baskets", "ids", "1"),
+            (
+                "settings",
+                "value",
+                "key LIKE 'basket:%' AND json_valid(value)",
+            ),
+        ] {
+            tx.execute_batch(&format!("UPDATE {table} SET {col}=(SELECT json_group_array(j.value) FROM json_each({table}.{col}) j WHERE EXISTS (SELECT 1 FROM questions WHERE id=j.value)) WHERE {guard}")).map_err(internal)?;
+        }
+    }
+    Ok(n)
+}
+struct Pruned {
+    stage: TempDir,
+    moved: Vec<(PathBuf, PathBuf)>,
+    committed: bool,
+}
+impl Drop for Pruned {
+    fn drop(&mut self) {
+        if !self.committed {
+            for (old, tmp) in self.moved.iter().rev() {
+                let _ = fs::rename(tmp, old);
+            }
+        }
+    }
+}
+fn prune(app: &App, tx: &Connection, hashes: &[String]) -> Result<Pruned, ApiError> {
+    let mut gc = Pruned {
+        stage: tempfile::tempdir_in(&app.data).map_err(internal)?,
+        moved: vec![],
+        committed: false,
+    };
+    let mut st=tx.prepare("DELETE FROM imports WHERE hash IN (SELECT value FROM json_each(?1))
+        AND NOT EXISTS (SELECT 1 FROM qpacks p,json_each(p.data,'$.sources') s WHERE json_extract(s.value,'$.sha256')=imports.hash)
+        AND NOT EXISTS (SELECT 1 FROM questions q WHERE imports.id IN (json_extract(q.data,'$.qp_file_id'),json_extract(q.data,'$.ms_file_id'))) RETURNING id").map_err(internal)?;
+    let ids = st
+        .query_map([json!(hashes).to_string()], |r| r.get::<_, String>(0))
+        .map_err(internal)?;
+    for id in ids {
+        let id = id.map_err(internal)?;
+        uuid::Uuid::parse_str(&id).map_err(internal)?;
+        let old = app.data.join("files").join(format!("{id}.pdf"));
+        tx.execute("DELETE FROM rendered_pages WHERE file_id=?1", [&id])
+            .map_err(internal)?;
+        let cache = app.data.join("renders/cache").join(&id);
+        for (src, dst) in [
+            (old, gc.stage.path().join(format!("{id}.pdf"))),
+            (cache, gc.stage.path().join(&id)),
+        ] {
+            match fs::rename(&src, &dst) {
+                Ok(()) => gc.moved.push((src, dst)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(e) => return Err(internal(e)),
+            }
+        }
+    }
+    Ok(gc)
+}
+pub async fn uninstall(
+    State(app): State<App>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    tokio::task::spawn_blocking(move || {
+        let mut db = app.db.lock().unwrap();
+        let tx = db.transaction().map_err(internal)?;
+        let old = old_sources(&tx, &id)?;
+        let n = remove_owned(&tx, &id, "[]")?;
+        if tx
+            .execute("DELETE FROM qpacks WHERE pack_id=?1", [&id])
+            .map_err(internal)?
+            == 0
+        {
+            return Err(err(StatusCode::NOT_FOUND, "数据包未安装"));
+        }
+        let mut gc = prune(&app, &tx, &old)?;
+        tx.commit().map_err(internal)?;
+        gc.committed = true;
+        Ok(Json(
+            json!({"pack_id":id,"removed_questions":n,"removed_files":gc.moved.iter().filter(|(path,_)|path.extension().is_some_and(|s|s=="pdf")).count()}),
+        ))
+    })
+    .await
+    .map_err(internal)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn supplied_filename_pattern_is_authoritative_for_qp_ms() {
+        let mut custom = packs::load(
+            "9702",
+            &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/packs/9702"),
+        )
+        .unwrap();
+        custom.filename_re = Some(
+            regex::Regex::new(r"^exam-(9702)-([msw])([0-9]{2})-(qp|ms)-([0-9]{2})\.pdf$").unwrap(),
+        );
+        let meta = source_with("exam-9702-s24-qp-22.pdf", Some(&custom)).unwrap();
+        assert_eq!(meta["exam_code"], "9702_s24_22");
+        assert_eq!(meta["paper_type"], "paper2");
+        assert!(source_with("9702_s24_qp_22.pdf", Some(&custom)).is_none());
+        assert!(source_with("../exam-9702-s24-qp-22.pdf", Some(&custom)).is_none());
+        custom.filename_re = None;
+        assert!(source_with("9702_s24_qp_22.pdf", Some(&custom)).is_some());
+    }
+    #[test]
+    fn ownership_refresh_removes_only_withdrawn_questions() {
+        let db = Connection::open_in_memory().unwrap();
+        init_db(&db).unwrap();
+        db.execute_batch("INSERT INTO qpacks VALUES('pack','now','{}');
+            INSERT INTO questions VALUES('withdrawn','9702','{}'),('retained','9702','{}'),('unowned','9702','{}');
+            INSERT INTO qpack_questions VALUES('withdrawn','pack'),('retained','pack');").unwrap();
+        assert_eq!(remove_owned(&db, "pack", r#"["retained"]"#).unwrap(), 1);
+        assert_eq!(
+            db.query_row(
+                "SELECT count(*) FROM questions WHERE id IN ('retained','unowned')",
+                [],
+                |r| r.get::<_, usize>(0)
+            )
+            .unwrap(),
+            2
+        );
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM qpack_questions", [], |r| r
+                .get::<_, usize>(0))
+                .unwrap(),
+            0
+        );
+    }
 }

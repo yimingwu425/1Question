@@ -8,6 +8,7 @@ use std::{
 };
 pub struct Pack {
     pub manifest: Value,
+    pub filename_re: Option<regex::Regex>,
     pub rules: Value,
     pub syllabus: Value,
     pub dir: PathBuf,
@@ -83,12 +84,22 @@ pub fn load(code: &str, dir: &FsPath) -> Result<Pack, String> {
             return Err(format!("Invalid syllabus point: {code}/{id}"));
         }
     }
-    let re = regex::Regex::new(m["filenameRegex"].as_str().ok_or("Missing filenameRegex")?)
-        .map_err(|e| e.to_string())?;
-    if re.captures_len() != 6 {
-        return Err(format!("Expected five filename captures: {code}"));
-    }
+    let filename_re = m
+        .get("filenameRegex")
+        .map(|v| {
+            let re = regex::Regex::new(&format!(
+                r"\A(?:{})\z",
+                v.as_str().ok_or("Invalid filenameRegex")?
+            ))
+            .map_err(|e| e.to_string())?;
+            if !(6..=7).contains(&re.captures_len()) {
+                return Err(format!("Expected five or six filename captures: {code}"));
+            }
+            Ok(re)
+        })
+        .transpose()?;
     Ok(Pack {
+        filename_re,
         manifest: m,
         rules,
         syllabus,
@@ -165,11 +176,27 @@ pub fn seed_subject(
     for (id, v) in pack.syllabus["points"].as_object().unwrap() {
         let reference = v["syllabusRef"].as_str().unwrap_or("");
         let ch = reference.split('.').next().unwrap_or("");
-        let row = json!({"tag_id":id,"syllabus_ref":reference,"topic":pack.syllabus["chapters"][ch],"topic_cn":pack.syllabus["chapters"][ch],"knowledge_point_cn":v["cn"],"knowledge_point_en":v["en"],"syllabus_page":v["page"]});
+        let row = json!({"tag_id":id,"syllabus_ref":reference,"topic":pack.syllabus["chaptersEn"][ch],"topic_cn":pack.syllabus["chapters"][ch],"knowledge_point_cn":v["cn"],"knowledge_point_en":v["en"],"syllabus_page":v["page"]});
         db.execute(
-            "INSERT OR IGNORE INTO syllabus_points VALUES(?1,?2,?3)",
+            "INSERT INTO syllabus_points VALUES(?1,?2,?3) ON CONFLICT(subject,tag_id) DO UPDATE SET data=json_set(syllabus_points.data,'$.topic',json_extract(excluded.data,'$.topic')) WHERE json_type(excluded.data,'$.topic')='text' AND (json_extract(syllabus_points.data,'$.topic') IS NULL OR json_extract(syllabus_points.data,'$.topic')=json_extract(syllabus_points.data,'$.topic_cn'))",
             params![code, id, row.to_string()],
         )?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn bundled_chapters_have_separate_bilingual_titles() {
+        for subject in ["9701", "9702", "9708", "9709"] {
+            let pack = load(subject, &bundled().join(subject)).unwrap();
+            for (chapter, cn) in pack.syllabus["chapters"].as_object().unwrap() {
+                let en = pack.syllabus["chaptersEn"][chapter].as_str().unwrap();
+                assert!(en.chars().any(|c| c.is_ascii_alphabetic()));
+                assert_ne!(cn, en);
+            }
+        }
+    }
 }

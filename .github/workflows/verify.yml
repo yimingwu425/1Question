@@ -26,7 +26,7 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y poppler-utils
+          sudo apt-get install -y poppler-utils libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
           rustup update stable --no-self-update
           rustup default stable
           python -m pip install -r tools/qpack_pipeline/requirements.txt
@@ -40,6 +40,6 @@ jobs:
           echo "STUDY_PDFCRAFT_BIN=$GITHUB_WORKSPACE/.toolchain/pdfcraft-cli/pdfcraft-cli-0.20.0-linux-x86_64/pdfcraft-cli" >> "$GITHUB_ENV"
       - name: Validate native and web icon resources
         run: python3 scripts/app-icons.py --check
-      - name: Run isolated regressions and production build
+      - name: Test server, desktop and web; build production UI
         run: ./scripts/test-all.sh
 

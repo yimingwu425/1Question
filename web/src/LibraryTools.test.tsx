@@ -895,3 +895,49 @@ test.each(['generate', 'generate error', 'layout PATCH', 'folder export'])(
     expect(generate.disabled).toBe(false);
   },
 );
+
+test.each(['打开方案', '打印预览', '复制并编辑'])('opens saved history via %s', async (action) => {
+  const plan = {
+    id: 'old',
+    title: '期末试卷',
+    subject: '9708',
+    paperType: 'paper2essay',
+    mode: 'paper',
+    layout: { style: 'wide', minutes: 24, subtitle: '二班', cover: false },
+    targetMarks: 20,
+    actualMarks: 20,
+    printedMarks: 20,
+    exactTarget: true,
+    actualQuestions: 0,
+    questions: [],
+    downloadUrl: '/old',
+  };
+  vi.mocked(request).mockImplementation(async (url, opts) => {
+    if (url === '/api/compositions') return { compositions: [{ id: plan.id, title: plan.title }] };
+    if (url.endsWith('/render-preview'))
+      return { document: 'student', totalPages: 1, pages: [{ page: 1, url: '/old/page1' }] };
+    if (url === '/api/compositions/old')
+      return opts?.method === 'PATCH'
+        ? {
+            ...plan,
+            id: 'copy',
+            title: JSON.parse(opts.body as string).title,
+            downloadUrl: '/copy',
+          }
+        : plan;
+    return {};
+  });
+  render(<ComposerView onOpen={vi.fn()} />);
+  fireEvent.click(screen.getByText('历史组卷记录'));
+  fireEvent.click(await screen.findByRole('button', { name: action }));
+  await screen.findByRole('heading', {
+    name: action === '复制并编辑' ? '期末试卷（副本）' : '期末试卷',
+  });
+  expect(screen.getByLabelText<HTMLSelectElement>('学科').value).toBe('9708');
+  expect(screen.getByLabelText<HTMLInputElement>('整卷计时（分钟）').value).toBe('24');
+  if (action === '打印预览')
+    expect((await screen.findByRole('img')).getAttribute('src')).toBe('/old/page1');
+  expect(vi.mocked(request).mock.calls.filter(([, opts]) => opts?.method === 'PATCH')).toHaveLength(
+    action === '复制并编辑' ? 1 : 0,
+  );
+});

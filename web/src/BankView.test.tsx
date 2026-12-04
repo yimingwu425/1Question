@@ -240,3 +240,26 @@ test('basket reload aborts failed siblings, disables stale controls, and aborts 
     usePacks.mockRestore();
   }
 });
+
+test('shows the first available syllabus label without hiding a modern topic', async () => {
+  const variants = [
+    { topics: ['现代标签'], legacy_metadata: { tags: [{ knowledge_point_cn: '隐藏旧标签' }] } },
+    { legacy_metadata: { tags: [{ knowledge_point_cn: '旧知识点', topic_cn: '隐藏旧章节' }] } },
+    { legacy_metadata: { tags: [{ topic_cn: '旧章节' }] } },
+    { legacy_metadata: { tags: [{ syllabusRef: '3.1.2' }] } },
+    { status: 'unclassified' },
+    {},
+  ];
+  vi.mocked(request).mockImplementation(async (path) =>
+    path.startsWith('/api/questions?')
+      ? { questions: variants.map((v, i) => ({ id: String(i), subject: '9702', text: '', ...v })) }
+      : {},
+  );
+  const { container } = render(
+    <BankView subject="9702" query="" onSubject={vi.fn()} onQuery={vi.fn()} onOpen={vi.fn()} />,
+  );
+  await screen.findByText(/现代标签/);
+  expect(
+    [...container.querySelectorAll('.q-meta')].map((el) => el.textContent?.split(' · ').pop()),
+  ).toEqual(['现代标签', '旧知识点', '旧章节', '3.1.2', '未标考纲', '待标注考点']);
+});

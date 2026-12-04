@@ -12,7 +12,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from jsonschema import Draft202012Validator
-from common import BUNDLED_PACKS, HERE, check_cover, digest, extract, identify, mcq_key, read_json, region_text, tokens
+from common import BUNDLED_PACKS, HERE, candidates, check_cover, digest, extract, filename_pattern, identify, mcq_key, read_json, region_text, tokens
 
 MAX_ARCHIVE = 96 * 1024 * 1024
 MAX_EXPANDED = 240 * 1024 * 1024
@@ -46,6 +46,8 @@ def regions(q, role, pages):
         w, h = p["page_width"], p["page_height"]
         require(abs(r["page_width"] - w) <= 0.1 and abs(r["page_height"] - h) <= 0.1,
                 label, "尺寸与原 PDF 不符")
+        require("page_rotation" not in r or r["page_rotation"] == p["rotation"],
+                label + ".page_rotation", "旋转角度与原 PDF 不符")
         x0, y0, x1, y1 = r["bbox"]
         require(0 <= x0 < x1 <= w and 0 <= y0 < y1 <= h, label + ".bbox", "坐标为空或越界")
     return region_text(pages, areas)
@@ -84,11 +86,15 @@ def validate(q, exam, subject, roles, sources, evidence, syllabus, is_mcq, offic
     require(shared == sorted(set(shared)) and all(p <= len(qp_pages) for p in shared),
             "layout_hints.shared_stimulus_pages", "共用材料页码重复或超出原卷范围")
 
+    warnings = 0
+
     def overlap(proposed, found, field):
+        nonlocal warnings
         expected, real = tokens(proposed), tokens(found)
         rate = len(expected & real) / max(1, len(expected))
         require(rate >= 0.70 and bool(real), field,
                 f"所选 PDF 区域与文本关键词重合度 {rate:.0%}，至少需要 70%")
+        warnings += int(rate < 0.85)
     overlap(q["stem_text"], stem, "stem_text/qp_regions")
     if is_mcq:
         expected = official.get(int(n), {}).get("answer")
@@ -102,6 +108,24 @@ def validate(q, exam, subject, roles, sources, evidence, syllabus, is_mcq, offic
         require(q["mcq_answer"] is None, "mcq_answer", "主观题应为 null")
         overlap(q["answer_text"], answer, "answer_text/ms_regions")
     seen.add(q["id"])
+    return warnings
+
+
+def cached_pages(work, path, source_hash, cache_hash):
+    cache = work / "evidence" / (path.stem + ".json")
+    if cache_hash and cache.is_file():
+        raw = cache.read_bytes()
+        if digest(raw) == cache_hash:
+            doc = json.loads(raw)
+            if isinstance(doc, dict) and doc.get("source_sha256") == source_hash and doc.get("pages"):
+                return doc["pages"]
+    # Older workspaces have only bare page arrays, with no PDF binding.
+    return extract(path)
+
+
+def chapter_topics(tags, chapters):
+    names = (chapters.get(tag["syllabus_ref"].split(".", 1)[0]) for tag in tags)
+    return list(dict.fromkeys(name for name in names if name))
 
 
 def pack(work, out, pack_id, model, mode, subject_pack):
@@ -125,10 +149,11 @@ def pack(work, out, pack_id, model, mode, subject_pack):
             require(digest(archived_meta["subject_pack/syllabus.pdf"]) == syllabus.get("sourceSha256"),
                     "subject_pack.syllabus.pdf", "哈希与 syllabus.json 不一致")
     sources, evidence, embedded = {}, {}, {}
+    pattern = filename_pattern(inventory if "filenameRegex" in inventory else profile)
     found_ids = set()
     for s in inventory["sources"]:
         name = s["filename"]
-        parsed = identify(name)
+        parsed = identify(name, pattern)
         require(parsed and name not in sources and s["file_id"] not in found_ids
                 and parsed.pop("subject") == subject
                 and all(s[k] == x for k, x in parsed.items()), "sources", f"无效或重复来源：{name}")
@@ -138,12 +163,13 @@ def pack(work, out, pack_id, model, mode, subject_pack):
                 "sources.sha256", f"原件已变化：{name}")
         if mode == "embedded":
             embedded[f"sources/{name}"] = data
-        evidence[name] = extract(path)
+        evidence[name] = cached_pages(work, path, s["sha256"], inventory.get("evidence_sha256", {}).get(name))
         check_cover(path, {**s, "subject": subject}, evidence[name])
         require(len(evidence[name]) == s["pages"], "sources.pages", f"原件页数已变化：{name}")
         sources[name] = s
         found_ids.add(s["file_id"])
     rows, seen = [], set()
+    overlap_warnings = missing_companion_pages = 0
     for exam, roles in sorted(inventory["groups"].items()):
         qp, ms = sources[roles["qp"]], sources[roles["ms"]]
         require(qp["exam_code"] == ms["exam_code"] == exam and qp["role"] == "qp" and ms["role"] == "ms",
@@ -156,10 +182,19 @@ def pack(work, out, pack_id, model, mode, subject_pack):
         for q in proposal:
             n = q.get("question_no", "?") if isinstance(q, dict) else "?"
             try:
-                validate(q, exam, subject, roles, sources, evidence, syllabus["points"], is_mcq, official, seen)
+                overlap_warnings += validate(q, exam, subject, roles, sources, evidence, syllabus["points"], is_mcq, official, seen)
             except (ValueError, KeyError, TypeError) as e:
                 raise ValueError(f"{exam} Q{n} {e}") from e
+            if syllabus.get("chapters"):
+                q["topics"] = chapter_topics(q["syllabus_tags"], syllabus["chapters"])
+                check_schema(QUESTION, q)
             rows.append(q)
+        # A verified proposal can repair a missed MS anchor. Report remaining
+        # distinct QP pages whose candidate lacks a corresponding answer.
+        paired = set(official if is_mcq else candidates(evidence[ms["filename"]], "ms"))
+        paired.update(int(q["question_no"]) for q in proposal)
+        missing_companion_pages += len({r["page"] for n, rr in candidates(evidence[qp["filename"]], "qp").items()
+                                        if n not in paired for r in rr})
     rows.sort(key=lambda q: (q["id"].split("::")[0], int(q["question_no"])))
     questions = "".join(json.dumps(q, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
                         for q in rows).encode("utf-8")
@@ -184,6 +219,9 @@ def pack(work, out, pack_id, model, mode, subject_pack):
         os.replace(staging, out)
     finally:
         Path(staging).unlink(missing_ok=True)
+    print(f"QA: questions={len(rows)} unclassified={sum(not q['topics'] for q in rows)} "
+          f"needs_review={sum(q['quality']['status'] == 'needs_review' for q in rows)} "
+          f"low_overlap_warnings={overlap_warnings} missing_companion_pages={missing_companion_pages}")
     print(f"PASS pack: {manifest['pack_id']}; {len(rows)} questions; {mode}; {out}")
 
 

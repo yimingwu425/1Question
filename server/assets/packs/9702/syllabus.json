@@ -1138,6 +1138,33 @@
       "page": 39
     }
   },
+  "chaptersEn": {
+    "1": "Physical quantities and units",
+    "2": "Kinematics",
+    "3": "Dynamics",
+    "4": "Forces, density and pressure",
+    "5": "Work, energy and power",
+    "6": "Deformation of solids",
+    "7": "Waves",
+    "8": "Superposition",
+    "9": "Electricity",
+    "10": "D.C. circuits",
+    "11": "Particle physics",
+    "12": "Motion in a circle",
+    "13": "Gravitational fields",
+    "14": "Temperature",
+    "15": "Ideal gases",
+    "16": "Thermodynamics",
+    "17": "Oscillations",
+    "18": "Electric fields",
+    "19": "Capacitance",
+    "20": "Magnetic fields",
+    "21": "Alternating currents",
+    "22": "Quantum physics",
+    "23": "Nuclear physics",
+    "24": "Medical physics",
+    "25": "Astronomy and cosmology"
+  },
   "chapters": {
     "1": "物理量与单位",
     "2": "运动学",

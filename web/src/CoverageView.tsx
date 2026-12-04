@@ -215,6 +215,26 @@ export function CoverageView({
       ) : (
         data && (
           <>
+            {data.sample.questions === 0 && (
+              <div className="empty-onboarding" role="region" aria-label="导入题库引导">
+                <div>
+                  <strong>当前筛选范围内还没有真题记录</strong>
+                  <p>
+                    请前往「数据包管理」拖入 <code>.1qpack</code> 数据包，或直接扫描从 1Paper 导出的
+                    QP / MS 文件夹即可建立本地题库。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    location.hash = '/packs';
+                  }}
+                >
+                  前往数据包管理
+                </button>
+              </div>
+            )}
             <div className="bank-metrics">
               <div>
                 <span>真题记录</span>

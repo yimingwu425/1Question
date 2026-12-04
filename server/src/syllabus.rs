@@ -15,6 +15,11 @@ pub fn overlay(subject: &str, p: &mut Value) {
         .next()
         .unwrap_or("")
         .to_owned();
+    if p["topic"].is_null() || p["topic"] == p["topic_cn"] {
+        if let Some(en) = pack.syllabus["chaptersEn"][&chapter].as_str() {
+            p["topic"] = json!(en);
+        }
+    }
     if let Some(cn) = pack.syllabus["chapters"][&chapter].as_str() {
         p["original_topic_cn"] = p["topic_cn"].clone();
         p["topic_cn"] = json!(format!("{chapter} {cn}"));

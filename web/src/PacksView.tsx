@@ -49,8 +49,39 @@ function form(pack: File | null, originals: File[]) {
   return body;
 }
 
-function sources(files: FileList | null) {
-  return Array.from(files || []).filter((f) => sourcePattern.test(f.name));
+function packPattern(pattern?: string) {
+  if (!pattern) return sourcePattern;
+  try {
+    // Pack manifests use Rust regex syntax, including the leading (?i) flag.
+    return new RegExp(pattern.replace(/^\(\?i\)/, ''), pattern.startsWith('(?i)') ? 'i' : '');
+  } catch {
+    return sourcePattern;
+  }
+}
+
+// Directory readers return batches; only an empty batch means end of directory.
+async function directoryFiles(root: FileSystemEntry): Promise<File[]> {
+  const files: File[] = [];
+  async function visit(entry: FileSystemEntry): Promise<void> {
+    if (entry.isFile) {
+      files.push(
+        await new Promise<File>((resolve, reject) =>
+          (entry as FileSystemFileEntry).file(resolve, reject),
+        ),
+      );
+    } else if (entry.isDirectory) {
+      const reader = (entry as FileSystemDirectoryEntry).createReader();
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) =>
+          reader.readEntries(resolve, reject),
+        );
+        if (!batch.length) break;
+        for (const child of batch) await visit(child);
+      }
+    }
+  }
+  await visit(root);
+  return files;
 }
 
 export function PacksView({ onChange }: { onChange: () => void }) {
@@ -60,6 +91,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
   const [originals, setOriginals] = useState<File[]>([]);
   const [plan, setPlan] = useState<Preview | null>(null);
   const [status, setStatus] = useState('');
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const busyLock = useRef(false);
@@ -81,6 +113,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
     setBusy(true);
     setError('');
     setStatus('');
+    setWarnings([]);
     try {
       await task();
     } catch (error) {
@@ -90,7 +123,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       busyLock.current = false;
     }
   }
-  function select(pack: File, originals: File[] = []) {
+  function select(pack: File, originals: File[] = [], skipped: string[] = []) {
     if (busyLock.current) return;
     if (!/\.1qpack$/i.test(pack.name)) {
       setError('请选择 .1qpack 文件');
@@ -104,6 +137,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       setPlan(null);
     }
     void action(async () => {
+      setWarnings(skipped);
       const next = await request<Preview>('/api/qpacks/preview', {
         method: 'POST',
         body: form(pack, originals),
@@ -116,12 +150,15 @@ export function PacksView({ onChange }: { onChange: () => void }) {
   function matchExternalFiles(files: File[]) {
     if (!file || plan?.manifest.source_mode !== 'external_ref' || busyLock.current) return;
     const expected = new Set(plan.missing_sources.map((name) => name.toLowerCase()));
-    const matches = files.filter((pdf) => expected.has(pdf.name.toLowerCase()));
+    const { accepted: matches, skipped } = partition(files, (name) =>
+      expected.has(name.toLowerCase()),
+    );
     if (!matches.length) {
+      setWarnings(skipped);
       setError('所选文件夹没有匹配待补齐清单的原件。');
       return;
     }
-    select(file, [...originals, ...matches]);
+    select(file, [...originals, ...matches], skipped);
   }
   function importPack() {
     if (!file || !plan?.can_import) return;
@@ -138,9 +175,33 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       await reload();
     });
   }
-  function scanFolder(files: File[]) {
+  function partition(files: File[], matches: (name: string) => boolean) {
+    const accepted: File[] = [],
+      skipped: string[] = [];
+    for (const file of files) {
+      const reason = !matches(file.name)
+        ? '文件名不匹配'
+        : file.size > pdfLimit
+          ? '超过 25 MiB'
+          : '';
+      if (reason) skipped.push(`已跳过 ${file.webkitRelativePath || file.name}（${reason}）`);
+      else accepted.push(file);
+    }
+    return { accepted, skipped };
+  }
+  function scanFolder(selection: File[] | FileSystemEntry) {
     void action(async () => {
-      if (!files.length) throw new Error('所选文件夹没有可配对的 CAIE 原卷。');
+      const patterns = packs.map((pack) => packPattern(pack.filenameRegex));
+      if (!patterns.length) patterns.push(sourcePattern);
+      const { accepted: files, skipped } = partition(
+        Array.isArray(selection) ? selection : await directoryFiles(selection),
+        (name) =>
+          /\.pdf$/i.test(name) &&
+          (patterns.some((pattern) => pattern.test(name)) ||
+            (sourcePattern.test(name) && /_(gt|er)\.pdf$/i.test(name))),
+      );
+      setWarnings(skipped);
+      if (!files.length) throw new Error('所选文件夹没有可扫描的原卷。');
       const r = await request<{
         new_questions: number;
         indexed_papers: number;
@@ -149,7 +210,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       setStatus(
         `扫描 ${r.indexed_papers} 套原卷，新增 ${r.new_questions} 道题。未标考纲，可按年份和卷别组卷。`,
       );
-      if (r.warnings?.length) setError(r.warnings.join('；'));
+      if (r.warnings?.length) setWarnings([...skipped, ...r.warnings]);
       onChange();
     });
   }
@@ -188,13 +249,25 @@ export function PacksView({ onChange }: { onChange: () => void }) {
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
+          if (busyLock.current) return;
+          const items = Array.from(e.dataTransfer.items || []).filter(
+            (item) => item.kind === 'file',
+          );
+          if (items.length === 1) {
+            const entry = items[0].webkitGetAsEntry?.();
+            if (entry?.isDirectory) {
+              scanFolder(entry);
+              return;
+            }
+          }
           const dropped = Array.from(e.dataTransfer.files);
-          if (dropped.length !== 1) setError('每次拖入一个 .1qpack 文件。');
+          if (items.length > 1 || dropped.length !== 1)
+            setError('请每次拖入一个 .1qpack 文件或原卷文件夹。');
           else select(dropped[0]);
         }}
       >
         <Upload size={20} aria-hidden="true" />
-        <p>拖入一个 .1qpack，或选择文件导入。</p>
+        <p>拖入一个 .1qpack 文件导入，或拖入 1Paper 导出的原卷文件夹进行扫描。</p>
         <button className="primary" disabled={busy} onClick={() => picker.current?.click()}>
           <PackagePlus size={16} /> 导入 .1qpack 数据包
         </button>
@@ -227,7 +300,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
         {...directory}
         ref={folderPicker}
         onChange={(e) => {
-          scanFolder(sources(e.target.files));
+          scanFolder(Array.from(e.target.files || []));
           e.target.value = '';
         }}
       />
@@ -238,13 +311,27 @@ export function PacksView({ onChange }: { onChange: () => void }) {
         {...directory}
         ref={externalPicker}
         onChange={(e) => {
-          matchExternalFiles(sources(e.target.files));
+          matchExternalFiles(Array.from(e.target.files || []));
           e.target.value = '';
         }}
       />
       {busy && <p role="status">校验原件与题库数据…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       {status && <p role="status">{status}</p>}
+      {!!warnings.length && (
+        <div className="qpack-preview warning" role="status" aria-label="扫描与选件提示">
+          <strong>处理提示</strong>
+          <ul>
+            {warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {plan && (
         <section className="qpack-preview" aria-label="导入预览">
           <h2>{plan.manifest.pack_id}</h2>
@@ -257,6 +344,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
               <p>待匹配原件：{plan.missing_sources.join('、')}</p>
               <button
                 disabled={busy}
+                className="secondary"
                 aria-describedby={externalLimitHint}
                 onClick={() => externalPicker.current?.click()}
               >
@@ -290,6 +378,29 @@ export function PacksView({ onChange }: { onChange: () => void }) {
             <li key={p.pack_id}>
               {p.pack_id} · {p.subject} · v{p.schema_version} ·{' '}
               {p.installed_questions ?? p.question_count} 道题
+              <div className="compose-tabs">
+                <a className="secondary" href="#/bank">
+                  在题库中查看
+                </a>
+                <button
+                  className="text-button destructive"
+                  disabled={busy}
+                  onClick={() => {
+                    if (!window.confirm(`确认卸载数据包「${p.pack_id}」？`)) return;
+                    void action(async () => {
+                      await request('/api/qpacks/' + encodeURIComponent(p.pack_id), {
+                        method: 'DELETE',
+                      });
+                      setPlan(null);
+                      setStatus(`已卸载数据包：${p.pack_id}`);
+                      onChange();
+                      await reload();
+                    });
+                  }}
+                >
+                  卸载数据包
+                </button>
+              </div>
             </li>
           ))}
         </ul>

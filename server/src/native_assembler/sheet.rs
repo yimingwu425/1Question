@@ -71,6 +71,8 @@ pub(super) async fn assembled(
     let x = if is_wide { 226. } else { LEFT };
     let width = RIGHT - x;
     let mut pages = vec![];
+    static CLIPS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
+    let mut jobs = tokio::task::JoinSet::new();
     let mut stamps: Vec<(usize, PathBuf, Rect)> = vec![];
     let mut numbering: Vec<(usize, Text)> = vec![];
     let mut current = add_heading(&mut pages, kind_title);
@@ -207,7 +209,23 @@ pub(super) async fn assembled(
             } else {
                 crop::labels_for_slice(app, src, *pi, *rect, kind, orig).await?
             };
-            crop::clip_source(app, src, *pi, *rect, &labels, &clip).await?;
+            let permit = CLIPS.acquire().await.map_err(internal)?;
+            let (source, output, pi, rect_copy, old, app) = (
+                file.clone(),
+                clip.clone(),
+                *pi,
+                *rect,
+                labels.clone(),
+                app.clone(),
+            );
+            let (bounds, rotation) = (src.pages[pi].bounds(), src.pages[pi].rotation);
+            jobs.spawn(async move {
+                let _permit = permit;
+                crop::clip_source(
+                    &app, &source, bounds, rotation, pi, rect_copy, &old, &output,
+                )
+                .await
+            });
             for (a, suffix) in labels {
                 let label = format!("{number}{suffix}");
                 let label_size =
@@ -270,6 +288,9 @@ pub(super) async fn assembled(
         } else {
             28.
         };
+    }
+    while let Some(result) = jobs.join_next().await {
+        result.map_err(internal)??;
     }
     let base = work.join(format!("{kind}-headings.pdf"));
     write_text_pdf(app, &base, title, &pages)?;

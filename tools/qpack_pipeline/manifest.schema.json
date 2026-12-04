@@ -96,7 +96,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500,
-            "pattern": "^[0-9]{4}_[msw][0-9]{2}_(?:(?:qp|ms)_[0-9]{2}|gt|er)\\.pdf$"
+            "pattern": "^[^./\\\\:\\x00-\\x1f\\x7f][^/\\\\:\\x00-\\x1f\\x7f]*\\.[pP][dD][fF]$"
           },
           "role": {
             "enum": [

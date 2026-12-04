@@ -1,6 +1,14 @@
 {
   "source": "https://www.cambridgeinternational.org/Images/697427-2026-2027-syllabus.pdf",
   "translationNote": "章节级工作译名；页码指向 2026–2027 官方考纲。",
+  "chaptersEn": {
+    "1": "Pure Mathematics 1",
+    "2": "Pure Mathematics 2",
+    "3": "Pure Mathematics 3",
+    "4": "Mechanics",
+    "5": "Probability and Statistics 1",
+    "6": "Probability and Statistics 2"
+  },
   "chapters": {
     "1": "纯数学 1",
     "2": "纯数学 2",

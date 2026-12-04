@@ -1,5 +1,6 @@
 .question-dialog {
   width: min(54rem, calc(100vw - 1rem));
+  overflow-wrap: anywhere;
   max-height: 91dvh;
   padding: clamp(0.7rem, 2vw, 1.25rem);
   border: 1px solid var(--1m-line);

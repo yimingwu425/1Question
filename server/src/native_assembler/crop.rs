@@ -11,26 +11,31 @@ pub(super) struct QuestionSource {
 }
 
 fn anchors(p: &Page, kind: &str) -> Vec<(u32, Rect, String)> {
-    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let re = RE.get_or_init(|| regex::Regex::new(r"^(\d+)((?:\([a-z0-9]+\))*)\.?$").unwrap());
-    let (top, bottom) = bounds(p);
-    let mut a = p
-        .lines
-        .iter()
-        .filter_map(|l| {
-            let c = re.captures(l.text.trim())?;
-            let n = c[1].parse().ok()?;
-            let suffix = c[2].to_owned();
-            (l.rect.0 >= 30.
-                && l.rect.0 <= if kind == "ms" { 110. } else { 85. }
-                && l.rect.1 > top
-                && l.rect.1 < bottom
-                && (kind != "qp" || suffix.is_empty()))
-            .then_some((n, l.rect, suffix))
+    p.anchor_cache[usize::from(kind == "ms")]
+        .get_or_init(|| {
+            static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+            let re =
+                RE.get_or_init(|| regex::Regex::new(r"^(\d+)((?:\([a-z0-9]+\))*)\.?$").unwrap());
+            let (top, bottom) = bounds(p);
+            let mut a = p
+                .lines
+                .iter()
+                .filter_map(|l| {
+                    let c = re.captures(l.text.trim())?;
+                    let n = c[1].parse().ok()?;
+                    let suffix = c[2].to_owned();
+                    (l.rect.0 >= 30.
+                        && l.rect.0 <= if kind == "ms" { 110. } else { 85. }
+                        && l.rect.1 > top
+                        && l.rect.1 < bottom
+                        && (kind != "qp" || suffix.is_empty()))
+                    .then_some((n, l.rect, suffix))
+                })
+                .collect::<Vec<_>>();
+            a.sort_by(|a, b| a.1 .1.total_cmp(&b.1 .1).then(a.1 .0.total_cmp(&b.1 .0)));
+            a
         })
-        .collect::<Vec<_>>();
-    a.sort_by(|a, b| a.1 .1.total_cmp(&b.1 .1).then(a.1 .0.total_cmp(&b.1 .0)));
-    a
+        .clone()
 }
 pub(super) fn bounds(p: &Page) -> (f64, f64) {
     let mut bottom = p.height - 55.;
@@ -339,7 +344,7 @@ pub(super) async fn prepare(
             .collect::<Vec<_>>()
         };
         for page in candidates {
-            doc.prepare_page(app, page, kind).await?;
+            doc.prepare_page(app, page, kind, None).await?;
             if anchors(&doc.pages[page], kind)
                 .iter()
                 .any(|a| a.0 == number)
@@ -368,7 +373,7 @@ pub(super) async fn prepare(
     }
     // Retain the whole continuation until the next real question, not just the hinted part.
     for page in start + 1..doc.pages.len() {
-        doc.prepare_page(app, page, kind).await?;
+        doc.prepare_page(app, page, kind, None).await?;
         if anchors(&doc.pages[page], kind)
             .iter()
             .any(|a| a.0 != number)
@@ -575,20 +580,21 @@ pub(super) async fn labels_for_slice(
 
 pub(super) async fn clip_source(
     app: &App,
-    src: &Document,
+    path: &std::path::Path,
+    bounds: Rect,
+    rotation: i64,
     page: usize,
     rect: Rect,
     old_labels: &[(Rect, String)],
     out: &std::path::Path,
 ) -> Result<(), ApiError> {
-    let p = &src.pages[page];
-    let mut steps = vec![step("doc_open", json!({"path":src.path}))];
-    let whole = p.bounds();
+    let mut steps = vec![step("doc_open", json!({"path":path}))];
+    let whole = bounds;
     for r in [
-        Rect(0., 0., p.width, rect.1),
-        Rect(0., rect.3, p.width, p.height),
+        Rect(0., 0., bounds.2, rect.1),
+        Rect(0., rect.3, bounds.2, bounds.3),
         Rect(0., rect.1, rect.0, rect.3),
-        Rect(rect.2, rect.1, p.width, rect.3),
+        Rect(rect.2, rect.1, bounds.2, rect.3),
     ] {
         if r.width() > 0. && r.height() > 0. && whole.contains(r) {
             steps.push(step(
@@ -613,7 +619,7 @@ pub(super) async fn clip_source(
     ]);
     pdf_engine::report(app, json!(steps)).await?;
     pdf_document::strip_interactive(out)?;
-    pdf_document::tighten_slice_media(out, p.rotation)?;
+    pdf_document::tighten_slice_media(out, rotation)?;
     Ok(())
 }
 

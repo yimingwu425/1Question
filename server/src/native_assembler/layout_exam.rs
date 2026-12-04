@@ -492,11 +492,13 @@ mod layout_tests {
         let doc = Document {
             path: PathBuf::new(),
             pages: vec![Page {
+                anchor_cache: Default::default(),
                 width: 595.,
                 height: 842.,
                 rotation: 0,
                 lines: vec![],
             }],
+            ..Default::default()
         };
         let crops = QuestionSource {
             exact: true,
@@ -537,6 +539,7 @@ mod layout_tests {
             rect: Rect(48., y, 420., y + 8.),
         };
         let p = Page {
+            anchor_cache: Default::default(),
             width: 595.,
             height: 842.,
             rotation: 0,

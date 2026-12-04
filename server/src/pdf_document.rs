@@ -47,6 +47,7 @@ pub struct Span {
 }
 #[derive(Clone)]
 pub struct Page {
+    pub anchor_cache: [std::sync::OnceLock<Vec<(u32, Rect, String)>>; 2],
     pub width: f64,
     pub height: f64,
     pub rotation: i64,
@@ -65,7 +66,10 @@ impl Page {
             .join("\n")
     }
 }
+#[derive(Default)]
 pub struct Document {
+    pub(crate) hash: Option<String>,
+    pub(crate) prepared: std::collections::HashSet<(usize, bool)>,
     pub path: PathBuf,
     pub pages: Vec<Page>,
 }
@@ -114,6 +118,7 @@ impl Document {
                     std::mem::swap(&mut w, &mut h)
                 }
                 Page {
+                    anchor_cache: Default::default(),
                     width: w,
                     height: h,
                     rotation: rot,
@@ -150,6 +155,7 @@ impl Document {
         Ok(Self {
             path: path.into(),
             pages,
+            ..Default::default()
         })
     }
 }
@@ -471,17 +477,29 @@ impl Document {
         app: &App,
         index: usize,
         kind: &str,
+        source_sha: Option<&str>,
     ) -> Result<(), ApiError> {
-        if index >= self.pages.len() {
+        let key = (index, kind == "ms");
+        if self.prepared.contains(&key) || index >= self.pages.len() {
             return Ok(());
         }
         let cache_dir = app.data.join("renders").join("geometry-v5");
         std::fs::create_dir_all(&cache_dir).map_err(internal)?;
-        let hash = format!(
-            "{:x}",
-            Sha256::digest(std::fs::read(&self.path).map_err(internal)?)
-        );
-        let cache = cache_dir.join(format!("{hash}-{}.json", index + 1));
+        if self.hash.is_none() {
+            self.hash = Some(match source_sha {
+                Some(hash) if hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit()) => {
+                    hash.to_ascii_lowercase()
+                }
+                Some(_) => return Err(bad("Invalid source SHA-256")),
+                None => format!(
+                    "{:x}",
+                    Sha256::digest(tokio::fs::read(&self.path).await.map_err(internal)?)
+                ),
+            });
+        }
+        let hash = self.hash.as_ref().unwrap();
+        self.pages[index].anchor_cache = Default::default();
+        let cache = cache_dir.join(format!("{hash}-{kind}-{}.json", index + 1));
         if let Ok(bytes) = std::fs::read(&cache) {
             if let Ok(v) = serde_json::from_slice::<Value>(&bytes) {
                 if let Some(lines) = v["lines"].as_array() {
@@ -494,6 +512,7 @@ impl Document {
                             })
                         })
                         .collect::<Result<Vec<_>, ApiError>>()?;
+                    self.prepared.insert(key);
                     return Ok(());
                 }
             }
@@ -533,7 +552,15 @@ impl Document {
             .await?;
             let binary = std::env::var_os("STUDY_TESSERACT_BIN")
                 .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("/opt/homebrew/bin/tesseract"));
+                .unwrap_or_else(|| {
+                    if cfg!(windows) {
+                        PathBuf::from("tesseract.exe")
+                    } else if cfg!(target_os = "macos") {
+                        PathBuf::from("/opt/homebrew/bin/tesseract")
+                    } else {
+                        PathBuf::from("tesseract")
+                    }
+                });
             let mut cmd = tokio::process::Command::new(binary);
             cmd.args([
                 png.as_os_str(),
@@ -545,6 +572,11 @@ impl Document {
                 std::ffi::OsStr::new("tsv"),
             ])
             .kill_on_drop(true);
+            #[cfg(windows)]
+            {
+                const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+                cmd.creation_flags(CREATE_NO_WINDOW);
+            }
             let out = tokio::time::timeout(std::time::Duration::from_secs(30), cmd.output())
                 .await
                 .map_err(|_| bad("本地题号定位 OCR 超时"))?
@@ -637,6 +669,7 @@ impl Document {
             .map(|l| json!({"text":l.text,"rect":l.rect.value()}))
             .collect::<Vec<_>>();
         std::fs::write(cache,serde_json::to_vec(&json!({"source_sha256":hash,"page":index+1,"method":"PdfCraft native glyph positions; Tesseract 150 dpi PSM 6 only when native lines absent","purpose":"boundary location only; not AI question recognition","lines":lines})).map_err(internal)?).map_err(internal)?;
+        self.prepared.insert(key);
         Ok(())
     }
 }

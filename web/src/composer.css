@@ -70,8 +70,7 @@
   gap: 0.18rem;
   overflow-wrap: anywhere;
 }
-.compose-result-top p,
-.compose-warnings {
+.compose-result-top p {
   color: var(--1m-text-secondary);
   font-size: 0.88rem;
 }
@@ -140,4 +139,14 @@
   .compose-print-controls {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.compose-history {
+  margin-block-end: 0.85rem;
+}
+.compose-history .compose-question-list {
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  max-height: 45dvh;
+  overflow: auto;
 }

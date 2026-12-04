@@ -1672,6 +1672,7 @@ dependencies = [
  "tempfile",
  "tokenizers",
  "tokio",
+ "tower",
  "tower-http",
  "uuid",
  "zip",

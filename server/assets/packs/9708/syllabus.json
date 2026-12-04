@@ -934,6 +934,19 @@
       "page": 34
     }
   },
+  "chaptersEn": {
+    "1": "Basic economic ideas and resource allocation",
+    "2": "The price system and the microeconomy",
+    "3": "Government microeconomic intervention",
+    "4": "The macroeconomy",
+    "5": "Government macroeconomic intervention",
+    "6": "International economic issues",
+    "7": "The price system and the microeconomy (A Level)",
+    "8": "Government microeconomic intervention (A Level)",
+    "9": "The macroeconomy (A Level)",
+    "10": "Government macroeconomic intervention (A Level)",
+    "11": "International economic issues (A Level)"
+  },
   "chapters": {
     "1": "基本经济概念与资源配置",
     "2": "价格体系与微观经济",

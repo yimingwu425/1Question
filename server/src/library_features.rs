@@ -359,7 +359,20 @@ fn composition_layout(input: &Value) -> Result<Value, ApiError> {
     )
 }
 
-fn store_plan(app: &App, plan: Value) -> Result<Json<Value>, ApiError> {
+fn store_plan(app: &App, mut plan: Value) -> Result<Json<Value>, ApiError> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let dto = public_plan(app, &id, &plan)?;
+    let dir = app.data.join("compositions");
+    std::fs::create_dir_all(&dir).map_err(internal)?;
+    plan["createdAt"] = json!(now());
+    let path = dir.join(format!("{id}.json"));
+    let mut tmp = tempfile::NamedTempFile::new_in(&dir).map_err(internal)?;
+    serde_json::to_writer(&mut tmp, &plan).map_err(internal)?;
+    tmp.persist(&path).map_err(internal)?;
+    history::trim(&dir, false, 200, |p| p == path).map_err(internal)?;
+    Ok(dto)
+}
+fn public_plan(app: &App, id: &str, plan: &Value) -> Result<Json<Value>, ApiError> {
     if plan["questions"].as_array().is_none_or(|q| q.is_empty()) {
         return Err(bad("没有满足条件的题目，请扩大范围"));
     }
@@ -440,17 +453,26 @@ fn store_plan(app: &App, plan: Value) -> Result<Json<Value>, ApiError> {
             q
         })
         .collect();
-    let id = uuid::Uuid::new_v4().to_string();
-    let dir = app.data.join("compositions");
-    std::fs::create_dir_all(&dir).map_err(internal)?;
-    std::fs::write(
-        dir.join(format!("{id}.json")),
-        serde_json::to_vec(&plan).map_err(internal)?,
-    )
-    .map_err(internal)?;
     Ok(Json(
         json!({"id":id,"mode":plan["mode"],"title":plan["title"],"layout":plan["layout"],"lockedQuestions":plan["lockedQuestions"],"lockedMarks":plan["lockedMarks"],"questions":questions,"actualQuestions":plan["actualQuestions"],"actualMarks":plan["actualMarks"],"printedMarks":plan["printedMarks"],"targetMarks":plan["targetMarks"],"exactTarget":plan["exactTarget"],"answerSections":plan["answerSections"],"warnings":plan["warnings"],"buckets":plan["buckets"],"excludedSummary":plan["excludedSummary"],"selectionEngine":"rust","downloadUrl":format!("/api/compositions/{id}/download")}),
     ))
+}
+pub async fn get_plan(
+    State(app): State<App>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>, ApiError> {
+    uuid::Uuid::parse_str(&id).map_err(|_| bad("试卷标识无效"))?;
+    let raw = tokio::fs::read(app.data.join("compositions").join(format!("{id}.json")))
+        .await
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                err(StatusCode::NOT_FOUND, "选题方案不存在")
+            } else {
+                internal(e)
+            }
+        })?;
+    let plan = serde_json::from_slice(&raw).map_err(internal)?;
+    public_plan(&app, &id, &plan)
 }
 /// Edits create another immutable plan, so the reviewed original can always be restored.
 pub async fn edit(
@@ -666,6 +688,11 @@ mod tests {
             "questions":[make(1,true),make(2,false)],"warnings":[],"buckets":[],"answerSections":[]});
         let original = store_plan(&app, plan).unwrap().0;
         let id = original["id"].as_str().unwrap().to_owned();
+        let (status, reopened) =
+            crate::api_tests::call(&app, "GET", &format!("/api/compositions/{id}"), Value::Null)
+                .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(reopened, original);
         let action = |input| edit(State(app.clone()), Path(id.clone()), Json(input));
         assert_eq!(
             action(json!({"action":"remove","index":0}))

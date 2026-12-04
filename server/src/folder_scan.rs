@@ -214,11 +214,12 @@ pub async fn scan(
     State(app): State<App>,
     form: axum::extract::Multipart,
 ) -> Result<Json<Value>, ApiError> {
-    let (_, files) = qpack::read_upload(form, false).await?;
+    let (_, files) = qpack::read_upload(form, false, &app.data).await?;
     let stage = tempfile::tempdir_in(&app.data).map_err(internal)?;
-    let mut pairs = BTreeMap::<String, BTreeMap<String, (Value, Vec<u8>)>>::new();
+    let mut pairs = BTreeMap::<String, BTreeMap<String, (Value, tempfile::NamedTempFile)>>::new();
     for (filename, bytes) in files {
-        let meta = source_name(&filename).unwrap();
+        let meta = source_name(&filename)
+            .ok_or_else(|| bad(format!("原件文件名不符合当前学科规则：{filename}")))?;
         if ["qp", "ms"].contains(&text(&meta, "role")) {
             pairs
                 .entry(text(&meta, "exam_code").into())
@@ -246,6 +247,8 @@ pub async fn scan(
         let multi = paper["formatType"] == "mcq_omr";
         let qpath = stage.path().join(text(&qp, "filename"));
         let mpath = stage.path().join(text(&ms, "filename"));
+        let qb = fs::read(qb.path()).map_err(internal)?;
+        let mb = fs::read(mb.path()).map_err(internal)?;
         if !qb.starts_with(b"%PDF-") || !mb.starts_with(b"%PDF-") {
             warnings.push(format!("{exam}: 原件不是 PDF"));
             continue;
@@ -321,13 +324,14 @@ pub async fn scan(
             warnings.join("；")
         )));
     }
+    let verified = qpack::verify_existing(&app, eligible.iter().flat_map(|p| [&p.qp.0, &p.ms.0]))?;
     let mut db = app.db.lock().unwrap();
     let tx = db.transaction().map_err(internal)?;
     let mut published = Published::new();
     let mut inserted = 0;
     for pair in &eligible {
-        let qp = save_source(&app, &tx, &pair.qp.0, &pair.qp.1, &mut published)?;
-        let ms = save_source(&app, &tx, &pair.ms.0, &pair.ms.1, &mut published)?;
+        let qp = save_source(&app, &tx, &pair.qp.0, &pair.qp.1, &mut published, &verified)?;
+        let ms = save_source(&app, &tx, &pair.ms.0, &pair.ms.1, &mut published, &verified)?;
         for q in &pair.questions {
             let mapped = question_for_bank(q.clone(), &pair.pack, &qp, &ms);
             inserted += tx
@@ -343,4 +347,15 @@ pub async fn scan(
     Ok(Json(
         json!({"new_questions":inserted,"indexed_papers":eligible.len(),"warnings":warnings,"status":"unclassified"}),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn explicit_total_wins_over_submarks() {
+        assert_eq!(marks("Part A [3]\nPart B [2]\n[Total: 7]"), Some(7));
+        assert_eq!(marks("Part A [3]\nPart B [2]"), Some(5));
+        assert_eq!(marks("No marks"), None);
+    }
 }

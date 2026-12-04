@@ -9,13 +9,28 @@ pub(super) fn source(app: &App, id: &str) -> Result<PathBuf, ApiError> {
     Ok(path)
 }
 fn binary(app: &App) -> PathBuf {
-    std::env::var_os("STUDY_PDFCRAFT_BIN")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            app.root.join(
-                ".toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal/pdfcraft-cli",
-            )
-        })
+    if let Some(env_bin) = std::env::var_os("STUDY_PDFCRAFT_BIN") {
+        return PathBuf::from(env_bin);
+    }
+    #[cfg(windows)]
+    let candidates = [
+        app.root.join("bin/pdfcraft-cli.exe"),
+        app.root.join(".toolchain/pdfcraft-cli/bin/pdfcraft-cli.exe"),
+        app.root.join(".toolchain/pdfcraft-cli/pdfcraft-cli.exe"),
+    ];
+    #[cfg(not(windows))]
+    let candidates = [
+        app.root
+            .join(".toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal/pdfcraft-cli"),
+        app.root.join("bin/pdfcraft-cli"),
+        app.root.join(".toolchain/pdfcraft-cli/pdfcraft-cli"),
+    ];
+    for candidate in &candidates {
+        if candidate.is_file() {
+            return candidate.clone();
+        }
+    }
+    candidates[0].clone()
 }
 pub(crate) async fn run(
     app: &App,
@@ -23,6 +38,11 @@ pub(crate) async fn run(
 ) -> Result<std::process::Output, ApiError> {
     let mut cmd = tokio::process::Command::new(binary(app));
     cmd.args(args).kill_on_drop(true);
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
     let out = tokio::time::timeout(std::time::Duration::from_secs(45), cmd.output())
         .await
         .map_err(|_| {

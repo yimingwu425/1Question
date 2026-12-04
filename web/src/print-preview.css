@@ -20,8 +20,8 @@
   max-width: 48rem;
   justify-self: center;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  border-radius: 0.25rem;
+  border: 1px solid var(--1m-line);
+  border-radius: var(--pd-radius-image);
 }
 
 .print-preview__sheet > :not(img) {
@@ -33,7 +33,7 @@
   width: 100%;
   height: auto;
   object-fit: contain;
-  background: white;
+  background: var(--1m-document);
 }
 
 .print-preview__documents {
@@ -46,4 +46,14 @@
   color: var(--1m-on-accent-subtle);
   background: var(--1m-accent-subtle);
   border-color: var(--1m-accent);
+}
+
+.print-preview__sheet.is-zoomed {
+  overscroll-behavior: contain;
+  display: block;
+  overflow: auto;
+}
+.print-preview__sheet.is-zoomed img {
+  width: 150%;
+  max-width: none;
 }

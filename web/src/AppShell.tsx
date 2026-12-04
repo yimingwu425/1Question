@@ -66,6 +66,7 @@ export function App() {
       </header>
       <nav className="rail" aria-label="主导航">
         <div className="brand">
+          <img src="/icons/v2/app-icon.png" width="28" height="28" alt="" className="brand-icon" />
           <div className="brand-name">1Question</div>
         </div>
         {nav.map(([id, Icon, label]) => (

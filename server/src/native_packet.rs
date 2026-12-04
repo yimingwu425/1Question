@@ -147,3 +147,16 @@ pub async fn export(app: &App, manifest: &Value) -> Result<Vec<u8>, ApiError> {
     files.push(("README.txt".into(),format!("LOCAL STUDY PACKET\n\nFull source pages, with diagrams and original rotation. They may contain adjacent questions, shared material or other answers. Follow each divider. No answer text has been invented.\nstudent.pdf: questions. answers.pdf: supplied MS pages. provenance.json: source and output page mapping. Original PDFs unchanged.\nMode: {mode}; practice mode hides notes.\nMissing answers: {}\n",json!(missing)).into_bytes()));
     zip_bytes(files)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn ordered_page_selections_reject_zero_and_duplicates() {
+        assert_eq!(pages(&json!([3, 1]), true).unwrap(), vec![3, 1]);
+        for v in [json!([0]), json!([1, 1]), json!([])] {
+            assert!(pages(&v, true).is_err());
+        }
+        assert!(pages(&json!([]), false).unwrap().is_empty());
+    }
+}

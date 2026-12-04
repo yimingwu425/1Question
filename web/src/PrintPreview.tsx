@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { request } from './api';
 import './print-preview.css';
 
@@ -38,44 +38,70 @@ function PrintPreviewPage({ compositionId }: { compositionId: string }) {
   const current = data[document];
   const image = current?.pages.find((value) => value.page === page);
   const cached = image !== undefined;
+  const [zoomed, setZoomed] = useState(false);
+  const pending = useRef(new Map<string, Promise<void>>());
+  const lifetime = useRef(new AbortController());
+  useEffect(() => {
+    const controller = new AbortController();
+    lifetime.current = controller;
+    const requests = pending.current;
+    return () => {
+      controller.abort();
+      requests.clear();
+    };
+  }, []);
+  const load = useCallback(
+    (kind: PreviewDocument, n: number, warm = false) => {
+      const key = kind + ':' + n;
+      const existing = pending.current.get(key);
+      if (existing) return existing;
+      const signal = lifetime.current.signal;
+      const task = request<Preview>(
+        '/api/compositions/' + encodeURIComponent(compositionId) + '/render-preview',
+        { method: 'POST', body: JSON.stringify({ document: kind, pages: [n] }), signal },
+      )
+        .then((response) => {
+          if (signal.aborted) return;
+          if (!response.pages.some((entry) => entry.page === n))
+            throw new Error('预览缺少请求的页面。');
+          if (warm) for (const entry of response.pages) new Image().src = entry.url;
+          setData((old) => {
+            const pages = new Map(old[kind]?.pages.map((p) => [p.page, p]));
+            for (const entry of response.pages) pages.set(entry.page, entry);
+            return { ...old, [kind]: { ...response, pages: Array.from(pages.values()) } };
+          });
+        })
+        .finally(() => {
+          if (!signal.aborted) pending.current.delete(key);
+        });
+      pending.current.set(key, task);
+      return task;
+    },
+    [compositionId],
+  );
   useEffect(() => {
     if (cached) return;
     let active = true;
-    const abort = new AbortController();
     setFailure(null);
-    void request<Preview>(
-      '/api/compositions/' + encodeURIComponent(compositionId) + '/render-preview',
-      {
-        method: 'POST',
-        body: JSON.stringify({ document, pages: [page] }),
-        signal: abort.signal,
-      },
-    )
-      .then((response) => {
-        if (active) {
-          setData((old) => {
-            const pages = new Map(old[document]?.pages.map((p) => [p.page, p]));
-            for (const entry of response.pages) pages.set(entry.page, entry);
-            return {
-              ...old,
-              [document]: { ...response, document, pages: Array.from(pages.values()) },
-            };
-          });
-        }
-      })
-      .catch((cause: unknown) => {
-        if (active)
-          setFailure({
-            document,
-            page,
-            message: cause instanceof Error ? cause.message : '无法读取打印预览。',
-          });
-      });
+    void load(document, page).catch((cause: unknown) => {
+      if (active)
+        setFailure({
+          document,
+          page,
+          message: cause instanceof Error ? cause.message : '无法读取打印预览。',
+        });
+    });
     return () => {
       active = false;
-      abort.abort();
     };
-  }, [compositionId, document, page, attempt, cached]);
+  }, [load, document, page, attempt, cached]);
+  useEffect(() => {
+    if (!cached || !current) return;
+    for (const n of [page + 1, page - 1]) {
+      if (n > 0 && n <= current.totalPages && !current.pages.some((p) => p.page === n))
+        void load(document, n, true).catch(() => {});
+    }
+  }, [load, document, current, cached, page]);
   const error = failure?.document === document && failure.page === page ? failure.message : '';
   const turn = (offset: number) =>
     setCurrentPages((old) => ({ ...old, [document]: old[document] + offset }));
@@ -85,6 +111,7 @@ function PrintPreviewPage({ compositionId }: { compositionId: string }) {
       <div className="print-preview__documents" role="group" aria-label="预览文档">
         {documents.map(([kind, label]) => (
           <button
+            className="secondary"
             key={kind}
             type="button"
             aria-pressed={document === kind}
@@ -95,7 +122,7 @@ function PrintPreviewPage({ compositionId }: { compositionId: string }) {
         ))}
       </div>
       <header className="print-preview__actions">
-        <button type="button" disabled={page <= 1} onClick={() => turn(-1)}>
+        <button className="secondary" type="button" disabled={page <= 1} onClick={() => turn(-1)}>
           上一页
         </button>
         <span aria-live="polite">
@@ -103,17 +130,29 @@ function PrintPreviewPage({ compositionId }: { compositionId: string }) {
         </span>
         <button
           type="button"
+          className="secondary"
           disabled={!current || page >= current.totalPages}
           onClick={() => turn(1)}
         >
           下一页
         </button>
+        <button
+          className="secondary"
+          type="button"
+          aria-pressed={zoomed}
+          onClick={() => setZoomed((v) => !v)}
+        >
+          {zoomed ? '适应宽度' : '放大视图'}
+        </button>
       </header>
-      <div className="print-preview__sheet" aria-busy={!image && !error}>
+      <div
+        className={'print-preview__sheet' + (zoomed ? ' is-zoomed' : '')}
+        aria-busy={!image && !error}
+      >
         {error ? (
           <div role="alert">
             <p>{error}</p>
-            <button type="button" onClick={() => retry((n) => n + 1)}>
+            <button className="secondary" type="button" onClick={() => retry((n) => n + 1)}>
               重试
             </button>
           </div>

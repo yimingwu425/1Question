@@ -59,6 +59,12 @@ impl Core {
             .stdin(Stdio::null())
             .stdout(log.try_clone()?)
             .stderr(log);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            command.creation_flags(CREATE_NO_WINDOW);
+        }
         let spawned = command.spawn();
         let child = match spawned {
             Ok(child) => child,

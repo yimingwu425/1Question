@@ -29,16 +29,44 @@ def write_json(path: Path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def identify(name: str):
-    match = NAME.fullmatch(name)
+def filename_pattern(profile):
+    value = profile.get("filenameRegex")
+    if value is None:
+        return NAME
+    try:
+        pattern = re.compile(value)
+    except (re.error, TypeError) as exc:
+        raise ValueError(f"filenameRegex: {exc}") from exc
+    if pattern.groups not in (5, 6):
+        raise ValueError("filenameRegex: expected captures subject, season, year, role, variant[, supplement]")
+    return pattern
+
+
+def identify(name: str, pattern=NAME):
+    if (not name.lower().endswith(".pdf") or name.startswith(".") or len(name) > 255
+            or any(c in "/\\:" or ord(c) < 32 or ord(c) == 127 for c in name)):
+        return None
+    match = pattern.fullmatch(name)
+    if match is None and pattern is not NAME:
+        # Subject manifests normally describe QP/MS only; keep standard GT/ER.
+        standard = NAME.fullmatch(name)
+        if standard and standard[6]:
+            match = standard
     if match is None:
         return None
-    subject, season, yy, role, variant, supplement = match.groups()
+    subject, season, yy, role, variant, *extra = match.groups()
+    supplement = extra[0] if extra else None
+    role = (role or supplement or "").lower()
+    if not (re.fullmatch(r"[0-9]{4}", subject or "") and
+            re.fullmatch(r"[msw]", (season or "").lower()) and re.fullmatch(r"[0-9]{2}", yy or "") and
+            ((role in ("qp", "ms") and re.fullmatch(r"[0-9]{2}", variant or "")) or
+             (role in ("gt", "er") and not variant))):
+        raise ValueError(f"filenameRegex: invalid CAIE identity in {name}")
     season = season.lower()
     return dict(
         subject=subject,
-        filename=name.lower(),
-        role=(role or supplement).lower(),
+        filename=name.lower() if NAME.fullmatch(name) and pattern.fullmatch(name.lower()) else name,
+        role=role,
         exam_code=f"{subject}_{season}{yy}" + (f"_{variant}" if variant else ""),
         paper_type=f"paper{variant[0]}" if variant else "",
         year=2000 + int(yy),
@@ -88,12 +116,29 @@ def extract(path: Path) -> list[dict]:
             if p.get("rotation", 0) % 180:
                 width, height = height, width
             pages.append(dict(page=n, page_width=width, page_height=height,
-                              rotation=p.get("rotation", 0), lines=result[0]["lines"]))
+                              rotation=p.get("rotation", 0) % 360,
+                              **({"page_rotation": p["rotation"] % 360} if p.get("rotation", 0) % 360 else {}),
+                              lines=result[0]["lines"]))
     return pages
 
 
-def render(path: Path, pages: list[dict], dest: Path):
-    dest.mkdir(parents=True, exist_ok=True)
+def render(path: Path, pages: list[dict], dest: Path, mode="all"):
+    if mode not in ("all", "flagged", "none"):
+        raise ValueError(f"Unknown render mode: {mode}")
+    if mode == "none":
+        pages = []
+    elif mode == "flagged":
+        def flagged(page):
+            text = " ".join(line["text"] for line in page["lines"]).strip()
+            return page["rotation"] or not text or "�" in text
+        pages = [p for p in pages if flagged(p)]
+    # Remove generated PNGs left by a more permissive previous scan.
+    wanted = {f"{p['page']:03}.png" for p in pages}
+    for old in dest.glob("[0-9][0-9][0-9].png"):
+        if old.name not in wanted:
+            old.unlink()
+    if pages:
+        dest.mkdir(parents=True, exist_ok=True)
     for p in pages:
         cli("render", path, "--page", p["page"], "--dpi", "150", "--out", dest / f"{p['page']:03}.png")
 
@@ -119,7 +164,8 @@ def tokens(s):
 
 def region(page, bbox):
     return dict(page=page["page"], bbox=[round(x, 3) for x in bbox],
-                page_width=page["page_width"], page_height=page["page_height"])
+                page_width=page["page_width"], page_height=page["page_height"],
+                **({"page_rotation": page["rotation"]} if page.get("rotation") else {}))
 
 
 def orient_rect(bbox, w, h, rotation):

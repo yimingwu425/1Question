@@ -24,6 +24,13 @@ test('switches student paper, mark scheme and summary while retaining each page'
   });
   render(<PrintPreview compositionId="print-fixture" />);
   await screen.findByRole('img', { name: '学生试卷真实打印预览，第 1 页' });
+  expect(
+    vi.mocked(request).mock.calls.map(([, options]) => JSON.parse(options!.body as string)),
+  ).toContainEqual({ document: 'student', pages: [2] });
+  fireEvent.click(screen.getByRole('button', { name: '放大视图' }));
+  expect(screen.getByRole('button', { name: '适应宽度' }).getAttribute('aria-pressed')).toBe(
+    'true',
+  );
   fireEvent.click(screen.getByRole('button', { name: '下一页' }));
   await screen.findByRole('img', { name: '学生试卷真实打印预览，第 2 页' });
   fireEvent.click(screen.getByRole('button', { name: '评分标准' }));
@@ -35,5 +42,5 @@ test('switches student paper, mark scheme and summary while retaining each page'
   fireEvent.click(screen.getByRole('button', { name: '学生试卷' }));
   const secondPage = await screen.findByRole('img', { name: '学生试卷真实打印预览，第 2 页' });
   expect(secondPage.getAttribute('src')).toBe('/preview/student/2');
-  expect(vi.mocked(request)).toHaveBeenCalledTimes(4);
+  expect(vi.mocked(request)).toHaveBeenCalledTimes(6);
 });

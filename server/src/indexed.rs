@@ -251,15 +251,7 @@ impl Filter {
             if s.len() > 4000 {
                 return Err(bad("关键词过长"));
             }
-            if (1..=2).contains(&s.chars().count()) && s.chars().all(|c| ('㐀'..='鿿').contains(&c))
             {
-                let term = v.bind(s);
-                let mut end = s.chars().collect::<Vec<_>>();
-                let last = end.last_mut().unwrap();
-                *last = char::from_u32(*last as u32 + 1).unwrap();
-                let hi = v.bind(&end.into_iter().collect::<String>());
-                terms.push(format!("b.rowid IN (SELECT doc FROM bank_fts_vocab WHERE term>={term} AND term<{hi} AND col='keyword_text')"));
-            } else {
                 let cond = if s.contains('%') || s.contains('_') {
                     format!("keyword_text LIKE {}", v.bind(&format!("%{s}%")))
                 } else if s.chars().count() >= 3 {

@@ -71,6 +71,7 @@ export function SourcePreview({ url, questionId }: { url: string; questionId?: s
         </span>
         <div>
           <button
+            className="secondary icon-button"
             disabled={page <= 1}
             onClick={() => {
               setPage((p) => p - 1);
@@ -81,6 +82,7 @@ export function SourcePreview({ url, questionId }: { url: string; questionId?: s
             <ChevronLeft size={16} />
           </button>
           <button
+            className="secondary icon-button"
             disabled={!pages || page >= pages}
             onClick={() => {
               setPage((p) => p + 1);

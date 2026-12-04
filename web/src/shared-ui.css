@@ -158,3 +158,18 @@ input:where([type='checkbox'], [type='range']) {
   white-space: nowrap;
   clip-path: inset(50%);
 }
+
+.icon-button {
+  inline-size: var(--pd-action-height);
+  min-block-size: var(--pd-action-height);
+  padding: 0;
+}
+.text-button.destructive {
+  color: var(--1m-error);
+  min-height: var(--pd-action-height);
+}
+.text-button.destructive:hover:not(:disabled),
+.error {
+  color: var(--1m-error);
+  background: var(--1m-error-bg);
+}

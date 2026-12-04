@@ -19,8 +19,17 @@
   border-inline-end: 1px solid var(--1m-line);
   overflow: auto;
 }
-.brand-name {
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
   padding: 0.52rem 0.6rem 1.2rem;
+}
+.brand-icon {
+  flex: 0 0 auto;
+  border-radius: 7px;
+}
+.brand-name {
   color: var(--1m-text);
   font: 780 clamp(1rem, 1.65vw, 1.35rem)/1.2 var(--pd-font-display);
   letter-spacing: -0.04em;

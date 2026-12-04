@@ -179,7 +179,7 @@ export function BankView({
     <p className="warning" role="alert">
       {basketError}
       {!basketReady && (
-        <button type="button" onClick={() => setBasketAttempt((n) => n + 1)}>
+        <button type="button" className="secondary" onClick={() => setBasketAttempt((n) => n + 1)}>
           重试读取试卷篮
         </button>
       )}
@@ -321,7 +321,11 @@ export function BankView({
             onChange={(e) => onQuery(e.target.value)}
           />
           {query && (
-            <button onClick={() => onQuery('')} aria-label="清空搜索">
+            <button
+              className="secondary icon-button"
+              onClick={() => onQuery('')}
+              aria-label="清空搜索"
+            >
               <X size={16} />
             </button>
           )}
@@ -485,9 +489,10 @@ export function BankView({
             <div className="question-list">
               {rows.map((q) => {
                 const inBasket = (baskets[q.subject] || []).some((x) => x.id === q.id);
+                const tag = q.legacy_metadata?.tags?.[0];
                 return (
                   <article className="bank-question" key={q.id}>
-                    <button className="question-row" onClick={() => onOpen(q)}>
+                    <button className="question-row secondary" onClick={() => onOpen(q)}>
                       <div className="q-number">
                         {q.question_no && q.question_no.length <= 5 ? (
                           q.question_no
@@ -499,6 +504,10 @@ export function BankView({
                         <div className="q-meta">
                           {subjectLabel(q.subject)} ·{' '}
                           {q.topics?.[0] ||
+                            tag?.knowledge_point_cn ||
+                            tag?.topic_cn ||
+                            tag?.syllabusRef ||
+                            tag?.syllabus_ref ||
                             (q.status === 'unclassified' ? '未标考纲' : '待标注考点')}
                         </div>
                         <h3>{q.title || q.source || q.id}</h3>
@@ -514,7 +523,7 @@ export function BankView({
                     </button>
                     <QuestionPreview question={q} onOpen={(role) => onOpen(q, role)} />
                     <button
-                      className={'basket-add ' + (inBasket ? 'added' : '')}
+                      className={'secondary basket-add ' + (inBasket ? 'added' : '')}
                       aria-label={(inBasket ? '移出试卷篮 ' : '加入试卷篮 ') + (q.title || q.id)}
                       disabled={busy || !basketReady}
                       onClick={() => toggle(q)}
@@ -557,7 +566,11 @@ export function BankView({
                 <h2>我的试卷篮</h2>
                 <p>按小问保存，最多 200 题／学科。</p>
               </div>
-              <button onClick={() => setBasketOpen(false)} aria-label="收起试卷篮">
+              <button
+                className="secondary icon-button"
+                onClick={() => setBasketOpen(false)}
+                aria-label="收起试卷篮"
+              >
                 <X size={17} />
               </button>
             </div>
@@ -582,7 +595,7 @@ export function BankView({
             <ol>
               {basket.map((q, i) => (
                 <li key={q.id}>
-                  <button className="basket-open-question" onClick={() => onOpen(q)}>
+                  <button className="text-button basket-open-question" onClick={() => onOpen(q)}>
                     <strong>{q.source}</strong>
                     <span>
                       第 {q.question_no} 题 · {q.marks} 分
@@ -590,6 +603,7 @@ export function BankView({
                   </button>
                   <div>
                     <button
+                      className="secondary icon-button"
                       aria-label={'上移 ' + q.id}
                       disabled={i === 0 || busy || !basketReady}
                       onClick={() => move(i, -1)}
@@ -597,6 +611,7 @@ export function BankView({
                       <ArrowUp size={14} />
                     </button>
                     <button
+                      className="secondary icon-button"
                       aria-label={'下移 ' + q.id}
                       disabled={i === basket.length - 1 || busy || !basketReady}
                       onClick={() => move(i, 1)}
@@ -604,6 +619,7 @@ export function BankView({
                       <ArrowDown size={14} />
                     </button>
                     <button
+                      className="secondary icon-button"
                       aria-label={'移除 ' + q.id}
                       disabled={busy || !basketReady}
                       onClick={() => toggle(q)}

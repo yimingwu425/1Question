@@ -13,6 +13,7 @@ export type Pack = {
   name: string;
   default?: boolean;
   version?: number;
+  filenameRegex?: string;
   papers: Record<string, PaperRule>;
 };
 const packaged = import.meta.glob<Pack>('../../server/assets/packs/*/manifest.json', {

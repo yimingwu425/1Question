@@ -42,3 +42,13 @@
   color: var(--1m-text-secondary);
   font-size: 0.85rem;
 }
+
+.qpack-preview.warning {
+  background: var(--1m-warning-bg);
+  color: var(--1m-warning);
+}
+.qpack-preview.warning ul {
+  background: transparent;
+  border: 0;
+  padding-block: 0;
+}

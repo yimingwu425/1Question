@@ -96,7 +96,7 @@ pub(super) async fn select(
             Ok(r) => r,
             Err(_) => {
                 for pi in 0..doc.pages.len() {
-                    doc.prepare_page(app, pi, "ms").await?;
+                    doc.prepare_page(app, pi, "ms", None).await?;
                 }
                 mcq_region(doc, m)?
             }

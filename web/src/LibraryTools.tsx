@@ -25,7 +25,17 @@ type Layout = {
   minutes: number | null;
   cover: boolean;
 };
-type Composition = {
+type HistoryEntry = {
+  id: string;
+  title: string;
+  subject?: string;
+  paperType?: string;
+  mode?: string;
+  createdAt?: string;
+  actualMarks?: number;
+  questionCount?: number;
+};
+type Composition = HistoryEntry & {
   id: string;
   title: string;
   layout?: Layout;
@@ -122,6 +132,95 @@ export function ComposerView({
   const [undoPlans, setUndoPlans] = useState<Composition[]>([]);
   const undoPlan = undoPlans.at(-1);
   const [replacement, setReplacement] = useState<number | null>(null);
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyRows, setHistoryRows] = useState<HistoryEntry[]>([]);
+  const [historyStatus, setHistoryStatus] = useState('');
+  const recent = useRef(new Map<string, Composition>());
+  useEffect(() => {
+    if (!result) return;
+    const snapshots = recent.current;
+    snapshots.set(result.id, {
+      ...result,
+      subject: result.subject || subject,
+      paperType: result.paperType || paper,
+      mode: result.mode || mode,
+    });
+    if (snapshots.size > 30) snapshots.delete(snapshots.keys().next().value!);
+  }, [result, subject, paper, mode]);
+  useEffect(() => {
+    if (!historyOpen || !visible) return;
+    const ctrl = new AbortController();
+    const local = [...recent.current.values()].reverse();
+    setHistoryRows(local);
+    setHistoryStatus('正在读取历史记录…');
+    void request<{ compositions: HistoryEntry[] }>('/api/compositions', { signal: ctrl.signal })
+      .then((data) => {
+        if (ctrl.signal.aborted) return;
+        const entries = Array.isArray(data) ? data : data?.compositions;
+        if (!Array.isArray(entries)) throw new Error();
+        const rows = entries.filter((entry: HistoryEntry) => entry?.id);
+        setHistoryRows([...rows, ...local.filter((p) => !rows.some((row) => row.id === p.id))]);
+        setHistoryStatus(rows.length || local.length ? '' : '还没有保存的组卷记录。');
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setHistoryStatus('暂时读不到历史记录，仅显示本次打开过的方案。');
+      });
+    return () => ctrl.abort();
+  }, [historyOpen, visible, result?.id]);
+
+  async function reopen(entry: HistoryEntry, intent: 'list' | 'preview' | 'copy') {
+    if (actionBusy) return;
+    const epoch = ++selectionEpoch.current;
+    setEditBusy(true);
+    setError('');
+    try {
+      let plan = recent.current.get(entry.id);
+      if (!plan) {
+        plan = await request<Composition>('/api/compositions/' + encodeURIComponent(entry.id));
+      }
+      if (epoch !== selectionEpoch.current) return;
+      if (!Array.isArray(plan?.questions)) throw new Error('历史方案缺少题目列表。');
+      plan = { ...entry, ...plan, id: entry.id };
+      if (intent === 'copy') {
+        const copy = await request<Composition>(
+          '/api/compositions/' + encodeURIComponent(entry.id),
+          {
+            method: 'PATCH',
+            body: JSON.stringify({
+              action: 'layout',
+              title: Array.from(plan.title).slice(0, 116).join('') + '（副本）',
+              layout: plan.layout || defaultLayout,
+            }),
+          },
+        );
+        plan = { ...plan, ...copy };
+      }
+      if (epoch !== selectionEpoch.current) return;
+      clearSelectionResult();
+      setPicked([]);
+      setWeights({});
+      if (plan.subject || entry.subject) setSubject((plan.subject || entry.subject)!);
+      if (plan.paperType || entry.paperType) setPaper((plan.paperType || entry.paperType)!);
+      setMode(plan.mode || entry.mode || 'assignment');
+      setTarget(String(plan.targetMarks));
+      setTitle(plan.title);
+      const saved = plan.layout || defaultLayout;
+      setLayout(saved);
+      setMinutesDraft({ text: saved.minutes?.toString() || '', invalid: false });
+      // History opens a saved snapshot, not a new selection from today's basket.
+      setRetain(false);
+      setGeneratedBasketKey('[]');
+      setResult(plan);
+      setTab(intent === 'preview' ? 'preview' : 'list');
+      setHistoryOpen(false);
+    } catch (e) {
+      if (epoch === selectionEpoch.current)
+        setError(e instanceof Error ? e.message : '打开历史方案失败。');
+    } finally {
+      if (epoch === selectionEpoch.current) setEditBusy(false);
+    }
+  }
 
   function updateMinutes(e: FormEvent<HTMLInputElement>) {
     const { value, validity } = e.currentTarget;
@@ -418,6 +517,61 @@ export function ComposerView({
         </div>
         <FileStack size={30} aria-hidden />
       </div>
+      <details
+        className="compose-form compose-allocation compose-history"
+        open={historyOpen}
+        onToggle={(e) => setHistoryOpen(e.currentTarget.open)}
+      >
+        <summary>历史组卷记录</summary>
+        {historyStatus && (
+          <p role="status" className="quiet">
+            {historyStatus}
+          </p>
+        )}
+        <div className="compose-question-list">
+          {historyRows.map((entry) => (
+            <article className="compose-question-row" key={entry.id}>
+              <strong>{entry.title || entry.id}</strong>
+              <small className="quiet">
+                {[
+                  entry.subject,
+                  entry.paperType,
+                  entry.actualMarks != null && `${entry.actualMarks} 分`,
+                  entry.createdAt && new Date(entry.createdAt).toLocaleString('zh-CN'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+              <div className="compose-tabs">
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={actionBusy}
+                  onClick={() => void reopen(entry, 'list')}
+                >
+                  打开方案
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={actionBusy}
+                  onClick={() => void reopen(entry, 'copy')}
+                >
+                  复制并编辑
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={actionBusy}
+                  onClick={() => void reopen(entry, 'preview')}
+                >
+                  打印预览
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      </details>
       <div className="compose-layout">
         <form
           className="compose-form"
@@ -613,7 +767,7 @@ export function ComposerView({
         </form>
         <section className="compose-result">
           {error && (
-            <div role="alert" className="compose-error">
+            <div role="alert" className="compose-error error">
               <h2>组卷失败</h2>
               <p>{error}</p>
             </div>
@@ -661,7 +815,7 @@ export function ComposerView({
                 </p>
               )}
               {!!result.warnings?.length && (
-                <div className="compose-warnings">
+                <div className="compose-warnings warning">
                   {result.warnings.map((w, i) => (
                     <p key={i}>{w}</p>
                   ))}
