@@ -57,7 +57,7 @@ jobs:
     name: Build macOS Universal (.dmg)
     needs: verify
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,15 +75,42 @@ jobs:
           workspaces: |
             server -> target
             desktop -> target
-      - name: Download verified official PdfCraft macOS universal CLI
+      - name: Restore cached slim PdfCraft macOS universal CLI
+        id: pdfcraft-mac-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .toolchain/pdfcraft-cli/macos-slim
+          key: pdfcraft-cli-v0.20.0-macos-universal-slim-v1
+      - name: Build slim universal PdfCraft CLI v0.20.0 (no MCP, stripped)
+        if: steps.pdfcraft-mac-cache.outputs.cache-hit != 'true'
+        env:
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: s
+          CARGO_PROFILE_RELEASE_LTO: thin
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 1
+          CARGO_PROFILE_RELEASE_STRIP: symbols
         run: |
-          mkdir -p .toolchain/pdfcraft-cli/bin
-          curl -fL --retry 2 \
-            https://github.com/storytold/pdfcraft/releases/download/v0.20.0/pdfcraft-cli-0.20.0-macos-universal.zip \
-            -o .toolchain/pdfcraft-cli/macos-universal.zip
-          echo 'dd10f837318c3fce81f893a988de13efd7ba4be95e281f277cd7c23247aaa122  .toolchain/pdfcraft-cli/macos-universal.zip' | shasum -a 256 -c -
-          ditto -x -k .toolchain/pdfcraft-cli/macos-universal.zip .toolchain/pdfcraft-cli/bin
-          lipo -info .toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal/pdfcraft-cli
+          git clone --depth 1 --branch v0.20.0 https://github.com/storytold/pdfcraft.git "$RUNNER_TEMP/pdfcraft-src"
+          pushd "$RUNNER_TEMP/pdfcraft-src"
+          cargo build --release --no-default-features -p pdfcraft-cli --target aarch64-apple-darwin
+          cargo build --release --no-default-features -p pdfcraft-cli --target x86_64-apple-darwin
+          popd
+          mkdir -p .toolchain/pdfcraft-cli/macos-slim
+          lipo -create \
+            "$RUNNER_TEMP/pdfcraft-src/target/aarch64-apple-darwin/release/pdfcraft-cli" \
+            "$RUNNER_TEMP/pdfcraft-src/target/x86_64-apple-darwin/release/pdfcraft-cli" \
+            -output .toolchain/pdfcraft-cli/macos-slim/pdfcraft-cli
+          chmod +x .toolchain/pdfcraft-cli/macos-slim/pdfcraft-cli
+      - name: Save slim PdfCraft macOS universal CLI cache
+        if: steps.pdfcraft-mac-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .toolchain/pdfcraft-cli/macos-slim
+          key: pdfcraft-cli-v0.20.0-macos-universal-slim-v1
+      - name: Verify slim PdfCraft macOS universal CLI
+        run: |
+          lipo -info .toolchain/pdfcraft-cli/macos-slim/pdfcraft-cli
+          .toolchain/pdfcraft-cli/macos-slim/pdfcraft-cli --version
+          ls -lh .toolchain/pdfcraft-cli/macos-slim/pdfcraft-cli
       - name: Build web UI
         run: |
           npm --prefix web ci
@@ -93,18 +120,24 @@ jobs:
           cargo build --locked --release --target aarch64-apple-darwin --manifest-path server/Cargo.toml
           cargo build --locked --release --target x86_64-apple-darwin --manifest-path server/Cargo.toml
           rm -rf desktop/runtime
-          mkdir -p desktop/runtime/bin desktop/runtime/web desktop/runtime/tools desktop/runtime/server desktop/runtime/.toolchain/pdfcraft-cli/bin
+          mkdir -p desktop/runtime/bin desktop/runtime/web desktop/runtime/tools desktop/runtime/server
           lipo -create \
             server/target/aarch64-apple-darwin/release/onequestion-core \
             server/target/x86_64-apple-darwin/release/onequestion-core \
             -output desktop/runtime/bin/onequestion-core
           chmod +x desktop/runtime/bin/onequestion-core
+          cp .toolchain/pdfcraft-cli/macos-slim/pdfcraft-cli desktop/runtime/bin/pdfcraft-cli
+          chmod +x desktop/runtime/bin/pdfcraft-cli
           lipo -info desktop/runtime/bin/onequestion-core
           cp -R web/dist desktop/runtime/web/dist
-          cp -R .toolchain/pdfcraft-cli/bin/pdfcraft-cli-0.20.0-macos-universal desktop/runtime/.toolchain/pdfcraft-cli/bin/
           cp -R server/assets desktop/runtime/server/
+          # Remove unreferenced legacy font & duplicate syllabus PDFs from packaged runtime
+          rm -f desktop/runtime/server/assets/fonts/NotoSansSC.ttf \
+                desktop/runtime/server/assets/syllabus/9702.pdf \
+                desktop/runtime/server/assets/syllabus/9708.pdf
           cp -R tools/schemas desktop/runtime/tools/
           printf '%s\n' 'universal-apple-darwin' > desktop/runtime/target-triple.txt
+          du -sh desktop/runtime desktop/runtime/* desktop/runtime/bin/*
       - name: Build macOS Universal DMG via Tauri
         working-directory: desktop
         run: |
@@ -195,6 +228,11 @@ jobs:
           Copy-Item .toolchain/pdfcraft-cli/win/pdfcraft-cli.exe desktop/runtime/bin/pdfcraft-cli.exe
           Copy-Item -Recurse web/dist desktop/runtime/web/dist
           Copy-Item -Recurse server/assets desktop/runtime/server/assets
+          # Remove unreferenced legacy font & duplicate syllabus PDFs from packaged runtime
+          Remove-Item -Force -ErrorAction SilentlyContinue `
+            desktop/runtime/server/assets/fonts/NotoSansSC.ttf, `
+            desktop/runtime/server/assets/syllabus/9702.pdf, `
+            desktop/runtime/server/assets/syllabus/9708.pdf
           Copy-Item -Recurse tools/schemas desktop/runtime/tools/schemas
           Set-Content -Path desktop/runtime/target-triple.txt -Value 'x86_64-pc-windows-msvc'
       - name: Build Windows installers via Tauri
