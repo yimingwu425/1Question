@@ -30,7 +30,8 @@
   border-color: rgb(255 255 255 / 0.14);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
 }
-.search-inline input {
+.search-inline input,
+:root[data-theme='dark'] .search-inline input {
   flex: 1;
   min-height: 2.5rem;
   padding-inline: 0;
@@ -41,7 +42,9 @@
   -webkit-backdrop-filter: none;
   box-shadow: none;
 }
-.search-inline input:focus {
+.search-inline input:focus,
+:root[data-theme='dark'] .search-inline input:focus {
+  border: 0;
   background: transparent;
   box-shadow: none;
 }

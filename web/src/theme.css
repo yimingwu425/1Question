@@ -74,3 +74,40 @@
   --1m-backdrop: rgb(4 6 10 / 0.76);
   --1m-card-shadow: 0 18px 48px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --1m-workspace: #08090c;
+    --1m-navigation-surface: rgb(8 10 15 / 0.58);
+    --1m-nav-selected: rgb(255 255 255 / 0.11);
+    --1m-nav-selected-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --1m-surface: rgb(255 255 255 / 0.048);
+    --1m-surface-strong: rgb(14 19 30 / 0.92);
+    --1m-surface-subtle: rgb(255 255 255 / 0.06);
+    --1m-inset: rgb(6 8 13 / 0.56);
+    --1m-text: #f5f7fb;
+    --1m-text-secondary: rgb(226 234 248 / 0.64);
+    --1m-line: rgb(255 255 255 / 0.1);
+    --1m-line-strong: rgb(255 255 255 / 0.2);
+    --1m-accent: #7a96ff;
+    --1m-accent-solid: #4d6bfe;
+    --1m-accent-border: rgb(118 144 255 / 0.55);
+    --1m-on-accent: #08090c;
+    --1m-primary-bg: #ffffff;
+    --1m-primary-fg: #08090c;
+    --1m-primary-hover: #e7eeff;
+    --1m-accent-subtle: rgb(77 107 254 / 0.2);
+    --1m-on-accent-subtle: #e8eeff;
+    --1m-glint: #cec8bb;
+    --1m-focus: #4d6bfe;
+    --1m-error: #ffb4ab;
+    --1m-error-bg: rgb(180 35 24 / 0.24);
+    --1m-warning: #ffd29d;
+    --1m-warning-bg: rgb(131 68 18 / 0.28);
+    --1m-positive: #8ce2b6;
+    --1m-positive-bg: rgb(22 115 75 / 0.24);
+    --1m-backdrop: rgb(4 6 10 / 0.76);
+    --1m-card-shadow: 0 18px 48px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+}

@@ -8,7 +8,7 @@ import { ComposerView } from './LibraryTools';
 import type { ComposerSeed } from './ComposerSyllabus';
 import { PacksView } from './PacksView';
 import { QuestionDialog } from './QuestionDialog';
-import { ThemeControl } from './ThemeControl';
+import { ThemeToggle } from './ThemeControl';
 import { useLibrarySync } from './useLibrarySync';
 import { pageFromHash, useWorkspace } from './useWorkspace';
 
@@ -78,7 +78,7 @@ export function App() {
           ))}
         </nav>
         <div className="rail-footer">
-          <ThemeControl storageKey="1question.theme" />
+          <ThemeToggle storageKey="1question.theme" />
         </div>
       </aside>
       <main id="pd-main" tabIndex={-1} className="main">

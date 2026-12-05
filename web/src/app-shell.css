@@ -94,25 +94,18 @@
     color 150ms ease;
 }
 .im-theme-control:hover,
-.im-theme-control:focus-within {
+.im-theme-control:focus-visible {
   opacity: 1;
   background: var(--1m-surface-subtle);
+  border-color: transparent;
   color: var(--1m-text);
 }
-.im-theme-control select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  opacity: 0;
-  cursor: pointer;
+.im-theme-select {
+  display: inline-flex;
+  justify-self: start;
 }
-.im-theme-control:focus-within {
-  outline: 2px solid var(--1m-focus);
-  outline-offset: 2px;
+.im-theme-select select {
+  min-width: 10rem;
 }
 .main {
   min-width: 0;

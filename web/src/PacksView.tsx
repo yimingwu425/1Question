@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, FolderOpen, PackagePlus, Trash2 } from 'lucide-react';
 import { request } from './api';
 import { usePacks } from './subjectPacks';
+import { ThemeControl } from './ThemeControl';
 
 type Manifest = {
   pack_id: string;
@@ -358,6 +359,10 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           </button>
         </section>
       )}
+      <div className="packs-group">
+        <h2>外观</h2>
+        <ThemeControl storageKey="1question.theme" />
+      </div>
       <div className="packs-group">
         <h2>已安装学科</h2>
         <ul>
