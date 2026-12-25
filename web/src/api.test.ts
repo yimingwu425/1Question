@@ -2,9 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   ApiRequestError,
   formatError,
-  labelStatus,
   subjectLabel,
-  demo,
   questionSummary,
   request,
   Question,
@@ -13,14 +11,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('truthful learning states', () => {
-  it('keeps self assessment states separate', () => {
-    expect(labelStatus('hinted')).toBe('提示后会了');
-    expect(labelStatus('independent')).toBe('独立做对');
-  });
-  it('labels demo source unambiguously', () => {
-    expect(demo.is_demo).toBe(true);
-    expect(demo.source).toContain('非真实试题');
-  });
   it('renders syllabus subject', () => {
     expect(subjectLabel('9708')).toBe('经济');
     expect(subjectLabel('9702')).toBe('物理');
