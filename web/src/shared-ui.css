@@ -369,3 +369,102 @@ input:where([type='checkbox'], [type='range']) {
   color: var(--1m-error);
   background: var(--1m-error-bg);
 }
+.inline-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.inline-alert > [role='alert'] {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+.inline-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.bank-filter-alert {
+  margin-block: 0.75rem;
+}
+.error-boundary-card {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 36rem;
+  margin-block: 1.5rem;
+  padding: 1.4rem 1.5rem;
+  border: 1px solid var(--1m-line-strong);
+  border-radius: var(--1m-radius-panel);
+  background: var(--1m-surface-strong);
+  color: var(--1m-text);
+  box-shadow: var(--1m-card-shadow);
+}
+.error-boundary-card.is-root {
+  margin: min(14vh, 6rem) auto 2rem;
+}
+.error-boundary-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--1m-error);
+}
+.error-boundary-head h2 {
+  color: var(--1m-text);
+}
+.error-boundary-detail {
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--1m-radius-control);
+  background: var(--1m-surface-subtle);
+  color: var(--1m-text-secondary);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-block-start: 0.2rem;
+}
+.confirm-dialog {
+  width: min(29rem, calc(100vw - 1.5rem));
+  padding: 1.35rem 1.4rem;
+  border: 1px solid var(--1m-line-strong);
+  border-radius: var(--1m-radius-panel);
+  background: var(--1m-surface-strong);
+  color: var(--1m-text);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.35);
+}
+.confirm-dialog::backdrop {
+  background: var(--1m-backdrop);
+}
+.confirm-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.confirm-dialog-body {
+  margin-block: 0.8rem 1.25rem;
+  color: var(--1m-text-secondary);
+  line-height: 1.6;
+}
+.confirm-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+.primary.destructive-confirm {
+  background: var(--1m-error);
+  color: #ffffff;
+}
+.primary.destructive-confirm:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--1m-error) 88%, black);
+}
+

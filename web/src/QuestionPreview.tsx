@@ -109,10 +109,13 @@ export function ExactRegion({
   onOpen?: () => void;
 }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
   const [x0, y0, x1, y1] = region.bbox;
   const sideways = region.page_rotation === 90 || region.page_rotation === 270;
   const [width, height] = sideways ? [y1 - y0, x1 - x0] : [x1 - x0, y1 - y0];
   const label = role === 'qp' ? '原题' : '评分标准';
+  const baseSrc = `/api/questions/${encodeURIComponent(id)}/regions/${role}/${index}`;
+  const src = attempt > 0 ? `${baseSrc}?retry=${attempt}` : baseSrc;
   return (
     <>
       <div className="bank-source-caption">
@@ -131,7 +134,8 @@ export function ExactRegion({
         <div className="bank-source-exact" style={{ aspectRatio: `${width} / ${height}` }}>
           {state !== 'failed' && (
             <img
-              src={`/api/questions/${encodeURIComponent(id)}/regions/${role}/${index}`}
+              key={attempt}
+              src={src}
               alt={`${label}第 ${region.page} 页指定区域`}
               loading="lazy"
               decoding="async"
@@ -140,11 +144,32 @@ export function ExactRegion({
             />
           )}
           {state !== 'ready' && (
-            <div
-              className="bank-source-placeholder"
-              role={state === 'failed' ? 'status' : undefined}
-            >
-              {state === 'failed' ? '原卷图片暂时无法显示' : '正在载入…'}
+            <div className="bank-source-placeholder">
+              {state === 'failed' ? (
+                <>
+                  <p role="status">原卷图片暂时无法显示</p>
+                  <div className="bank-source-actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => {
+                        setState('loading');
+                        setAttempt((n) => n + 1);
+                      }}
+                    >
+                      重试加载
+                    </button>
+                    {onOpen && (
+                      <button type="button" className="text-button" onClick={onOpen}>
+                        打开完整原文
+                        <ArrowUpRight size={14} />
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                '正在载入…'
+              )}
             </div>
           )}
         </div>

@@ -112,6 +112,10 @@
   margin-inline-start: var(--rail-width);
   padding: 36px clamp(18px, 2.8vw, 32px) 32px;
 }
+.shell-banner,
+.shell-alert {
+  margin-block-end: 1rem;
+}
 @media (max-width: 760px) {
   .rail {
     position: static;

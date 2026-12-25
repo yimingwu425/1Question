@@ -48,14 +48,39 @@ type ApiError = (StatusCode, Json<Value>);
 fn err(code: StatusCode, s: impl ToString) -> ApiError {
     (code, Json(json!({"error":s.to_string()})))
 }
+fn err_detail(
+    status: StatusCode,
+    message: impl ToString,
+    code: &str,
+    retryable: bool,
+    hint: Option<&str>,
+) -> ApiError {
+    let mut body = json!({
+        "error": message.to_string(),
+        "code": code,
+        "retryable": retryable,
+    });
+    if let Some(hint) = hint {
+        body["hint"] = json!(hint);
+    }
+    (status, Json(body))
+}
 fn bad(s: impl ToString) -> ApiError {
     err(StatusCode::BAD_REQUEST, s)
 }
 fn internal(s: impl ToString) -> ApiError {
-    eprintln!("{}", s.to_string());
-    err(
+    let full = uuid::Uuid::new_v4().simple().to_string();
+    let req_id = &full[..8];
+    eprintln!("[ref:{req_id}] {}", s.to_string());
+    (
         StatusCode::INTERNAL_SERVER_ERROR,
-        "操作失败，请查看本地日志",
+        Json(json!({
+            "error": "操作失败，请查看本地日志",
+            "code": "INTERNAL_ERROR",
+            "retryable": true,
+            "hint": format!("请稍后重试；如问题持续，请查看本地日志（参考号：{req_id}）"),
+            "request_id": req_id,
+        })),
     )
 }
 fn now() -> String {
@@ -247,10 +272,17 @@ async fn download_export(
     )
         .into_response())
 }
-async fn health() -> Json<Value> {
-    Json(
-        json!({"status":"ok","version":"0.1.0","core":"rust","app":"1Question","mode":"local","pdf_engine":"PdfCraft 0.20.0","python_required":false}),
-    )
+async fn health(State(app): State<App>) -> Json<Value> {
+    Json(json!({
+        "status": "ok",
+        "version": "0.1.0",
+        "core": "rust",
+        "app": "1Question",
+        "mode": "local",
+        "pdf_engine": "PdfCraft 0.20.0",
+        "pdf_engine_ready": pdf_engine::is_ready(&app),
+        "python_required": false,
+    }))
 }
 
 #[tokio::main]

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, BookOpen, FileText, Package } from 'lucide-react';
-import { request } from './api';
+import { formatError, request } from './api';
 import type { PreviewRole, Question } from './api';
 import { BankView } from './BankView';
 import { CoverageView } from './CoverageView';
+import { ErrorBoundary } from './ErrorBoundary';
 import { ComposerView } from './LibraryTools';
 import type { ComposerSeed } from './ComposerSyllabus';
 import { PacksView } from './PacksView';
@@ -19,31 +20,37 @@ const nav = [
   ['packs', Package, '数据包管理'],
 ] as const;
 
+type ShellError = {
+  id: string;
+  message: string;
+};
+
 export function App() {
   const [page, setPage] = useState(pageFromHash);
   const [visitedCompose, setVisitedCompose] = useState(page === 'compose');
-  const [error, setError] = useState('');
+  const [shellError, setShellError] = useState<ShellError | null>(null);
   const [composeSeed, setComposeSeed] = useState<ComposerSeed>();
   const [openRole, setOpenRole] = useState<PreviewRole>('qp');
   const [basketWrites, setBasketWrites] = useState({ pending: 0, revision: 0 });
   const w = useWorkspace();
-  const reloadPacks = useLibrarySync();
+  const { reload: reloadPacks, syncError, retrying: syncRetrying, dismissError } = useLibrarySync();
   useEffect(() => {
     const update = () => {
       const next = pageFromHash();
       setPage(next);
+      setShellError(null);
       if (next === 'compose') setVisitedCompose(true);
     };
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
   async function open(id: string) {
-    setError('');
+    setShellError(null);
     try {
       setOpenRole('qp');
       w.setQuestion(await request<Question>('/api/questions/' + encodeURIComponent(id)));
     } catch (e) {
-      setError((e as Error).message);
+      setShellError({ id, message: formatError(e, '无法打开该题目') });
     }
   }
   return (
@@ -82,57 +89,105 @@ export function App() {
         </div>
       </aside>
       <main id="pd-main" tabIndex={-1} className="main">
-        {error && <p role="alert">{error}</p>}
+        {syncError && (
+          <div className="shell-banner warning inline-alert" role="status" aria-live="polite">
+            <span>学科目录同步失败，当前使用内置目录：{syncError}</span>
+            <div className="inline-alert-actions">
+              <button
+                type="button"
+                className="secondary"
+                disabled={syncRetrying}
+                onClick={reloadPacks}
+              >
+                {syncRetrying ? '正在重试…' : '重试同步'}
+              </button>
+              <button type="button" className="text-button" onClick={dismissError}>
+                忽略
+              </button>
+            </div>
+          </div>
+        )}
+        {shellError && (
+          <div className="shell-alert warning inline-alert" role="alert">
+            <span>{shellError.message}</span>
+            <div className="inline-alert-actions">
+              <button type="button" className="secondary" onClick={() => void open(shellError.id)}>
+                重试打开
+              </button>
+              <button type="button" className="text-button" onClick={() => setShellError(null)}>
+                关闭
+              </button>
+            </div>
+          </div>
+        )}
         {page === 'coverage' && (
-          <CoverageView
-            onFind={w.findPoint}
-            onCompose={(seed) => {
-              setComposeSeed(seed);
-              location.hash = '/compose';
-            }}
-          />
+          <ErrorBoundary resetKey={page} title="考纲与分布视图暂时无法显示">
+            <CoverageView
+              onFind={w.findPoint}
+              onCompose={(seed) => {
+                setComposeSeed(seed);
+                location.hash = '/compose';
+              }}
+            />
+          </ErrorBoundary>
         )}
         {page === 'bank' && (
-          <BankView
-            initialState={w.bankState}
-            onState={w.setBankState}
-            initialTag={w.pointFilter}
-            subject={w.subject}
-            query={w.query}
-            onSubject={w.setSubject}
-            onQuery={w.setQuery}
-            onBasketWrite={(pending) =>
-              setBasketWrites((current) => ({
-                pending: current.pending + (pending ? 1 : -1),
-                revision: current.revision + (pending ? 0 : 1),
-              }))
-            }
-            onOpen={(question, role = 'qp') => {
-              setOpenRole(role);
-              w.setQuestion(question);
-            }}
-          />
+          <ErrorBoundary resetKey={page} title="题库挑题视图暂时无法显示">
+            <BankView
+              initialState={w.bankState}
+              onState={w.setBankState}
+              initialTag={w.pointFilter}
+              subject={w.subject}
+              query={w.query}
+              onSubject={w.setSubject}
+              onQuery={w.setQuery}
+              onBasketWrite={(pending) =>
+                setBasketWrites((current) => ({
+                  pending: current.pending + (pending ? 1 : -1),
+                  revision: current.revision + (pending ? 0 : 1),
+                }))
+              }
+              onOpen={(question, role = 'qp') => {
+                setOpenRole(role);
+                w.setQuestion(question);
+              }}
+            />
+          </ErrorBoundary>
         )}
         {visitedCompose && (
           <div hidden={page !== 'compose'}>
-            <ComposerView
-              onOpen={(id) => void open(id)}
-              seed={composeSeed}
-              visible={page === 'compose'}
-              basketPending={basketWrites.pending > 0}
-              basketRevision={basketWrites.revision}
-            />
+            <ErrorBoundary resetKey={page} title="智能组卷视图暂时无法显示">
+              <ComposerView
+                onOpen={(id) => void open(id)}
+                seed={composeSeed}
+                visible={page === 'compose'}
+                basketPending={basketWrites.pending > 0}
+                basketRevision={basketWrites.revision}
+              />
+            </ErrorBoundary>
           </div>
         )}
-        {page === 'packs' && <PacksView onChange={reloadPacks} />}
+        {page === 'packs' && (
+          <ErrorBoundary resetKey={page} title="数据包管理视图暂时无法显示">
+            <PacksView onChange={reloadPacks} />
+          </ErrorBoundary>
+        )}
       </main>
       {w.question && (
-        <QuestionDialog
-          key={w.question.id + openRole}
-          initialRole={openRole}
-          question={w.question}
-          close={() => w.setQuestion(null)}
-        />
+        <ErrorBoundary
+          resetKey={`${w.question.id}:${openRole}`}
+          title="题目预览窗口暂时无法显示"
+          description="打开该题预览时发生异常。你可以重试打开，或关闭窗口继续浏览其他题目。"
+          onDismiss={() => w.setQuestion(null)}
+          dismissLabel="关闭窗口"
+        >
+          <QuestionDialog
+            key={w.question.id + openRole}
+            initialRole={openRole}
+            question={w.question}
+            close={() => w.setQuestion(null)}
+          />
+        </ErrorBoundary>
       )}
     </>
   );

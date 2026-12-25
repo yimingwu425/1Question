@@ -170,3 +170,27 @@ async fn uninstall_prunes_only_unreferenced_sources_and_basket_items() {
         StatusCode::NOT_FOUND
     );
 }
+#[tokio::test]
+async fn health_reports_pdf_engine_ready_boolean() {
+    let (_dir, app) = app();
+    let (status, v) = call(&app, "GET", "/api/health", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(v["status"], "ok");
+    assert!(v["pdf_engine_ready"].is_boolean());
+    assert_eq!(v["pdf_engine_ready"], pdf_engine::is_ready(&app));
+}
+#[test]
+fn internal_error_includes_structured_fields_without_leaking_details() {
+    let (status, Json(v)) = internal("SELECT * FROM secret_table at /tmp/private/path.sqlite");
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(v["error"], "操作失败，请查看本地日志");
+    assert_eq!(v["code"], "INTERNAL_ERROR");
+    assert_eq!(v["retryable"], true);
+    let req_id = v["request_id"].as_str().unwrap();
+    assert_eq!(req_id.len(), 8);
+    assert!(v["hint"].as_str().unwrap().contains(req_id));
+    let serialized = v.to_string();
+    assert!(!serialized.contains("SELECT"));
+    assert!(!serialized.contains("/tmp/private"));
+}
+

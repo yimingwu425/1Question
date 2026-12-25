@@ -263,3 +263,46 @@ test('shows the first available syllabus label without hiding a modern topic', a
     [...container.querySelectorAll('.q-meta')].map((el) => el.textContent?.split(' · ').pop()),
   ).toEqual(['现代标签', '旧知识点', '旧章节', '3.1.2', '未标考纲', '待标注考点']);
 });
+
+test('separates filter-options and question-list errors so each can retry independently', async () => {
+  let failFilters = true;
+  let failQuestions = true;
+  const q = {
+    id: '9702:99',
+    subject: '9702',
+    source: '9702_s24_qp_12',
+    question_no: '5',
+    title: 'Recovered Question',
+    text: '',
+    kind: 'real' as const,
+  };
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/filter-options')) {
+      if (failFilters) throw new Error('筛选项超时');
+      return { paperIds: ['9702_s24_qp_12'], topics: [], subtopics: [], tags: [] } as never;
+    }
+    if (path.startsWith('/api/questions?')) {
+      if (failQuestions) throw new Error('题库服务繁忙');
+      return { questions: [q], total: 1 } as never;
+    }
+    return { questions: [] } as never;
+  });
+  render(
+    <BankView subject="9702" query="" onSubject={vi.fn()} onQuery={vi.fn()} onOpen={vi.fn()} />,
+  );
+  const retryFilters = await screen.findByRole('button', { name: '重试加载筛选条件' });
+  const retrySearch = await screen.findByRole('button', { name: '重试检索' });
+  expect(screen.getByText(/筛选条件加载失败：筛选项超时/)).toBeTruthy();
+  expect(screen.getByText(/检索失败：题库服务繁忙/)).toBeTruthy();
+
+  failQuestions = false;
+  fireEvent.click(retrySearch);
+  await screen.findByText('Recovered Question');
+  expect(screen.queryByText(/检索失败/)).toBeNull();
+  // Filter error remains independently retryable without hiding recovered questions
+  expect(screen.getByText(/筛选条件加载失败：筛选项超时/)).toBeTruthy();
+
+  failFilters = false;
+  fireEvent.click(retryFilters);
+  await waitFor(() => expect(screen.queryByText(/筛选条件加载失败/)).toBeNull());
+});

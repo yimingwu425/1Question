@@ -162,3 +162,23 @@ test('a fixed-role comparison preview never acquires legacy question-focus geome
   );
   expect(request).not.toHaveBeenCalled();
 });
+
+test('ExactRegion failure offers both image retry with cache-busting counter and full-PDF fallback', () => {
+  const q = {
+    ...question,
+    qp_regions: [{ page: 14, bbox: [20, 60, 420, 260], page_width: 595, page_height: 842 }],
+  } satisfies import('./api').Question;
+  const onOpen = vi.fn();
+  render(<QuestionPreview question={q} onOpen={onOpen} />);
+  const first = screen.getByRole('img');
+  expect(first.getAttribute('src')).toBe('/api/questions/9702%3A10000/regions/qp/0');
+  fireEvent.error(first);
+  expect(screen.getByRole('status').textContent).toBe('原卷图片暂时无法显示');
+  fireEvent.click(screen.getByRole('button', { name: '打开完整原文' }));
+  expect(onOpen).toHaveBeenCalledWith('qp');
+  fireEvent.click(screen.getByRole('button', { name: '重试加载' }));
+  const retried = screen.getByRole('img');
+  expect(retried.getAttribute('src')).toBe('/api/questions/9702%3A10000/regions/qp/0?retry=1');
+  fireEvent.load(retried);
+  expect(screen.queryByRole('status')).toBeNull();
+});

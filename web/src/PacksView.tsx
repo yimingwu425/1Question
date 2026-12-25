@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, FolderOpen, PackagePlus, Trash2 } from 'lucide-react';
-import { request } from './api';
+import { formatError, request } from './api';
+import { ConfirmDialog } from './ConfirmDialog';
 import { usePacks } from './subjectPacks';
 import { ThemeControl } from './ThemeControl';
 
@@ -95,6 +96,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [pendingUninstall, setPendingUninstall] = useState<Manifest | null>(null);
   const busyLock = useRef(false);
   const scanLimitHint = useId();
   const externalLimitHint = useId();
@@ -106,7 +108,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
     setInstalled(result.packs || []);
   }
   useEffect(() => {
-    void reload().catch((error) => setError(error.message));
+    void reload().catch((error) => setError(formatError(error)));
   }, []);
   async function action(task: () => Promise<void>) {
     if (busyLock.current) return;
@@ -118,7 +120,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
     try {
       await task();
     } catch (error) {
-      setError((error as Error).message);
+      setError(formatError(error));
     } finally {
       setBusy(false);
       busyLock.current = false;
@@ -400,18 +402,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
                   <button
                     className="text-button destructive"
                     disabled={busy}
-                    onClick={() => {
-                      if (!window.confirm(`确认卸载数据包「${p.pack_id}」？`)) return;
-                      void action(async () => {
-                        await request('/api/qpacks/' + encodeURIComponent(p.pack_id), {
-                          method: 'DELETE',
-                        });
-                        setPlan(null);
-                        setStatus(`已卸载数据包：${p.pack_id}`);
-                        onChange();
-                        await reload();
-                      });
-                    }}
+                    onClick={() => setPendingUninstall(p)}
                   >
                     <Trash2 size={14} />
                     卸载数据包
@@ -424,6 +415,30 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           <p className="quiet">还没有导入数据包。</p>
         )}
       </div>
+      {pendingUninstall && (
+        <ConfirmDialog
+          title={`确认卸载数据包「${pendingUninstall.pack_id}」？`}
+          description={`将从本地题库移除数据包「${pendingUninstall.pack_id}」中的 ${pendingUninstall.installed_questions ?? pendingUninstall.question_count} 道题目及未被引用的原卷文件。此操作不可撤销。`}
+          confirmLabel="确认卸载"
+          cancelLabel="取消"
+          destructive
+          busy={busy}
+          onCancel={() => setPendingUninstall(null)}
+          onConfirm={() => {
+            const target = pendingUninstall;
+            setPendingUninstall(null);
+            void action(async () => {
+              await request('/api/qpacks/' + encodeURIComponent(target.pack_id), {
+                method: 'DELETE',
+              });
+              setPlan(null);
+              setStatus(`已卸载数据包：${target.pack_id}`);
+              onChange();
+              await reload();
+            });
+          }}
+        />
+      )}
     </section>
   );
 }

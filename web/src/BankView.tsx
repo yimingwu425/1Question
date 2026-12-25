@@ -14,7 +14,14 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { type PreviewRole, type Question, questionSummary, request, subjectLabel } from './api';
+import {
+  formatError,
+  type PreviewRole,
+  type Question,
+  questionSummary,
+  request,
+  subjectLabel,
+} from './api';
 import './bank.css';
 import { QuestionPreview } from './QuestionPreview';
 type Filters = Record<string, string>;
@@ -77,6 +84,9 @@ export function BankView({
     [offset, setOffset] = useState(initialState?.offset || 0),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
+    [filterError, setFilterError] = useState(''),
+    [filterAttempt, setFilterAttempt] = useState(0),
+    [searchAttempt, setSearchAttempt] = useState(0),
     [advanced, setAdvanced] = useState(initialState?.advanced || false),
     [applied, setApplied] = useState<Filters>(initialState?.applied || { subject, query });
   const [baskets, setBaskets] = useState<Record<string, Question[]>>({}),
@@ -100,17 +110,18 @@ export function BankView({
   );
   useEffect(() => {
     let current = true;
+    setFilterError('');
     request<Options>('/api/filter-options?' + new URLSearchParams({ subject }))
       .then((r) => {
         if (current) setOptions({ ...empty, ...r });
       })
       .catch((e) => {
-        if (current) setError(e.message);
+        if (current) setFilterError(formatError(e, '筛选条件加载失败'));
       });
     return () => {
       current = false;
     };
-  }, [subject]);
+  }, [subject, filterAttempt]);
   useEffect(() => {
     const next: Filters = { ...filters, subject, query };
     if (
@@ -139,7 +150,7 @@ export function BankView({
     };
     run()
       .catch((e) => {
-        if (current) setError(e.message);
+        if (current) setError(formatError(e));
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -147,7 +158,7 @@ export function BankView({
     return () => {
       current = false;
     };
-  }, [applied, offset]);
+  }, [applied, offset, searchAttempt]);
   useEffect(() => {
     const ctrl = new AbortController();
     setBasketReady(false);
@@ -171,7 +182,7 @@ export function BankView({
         if (ctrl.signal.aborted) return;
         // One failed GET invalidates the batch; stop any siblings still in flight.
         ctrl.abort();
-        setBasketError((e instanceof Error && e.message) || '暂时无法读取试卷篮');
+        setBasketError(formatError(e, '暂时无法读取试卷篮'));
       });
     return () => ctrl.abort();
   }, [packs, basketAttempt]);
@@ -353,6 +364,18 @@ export function BankView({
           高级筛选
         </button>
       </div>
+      {filterError && (
+        <div className="warning inline-alert bank-filter-alert" role="alert">
+          <span>筛选条件加载失败：{filterError}</span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setFilterAttempt((n) => n + 1)}
+          >
+            重试加载筛选条件
+          </button>
+        </div>
+      )}
       {advanced && (
         <section className="bank-advanced" aria-label="高级筛选条件">
           <div className="bank-filter-grid">
@@ -475,9 +498,16 @@ export function BankView({
             {loading ? '正在检索题库…' : `${total.toLocaleString()} 道匹配题目`}
           </p>
           {error ? (
-            <p role="alert" className="warning">
-              检索失败：{error}
-            </p>
+            <div role="alert" className="warning inline-alert">
+              <span>检索失败：{error}</span>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setSearchAttempt((n) => n + 1)}
+              >
+                重试检索
+              </button>
+            </div>
           ) : !loading && !rows.length ? (
             <div className="empty">
               <FileText />

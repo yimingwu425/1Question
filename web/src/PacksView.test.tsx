@@ -5,7 +5,10 @@ import { PacksView } from './PacksView';
 import * as catalog from './subjectPacks';
 import { request } from './api';
 
-vi.mock('./api', () => ({ request: vi.fn() }));
+vi.mock('./api', async () => ({
+  ...(await vi.importActual<typeof import('./api')>('./api')),
+  request: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -129,25 +132,46 @@ test('reports skipped names and server warnings without marking a successful sca
   expect((calls('/api/folder-scan')[0][1]?.body as FormData).getAll('sources')).toHaveLength(1);
 });
 
-test('requires confirmation before uninstall and refreshes the list', async () => {
+test('requires in-page dialog confirmation before uninstall and refreshes the list', async () => {
   let installed = true;
   vi.mocked(request).mockImplementation(async (url, options) => {
     if (url === '/api/qpacks/external-test' && options?.method === 'DELETE') installed = false;
     return { packs: installed ? [manifest] : [] };
   });
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const confirm = vi.spyOn(window, 'confirm');
   try {
     render(<PacksView onChange={vi.fn()} />);
     const button = await screen.findByRole('button', { name: '卸载数据包' });
     expect(screen.getByRole('link', { name: '在题库中查看' }).getAttribute('href')).toBe('#/bank');
     fireEvent.click(button);
+    expect(confirm).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('external-test');
+    expect(dialog.textContent).toContain('1 道题目');
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(installed).toBe(true);
+
     fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: '确认卸载' }));
     await screen.findByText('还没有导入数据包。');
     expect(installed).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
   } finally {
     confirm.mockRestore();
   }
+});
+
+test('uninstall confirmation dialog cancels on Escape and restores focus to trigger button', async () => {
+  vi.mocked(request).mockResolvedValue({ packs: [manifest] });
+  render(<PacksView onChange={vi.fn()} />);
+  const button = await screen.findByRole('button', { name: '卸载数据包' });
+  button.focus();
+  fireEvent.click(button);
+  const dialog = screen.getByRole('dialog');
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(button);
 });
 
 test('uses a pack filename rule with a Rust case flag and falls back for absent rules', async () => {

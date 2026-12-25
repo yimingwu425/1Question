@@ -3,7 +3,7 @@ import type { ComposerSeed } from './ComposerSyllabus';
 import { usePacks, defaultSubject, packFor } from './subjectPacks';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
-import { request } from './api';
+import { formatError, request } from './api';
 type Chapter = {
   chapter: number;
   title: string;
@@ -80,7 +80,7 @@ export function CoverageView({
       .catch((e) => {
         if (current) {
           setData(null);
-          setError(e.message);
+          setError(formatError(e));
         }
       })
       .finally(() => {
@@ -203,8 +203,11 @@ export function CoverageView({
       {loading ? (
         <div className="tools-placeholder">正在统计真实题库…</div>
       ) : error ? (
-        <div role="alert" className="connection">
-          {error}
+        <div className="connection inline-alert">
+          <span role="alert">{error}</span>
+          <button type="button" className="secondary" onClick={() => setRefresh((n) => n + 1)}>
+            重试加载
+          </button>
         </div>
       ) : (
         data && (

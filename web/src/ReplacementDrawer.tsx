@@ -1,7 +1,7 @@
 import './replacement-drawer.css';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { request, type Question } from './api';
+import { formatError, request, type Question } from './api';
 import { QuestionPreview } from './QuestionPreview';
 
 export type Replacement = {
@@ -25,6 +25,7 @@ export function ReplacementDrawer({
   onChoose: (id: string) => void;
 }) {
   const [index, setIndex] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const [question, setQuestion] = useState<Question | null>(null);
   const [error, setError] = useState('');
   const ref = useRef<HTMLDialogElement>(null);
@@ -46,10 +47,10 @@ export function ReplacementDrawer({
         if (!controller.signal.aborted) setQuestion(result);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message || '暂时无法读取原卷');
+        if (!controller.signal.aborted) setError(formatError(e, '暂时无法读取原卷'));
       });
     return () => controller.abort();
-  }, [candidate?.id]);
+  }, [candidate?.id, attempt]);
   return (
     <dialog
       className="replacement-drawer"
@@ -83,7 +84,12 @@ export function ReplacementDrawer({
             {candidate.marks} 分{candidate.topic ? ` · ${candidate.topic}` : ''}
           </p>
           {error ? (
-            <p role="alert">{error}</p>
+            <div role="alert" className="warning inline-alert">
+              <span>{error}</span>
+              <button type="button" className="secondary" onClick={() => setAttempt((n) => n + 1)}>
+                重试加载
+              </button>
+            </div>
           ) : question ? (
             <div className="replacement-previews">
               <section aria-label="候选原题">
