@@ -12,7 +12,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-1question-${{ github.ref }}
@@ -259,6 +259,10 @@ jobs:
     needs: [build-macos-universal, build-windows]
     if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -269,6 +273,13 @@ jobs:
         run: |
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - name: Generate build provenance attestations
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.dmg
+            dist/*.exe
+            dist/*.msi
       - name: Publish Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -283,6 +294,10 @@ jobs:
           - **macOS (Apple Silicon & Intel Universal)**: `*_universal.dmg`（内含 `arm64 + x86_64` 双架构桌面端、`onequestion-core` 与官方 `PdfCraft 0.20.0` 通用引擎）
           - **Windows (x64)**: `*_x64-setup.exe`（NSIS 安装包）或 `*_x64_*.msi`（MSI 安装包，内置 `onequestion-core.exe` 与 `pdfcraft-cli.exe`）
           - **校验文件**: `SHA256SUMS.txt`
+          - **构建溯源验证 / Build Provenance**: 可使用 [GitHub CLI (`gh`)](https://cli.github.com/) 验证任意安装包（`.dmg` / `.exe` / `.msi`）确由官方 GitHub Actions 工作流构建：
+            ```sh
+            gh attestation verify <installer-file> --repo yimingwu425/1Question
+            ```
 
           ### 安装与上手提示
           - **macOS 首次打开**：当前版本尚未经过 Apple Developer ID 公证，首次打开如提示“无法验证开发者”，请在核对 `SHA256SUMS.txt` 后，于「系统设置 → 隐私与安全性」点击「仍要打开」，或右键应用选择「打开」。

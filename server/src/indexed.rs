@@ -23,14 +23,22 @@ pub fn init(db: &Connection) -> rusqlite::Result<()> {
     if old {
         let schema = include_str!("bank_index.sql");
         let tx = db.unchecked_transaction()?;
-        tx.execute_batch("DROP TRIGGER bank_insert;DROP TRIGGER bank_update;DROP TRIGGER bank_delete;ALTER TABLE questions DROP COLUMN paper_type;")?;
+        tx.execute_batch(
+            "DROP TRIGGER IF EXISTS bank_insert;\
+             DROP TRIGGER IF EXISTS bank_update;\
+             DROP TRIGGER IF EXISTS bank_delete;\
+             DROP VIEW IF EXISTS questions_fts_source;\
+             DROP VIEW IF EXISTS question_tags_source;\
+             DROP VIEW IF EXISTS bank_index_source;\
+             ALTER TABLE questions DROP COLUMN paper_type;",
+        )?;
         tx.execute_batch(
             schema
                 .lines()
                 .find(|s| s.starts_with("ALTER TABLE questions ADD COLUMN paper_type "))
                 .unwrap(),
         )?;
-        let i = schema.find("CREATE TRIGGER bank_insert").unwrap();
+        let i = schema.find("CREATE VIEW bank_index_source").unwrap();
         tx.execute_batch(&schema[i..])?;
         tx.commit()?;
     }
@@ -758,6 +766,374 @@ mod tests {
             )
             .await,
             vec!["p1", "p2"]
+        );
+    }
+
+    #[test]
+    fn projection_views_handle_direct_updates_legacy_paper_type_migration_and_pk_lookups() {
+        let db = Connection::open_in_memory().unwrap();
+        init_db(&db).unwrap();
+
+        // 1. Verify EXPLAIN QUERY PLAN uses primary-key index lookups (no table scans)
+        let plan = |sql: &str| -> Vec<String> {
+            let mut st = db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+            st.query_map(["q1"], |r| r.get::<_, String>(3))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+        for (view, sql) in [
+            (
+                "bank_index_source",
+                "SELECT * FROM bank_index_source WHERE id=?1",
+            ),
+            (
+                "question_tags_source",
+                "SELECT * FROM question_tags_source WHERE question_id=?1",
+            ),
+            (
+                "questions_fts_source",
+                "SELECT * FROM questions_fts_source WHERE question_id=?1",
+            ),
+        ] {
+            let details = plan(sql);
+            assert!(
+                details
+                    .iter()
+                    .any(|d| d.contains("SEARCH") && d.contains("sqlite_autoindex_questions_1")),
+                "{view} should search questions by primary key index, got: {details:?}"
+            );
+            assert!(
+                !details.iter().any(|d| {
+                    d.starts_with("SCAN q ")
+                        || d == "SCAN q"
+                        || d.starts_with("SCAN b ")
+                        || d == "SCAN b"
+                        || d.contains("SCAN questions")
+                        || d.contains("SCAN bank_index")
+                }),
+                "{view} must not scan questions or bank_index, got: {details:?}"
+            );
+        }
+        let tags_plan = plan("SELECT * FROM question_tags_source WHERE question_id=?1");
+        assert_eq!(
+            tags_plan
+                .iter()
+                .filter(|d| d.contains("SEARCH q USING INDEX sqlite_autoindex_questions_1"))
+                .count(),
+            2,
+            "both UNION ALL branches of question_tags_source should search questions by PK, got: {tags_plan:?}"
+        );
+        let fts_plan = plan("SELECT * FROM questions_fts_source WHERE question_id=?1");
+        assert!(
+            fts_plan
+                .iter()
+                .any(|d| d.contains("SEARCH") && d.contains("sqlite_autoindex_bank_index_1")),
+            "questions_fts_source should search bank_index by primary key index, got: {fts_plan:?}"
+        );
+
+        // 2. Direct INSERT, direct UPDATE (data, subject, id), and ON CONFLICT DO UPDATE
+        let non_legacy = json!({
+            "id": "q1",
+            "subject": "9702",
+            "source": "9702_s23_22",
+            "question_no": "3(a)",
+            "marks": 4,
+            "status": "reviewed",
+            "title": "Hooke law",
+            "text": "initial spring extension",
+            "answer": "proportional limit",
+            "topics": ["deformation", 42],
+            "syllabus_refs": ["6.1"]
+        });
+        db.execute(
+            "INSERT INTO questions(id,subject,data) VALUES('q1','9702',?1)",
+            [non_legacy.to_string()],
+        )
+        .unwrap();
+
+        let count_fts = |term: &str| -> usize {
+            db.query_row(
+                "SELECT count(*) FROM questions_fts WHERE questions_fts MATCH ?1",
+                [format!("\"{term}\"")],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        let count_terms = |term: &str| -> usize {
+            db.query_row(
+                "SELECT count(*) FROM question_terms_fts WHERE question_terms_fts MATCH ?1",
+                [term],
+                |r| r.get(0),
+            )
+            .unwrap()
+        };
+        let topics_for = |id: &str| -> Vec<String> {
+            let mut st = db
+                .prepare("SELECT topic FROM question_tags WHERE question_id=?1 ORDER BY topic")
+                .unwrap();
+            st.query_map([id], |r| r.get::<_, String>(0))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+
+        assert_eq!(topics_for("q1"), vec!["deformation"]);
+        assert_eq!(count_fts("extension"), 1);
+        assert_eq!(count_terms("spring"), 1);
+        assert_eq!(
+            db.query_row(
+                "SELECT top_no,paper_type,section FROM bank_index WHERE id='q1'",
+                [],
+                |r| Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                )),
+            )
+            .unwrap(),
+            ("3".into(), "paper2".into(), "6.1".into())
+        );
+
+        // Direct UPDATE of data
+        let updated = json!({
+            "id": "q1",
+            "subject": "9702",
+            "source": "9702_w24_41",
+            "question_no": "7(b)",
+            "marks": 6,
+            "status": "reviewed",
+            "title": "Magnetic flux",
+            "text": "updated induction coil",
+            "answer": "Faraday law",
+            "topics": ["electromagnetism"],
+            "syllabus_refs": ["20.2"]
+        });
+        db.execute(
+            "UPDATE questions SET data=?1 WHERE id='q1'",
+            [updated.to_string()],
+        )
+        .unwrap();
+        assert_eq!(topics_for("q1"), vec!["electromagnetism"]);
+        assert_eq!(count_fts("extension"), 0);
+        assert_eq!(count_fts("induction"), 1);
+        assert_eq!(count_terms("spring"), 0);
+        assert_eq!(count_terms("induction"), 1);
+        assert_eq!(
+            db.query_row(
+                "SELECT year,paper_type,top_no,section FROM bank_index WHERE id='q1'",
+                [],
+                |r| Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                )),
+            )
+            .unwrap(),
+            (2024, "paper4".into(), "7".into(), "20.2".into())
+        );
+
+        // Direct UPDATE of id and subject
+        db.execute(
+            "UPDATE questions SET id='q1_renamed', subject='9708' WHERE id='q1'",
+            [],
+        )
+        .unwrap();
+        assert_eq!(
+            db.query_row("SELECT count(*) FROM bank_index WHERE id='q1'", [], |r| {
+                r.get::<_, usize>(0)
+            })
+            .unwrap(),
+            0
+        );
+        assert_eq!(topics_for("q1"), Vec::<String>::new());
+        assert_eq!(topics_for("q1_renamed"), vec!["electromagnetism"]);
+        assert_eq!(
+            db.query_row(
+                "SELECT subject FROM bank_index WHERE id='q1_renamed'",
+                [],
+                |r| r.get::<_, String>(0),
+            )
+            .unwrap(),
+            "9708"
+        );
+
+        // ON CONFLICT(id) DO UPDATE (as used by qpack import) transitioning to legacy metadata
+        let legacy_upsert = json!({
+            "id": "q1_renamed",
+            "subject": "9702",
+            "source": "legacy_pack",
+            "paper_type": "paper1",
+            "question_no": "12",
+            "status": "reviewed",
+            "title": "Wave superposition",
+            "text": "diffraction grating",
+            "topics": ["ignored_for_legacy"],
+            "legacy_metadata": {
+                "paper": {"season": "m", "qp_file": "9702_m22_qp_12.pdf", "ms_file": "9702_m22_ms_12.pdf"},
+                "question": {"question_id": 99, "question_order": 12.0, "confidence": "high", "confidence_score": 0.95, "needs_review": 0, "primary_tag_id": "t_wave", "evidence": "slit spacing"},
+                "tags": [{
+                    "tag_id": "t_wave",
+                    "syllabus_ref": "8.3",
+                    "tag_role": "primary",
+                    "weighted_marks_for_tag": 2.0,
+                    "topic": "Waves",
+                    "subtopic": "Diffraction",
+                    "knowledge_point_cn": "衍射光栅",
+                    "knowledge_point_en": "Diffraction grating",
+                    "keywords": "grating"
+                }]
+            }
+        });
+        db.execute(
+            "INSERT INTO questions(id,subject,data) VALUES('q1_renamed','9702',?1)
+             ON CONFLICT(id) DO UPDATE SET subject=excluded.subject, data=excluded.data",
+            [legacy_upsert.to_string()],
+        )
+        .unwrap();
+        assert_eq!(topics_for("q1_renamed"), vec!["Waves"]);
+        assert_eq!(count_fts("induction"), 0);
+        assert_eq!(count_fts("slit spacing"), 1);
+        assert_eq!(count_fts("衍射光栅"), 1);
+        assert_eq!(count_terms("induction"), 0);
+        assert_eq!(count_terms("diffraction"), 1);
+        assert_eq!(
+            db.query_row(
+                "SELECT legacy,paper_type,primary_tag_id,legacy_id,legacy_season FROM bank_index WHERE id='q1_renamed'",
+                [],
+                |r| Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, String>(4)?,
+                )),
+            )
+            .unwrap(),
+            (1, "paper1".into(), "t_wave".into(), 99, "m".into())
+        );
+
+        // 3. Legacy paper_type migration (with views present before DROP COLUMN paper_type)
+        let legacy_db = Connection::open_in_memory().unwrap();
+        legacy_db
+            .execute_batch(
+                "CREATE TABLE questions(id TEXT PRIMARY KEY,subject TEXT NOT NULL,data TEXT NOT NULL);
+                 CREATE TABLE syllabus_points(subject TEXT NOT NULL,tag_id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(subject,tag_id));",
+            )
+            .unwrap();
+        let old_schema = include_str!("bank_index.sql").replace(
+            "ELSE json_extract(data,'$.paper_type') END",
+            "ELSE 'other' END",
+        );
+        legacy_db.execute_batch(&old_schema).unwrap();
+        let legacy_q = json!({
+            "id": "old_q",
+            "subject": "9702",
+            "source": "custom_pack",
+            "paper_type": "paper2",
+            "question_no": "1",
+            "title": "Legacy migration",
+            "text": "thermal physics",
+            "topics": ["thermal"]
+        });
+        legacy_db
+            .execute(
+                "INSERT INTO questions(id,subject,data) VALUES('old_q','9702',?1)",
+                [legacy_q.to_string()],
+            )
+            .unwrap();
+        assert_eq!(
+            legacy_db
+                .query_row(
+                    "SELECT paper_type FROM bank_index WHERE id='old_q'",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+                .unwrap(),
+            "other"
+        );
+        // Running init() must drop views before DROP COLUMN paper_type, recreate views+triggers, and backfill.
+        init(&legacy_db).unwrap();
+        assert_eq!(
+            legacy_db
+                .query_row(
+                    "SELECT paper_type FROM bank_index WHERE id='old_q'",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+                .unwrap(),
+            "paper2"
+        );
+        assert_eq!(
+            legacy_db
+                .query_row(
+                    "SELECT count(*) FROM questions_fts WHERE questions_fts MATCH '\"thermal\"'",
+                    [],
+                    |r| r.get::<_, usize>(0),
+                )
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            legacy_db
+                .query_row(
+                    "SELECT count(*) FROM question_terms_fts WHERE question_terms_fts MATCH 'thermal'",
+                    [],
+                    |r| r.get::<_, usize>(0),
+                )
+                .unwrap(),
+            1
+        );
+
+        // Also verify legacy paper_type migration when no projection views exist yet (pre-refactor DB)
+        let pre_view_db = Connection::open_in_memory().unwrap();
+        pre_view_db
+            .execute_batch(
+                "CREATE TABLE questions(id TEXT PRIMARY KEY,subject TEXT NOT NULL,data TEXT NOT NULL);
+                 CREATE TABLE syllabus_points(subject TEXT NOT NULL,tag_id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(subject,tag_id));",
+            )
+            .unwrap();
+        pre_view_db.execute_batch(&old_schema).unwrap();
+        pre_view_db
+            .execute_batch(
+                "DROP TRIGGER bank_insert;
+                 DROP TRIGGER bank_update;
+                 DROP TRIGGER bank_delete;
+                 DROP VIEW questions_fts_source;
+                 DROP VIEW question_tags_source;
+                 DROP VIEW bank_index_source;
+                 CREATE TRIGGER bank_insert AFTER INSERT ON questions BEGIN SELECT 1; END;
+                 CREATE TRIGGER bank_update AFTER UPDATE OF data,id,subject ON questions BEGIN SELECT 1; END;
+                 CREATE TRIGGER bank_delete AFTER DELETE ON questions BEGIN SELECT 1; END;",
+            )
+            .unwrap();
+        pre_view_db
+            .execute(
+                "INSERT INTO questions(id,subject,data) VALUES('old_q','9702',?1)",
+                [legacy_q.to_string()],
+            )
+            .unwrap();
+        init(&pre_view_db).unwrap();
+        assert_eq!(
+            pre_view_db
+                .query_row(
+                    "SELECT paper_type FROM bank_index WHERE id='old_q'",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+                .unwrap(),
+            "paper2"
+        );
+        assert_eq!(
+            pre_view_db
+                .query_row(
+                    "SELECT count(*) FROM sqlite_master WHERE type='view' AND name IN ('bank_index_source','question_tags_source','questions_fts_source')",
+                    [],
+                    |r| r.get::<_, usize>(0),
+                )
+                .unwrap(),
+            3
         );
     }
 }

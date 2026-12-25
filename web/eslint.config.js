@@ -1,5 +1,6 @@
+import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
-export default tseslint.config(
+export default defineConfig([
   { ignores: ['dist/**','node_modules/**'] },
   { files:['**/*.ts','**/*.tsx'], languageOptions:{parser:tseslint.parser},
     plugins:{'@typescript-eslint':tseslint.plugin},rules:{
@@ -9,4 +10,4 @@ export default tseslint.config(
       '@typescript-eslint/no-extra-non-null-assertion':'error'
     }
   }
-);
+]);
