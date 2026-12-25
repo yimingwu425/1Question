@@ -31,9 +31,6 @@ impl Packet {
         )
     }
 }
-pub async fn bundle(app: &App, plan: &Value) -> Result<Vec<u8>, ApiError> {
-    packet(app, plan).await?.zip()
-}
 pub async fn packet(app: &App, plan: &Value) -> Result<Packet, ApiError> {
     static SLOTS: std::sync::OnceLock<tokio::sync::Semaphore> = std::sync::OnceLock::new();
     let _slot = SLOTS

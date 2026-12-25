@@ -7,8 +7,104 @@ use std::path::Path as FsPath;
 
 const VERSION: &str = "layout-v3";
 const COUNTS: &str = "page-counts.json";
+const COMBINED_PDF: &str = "04_Combined_QP_MS.pdf";
 static LOCKS: std::sync::LazyLock<[tokio::sync::Mutex<()>; 32]> =
     std::sync::LazyLock::new(|| std::array::from_fn(|_| tokio::sync::Mutex::new(())));
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExportFormat {
+    StudentPdf,
+    MarkSchemePdf,
+    CombinedPdf,
+    Zip,
+    Folder,
+}
+
+impl ExportFormat {
+    pub(crate) fn parse(s: &str) -> Result<Self, ApiError> {
+        match s {
+            "student_pdf" => Ok(Self::StudentPdf),
+            "mark_scheme_pdf" => Ok(Self::MarkSchemePdf),
+            "combined_pdf" => Ok(Self::CombinedPdf),
+            "zip" => Ok(Self::Zip),
+            "folder" => Ok(Self::Folder),
+            _ => Err(bad(
+                "导出格式只支持学生试卷 PDF、评分标准 PDF、合订 PDF、ZIP 或文件夹",
+            )),
+        }
+    }
+
+    pub(crate) fn parse_download(s: &str) -> Result<Self, ApiError> {
+        match Self::parse(s)? {
+            Self::Folder => Err(bad(
+                "直接下载只支持学生试卷 PDF、评分标准 PDF、合订 PDF 或 ZIP",
+            )),
+            other => Ok(other),
+        }
+    }
+
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::StudentPdf => "student_pdf",
+            Self::MarkSchemePdf => "mark_scheme_pdf",
+            Self::CombinedPdf => "combined_pdf",
+            Self::Zip => "zip",
+            Self::Folder => "folder",
+        }
+    }
+
+    pub(crate) fn file_suffix(self) -> &'static str {
+        match self {
+            Self::StudentPdf => "student",
+            Self::MarkSchemePdf => "mark-scheme",
+            Self::CombinedPdf => "combined",
+            Self::Zip | Self::Folder => "zip",
+        }
+    }
+
+    pub(crate) fn content_type(self) -> &'static str {
+        match self {
+            Self::StudentPdf | Self::MarkSchemePdf | Self::CombinedPdf => "application/pdf",
+            Self::Zip | Self::Folder => "application/zip",
+        }
+    }
+
+    pub(crate) fn download_filename(self) -> &'static str {
+        match self {
+            Self::StudentPdf => "01_Student_Paper.pdf",
+            Self::MarkSchemePdf => "02_Mark_Scheme.pdf",
+            Self::CombinedPdf => "1Question_Combined_QP_MS.pdf",
+            Self::Zip | Self::Folder => "1Question_Paper.zip",
+        }
+    }
+
+    pub(crate) fn is_pdf(self) -> bool {
+        matches!(
+            self,
+            Self::StudentPdf | Self::MarkSchemePdf | Self::CombinedPdf
+        )
+    }
+}
+
+pub(crate) async fn combine_pdfs(
+    app: &App,
+    first: &FsPath,
+    second: &FsPath,
+    out: &FsPath,
+) -> Result<(), ApiError> {
+    pdf_engine::run(
+        app,
+        &[
+            "combine".into(),
+            first.to_path_buf().into_os_string(),
+            second.to_path_buf().into_os_string(),
+            "--out".into(),
+            out.to_path_buf().into_os_string(),
+        ],
+    )
+    .await?;
+    Ok(())
+}
 
 fn composition_id(id: &str) -> Result<String, ApiError> {
     uuid::Uuid::parse_str(id)
@@ -270,22 +366,60 @@ async fn read_packet(dir: &FsPath) -> Result<Packet, ApiError> {
     Ok(Packet { files: out })
 }
 
+async fn combined_pdf(app: &App, dir: &FsPath) -> Result<PathBuf, ApiError> {
+    let out = dir.join(COMBINED_PDF);
+    if out.is_file() {
+        return Ok(out);
+    }
+    let mut h = DefaultHasher::new();
+    out.hash(&mut h);
+    let _lock = LOCKS[h.finish() as usize % LOCKS.len()].lock().await;
+    if out.is_file() {
+        return Ok(out);
+    }
+    let staging = tempfile::tempdir_in(dir).map_err(internal)?;
+    let tmp = staging.path().join("combined.pdf");
+    combine_pdfs(app, &dir.join(FILENAMES[0]), &dir.join(FILENAMES[1]), &tmp).await?;
+    tokio::fs::rename(tmp, &out).await.map_err(internal)?;
+    Ok(out)
+}
+
+async fn pdf_bytes_for(
+    app: &App,
+    dir: &FsPath,
+    format: ExportFormat,
+) -> Result<Vec<u8>, ApiError> {
+    let path = match format {
+        ExportFormat::StudentPdf => dir.join(FILENAMES[0]),
+        ExportFormat::MarkSchemePdf => dir.join(FILENAMES[1]),
+        ExportFormat::CombinedPdf => combined_pdf(app, dir).await?,
+        ExportFormat::Zip | ExportFormat::Folder => unreachable!(),
+    };
+    tokio::fs::read(path).await.map_err(internal)
+}
+
 pub async fn download(
     State(app): State<App>,
     Path(id): Path<String>,
+    Query(query): Query<ExportOptions>,
 ) -> Result<Response, ApiError> {
     let id = composition_id(&id)?;
+    let format = ExportFormat::parse_download(query.format.as_deref().unwrap_or("zip"))?;
     let dir = snapshot(&app, &id).await?;
-    let packet = read_packet(&dir).await?;
-    let bytes = tokio::task::spawn_blocking(move || packet.zip())
-        .await
-        .map_err(internal)??;
+    let bytes = if format.is_pdf() {
+        pdf_bytes_for(&app, &dir, format).await?
+    } else {
+        let packet = read_packet(&dir).await?;
+        tokio::task::spawn_blocking(move || packet.zip())
+            .await
+            .map_err(internal)??
+    };
     Ok((
         [
-            ("content-type", "application/zip"),
+            ("content-type", format.content_type().to_string()),
             (
                 "content-disposition",
-                "attachment; filename=1Question_Paper.zip",
+                format!("attachment; filename={}", format.download_filename()),
             ),
         ],
         bytes,
@@ -303,20 +437,50 @@ pub async fn save_export(
     input: Option<Json<ExportOptions>>,
 ) -> Result<Json<Value>, ApiError> {
     let composition = composition_id(&id)?;
-    let format = input
+    let format_raw = input
         .and_then(|Json(v)| v.format)
         .unwrap_or_else(|| "zip".into());
-    if format != "zip" && format != "folder" {
-        return Err(bad("导出格式只支持 ZIP 或文件夹"));
-    }
+    let format = ExportFormat::parse(&format_raw)?;
     let dir = snapshot(&app, &composition).await?;
     let id = uuid::Uuid::new_v4().to_string();
     let root = app.data.join("exports");
+    tokio::fs::create_dir_all(&root).await.map_err(internal)?;
+    let temp = tempfile::tempdir_in(&root).map_err(internal)?;
+    if format.is_pdf() {
+        let pdf_path = root.join(format!("{id}-{}.pdf", format.file_suffix()));
+        let bytes = pdf_bytes_for(&app, &dir, format).await?;
+        let result = async {
+            let staged = temp.path().join("paper.pdf");
+            tokio::fs::write(&staged, bytes).await.map_err(internal)?;
+            tokio::fs::rename(&staged, &pdf_path)
+                .await
+                .map_err(internal)?;
+            app.db
+                .lock()
+                .unwrap()
+                .execute(
+                    "INSERT INTO exports(id,path,created_at) VALUES(?1,?2,?3)",
+                    params![id, pdf_path.to_string_lossy(), now()],
+                )
+                .map_err(internal)?;
+            Ok::<(), ApiError>(())
+        }
+        .await;
+        if let Err(e) = result {
+            let _ = tokio::fs::remove_file(&pdf_path).await;
+            return Err(e);
+        }
+        return Ok(Json(json!({
+            "id": id,
+            "url": format!("/api/exports/{id}"),
+            "path": pdf_path,
+            "format": format.as_str(),
+        })));
+    }
     let zip = root.join(format!("{id}.zip"));
     let folder = root.join(format!("{id}-paper"));
     let packet = read_packet(&dir).await?;
-    let temp = tempfile::tempdir_in(&root).map_err(internal)?;
-    if format == "folder" {
+    if format == ExportFormat::Folder {
         let stage = temp.path().join("folder");
         tokio::fs::create_dir(&stage).await.map_err(internal)?;
         for (name, bytes) in FILENAMES.into_iter().zip(&packet.files) {
@@ -352,14 +516,17 @@ pub async fn save_export(
     .await;
     if let Err(e) = result {
         let _ = tokio::fs::remove_file(&zip).await;
-        if format == "folder" {
+        if format == ExportFormat::Folder {
             let _ = tokio::fs::remove_dir_all(&folder).await;
         }
         return Err(e);
     }
-    Ok(Json(
-        json!({"id":id,"url":format!("/api/exports/{id}"),"path":if format=="folder"{folder}else{zip},"format":format}),
-    ))
+    Ok(Json(json!({
+        "id": id,
+        "url": format!("/api/exports/{id}"),
+        "path": if format == ExportFormat::Folder { folder } else { zip },
+        "format": format.as_str(),
+    })))
 }
 
 #[derive(Deserialize)]

@@ -147,6 +147,14 @@
   align-items: center;
   gap: 0.38rem;
 }
+.compose-export-actions {
+  align-items: end;
+  gap: 0.55rem;
+}
+.compose-export-format {
+  flex: 1 1 13rem;
+  max-width: 19rem;
+}
 .compose-allocation {
   max-width: 100%;
   overflow: auto;

@@ -338,7 +338,7 @@ pub(crate) fn layout_subtitle(value: &Value) -> Result<&str, ApiError> {
     Ok(subtitle)
 }
 
-fn composition_layout(input: &Value) -> Result<Value, ApiError> {
+pub(crate) fn composition_layout(input: &Value) -> Result<Value, ApiError> {
     if !input.is_null() && !input.is_object() {
         return Err(bad("排版配置格式无效"));
     }
@@ -359,7 +359,7 @@ fn composition_layout(input: &Value) -> Result<Value, ApiError> {
     )
 }
 
-fn store_plan(app: &App, mut plan: Value) -> Result<Json<Value>, ApiError> {
+pub(crate) fn store_plan(app: &App, mut plan: Value) -> Result<Json<Value>, ApiError> {
     let id = uuid::Uuid::new_v4().to_string();
     let dto = public_plan(app, &id, &plan)?;
     let dir = app.data.join("compositions");
@@ -454,7 +454,7 @@ fn public_plan(app: &App, id: &str, plan: &Value) -> Result<Json<Value>, ApiErro
         })
         .collect();
     Ok(Json(
-        json!({"id":id,"mode":plan["mode"],"title":plan["title"],"layout":plan["layout"],"lockedQuestions":plan["lockedQuestions"],"lockedMarks":plan["lockedMarks"],"questions":questions,"actualQuestions":plan["actualQuestions"],"actualMarks":plan["actualMarks"],"printedMarks":plan["printedMarks"],"targetMarks":plan["targetMarks"],"exactTarget":plan["exactTarget"],"answerSections":plan["answerSections"],"warnings":plan["warnings"],"buckets":plan["buckets"],"excludedSummary":plan["excludedSummary"],"selectionEngine":"rust","downloadUrl":format!("/api/compositions/{id}/download")}),
+        json!({"id":id,"subject":plan["filters"]["subject"],"paperType":plan["paperType"],"mode":plan["mode"],"title":plan["title"],"layout":plan["layout"],"lockedQuestions":plan["lockedQuestions"],"lockedMarks":plan["lockedMarks"],"questions":questions,"actualQuestions":plan["actualQuestions"],"actualMarks":plan["actualMarks"],"printedMarks":plan["printedMarks"],"targetMarks":plan["targetMarks"],"exactTarget":plan["exactTarget"],"answerSections":plan["answerSections"],"warnings":plan["warnings"],"buckets":plan["buckets"],"excludedSummary":plan["excludedSummary"],"selectionEngine":"rust","downloadUrl":format!("/api/compositions/{id}/download")}),
     ))
 }
 pub async fn get_plan(

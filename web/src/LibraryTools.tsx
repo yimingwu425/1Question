@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Download, Lock } from 'lucide-react';
-import { request, type Question } from './api';
+import { EXPORT_FORMATS, exportFilename, request, type ExportFormat, type Question } from './api';
 import {
   ComposerSyllabus,
   type ComposerSeed,
@@ -35,7 +35,7 @@ type HistoryEntry = {
   actualMarks?: number;
   questionCount?: number;
 };
-type Composition = HistoryEntry & {
+export type Composition = HistoryEntry & {
   id: string;
   title: string;
   layout?: Layout;
@@ -75,12 +75,14 @@ function subtitleDraft(text: string) {
 export function ComposerView({
   onOpen,
   seed,
+  initialComposition,
   visible = true,
   basketPending = false,
   basketRevision = 0,
 }: {
   onOpen: (id: string, minutes?: number) => void;
   seed?: ComposerSeed;
+  initialComposition?: Composition;
   visible?: boolean;
   basketPending?: boolean;
   basketRevision?: number;
@@ -125,6 +127,7 @@ export function ComposerView({
   const [error, setError] = useState('');
   const [result, setResult] = useState<Composition | null>(null);
   const [tab, setTab] = useState<'list' | 'preview'>('list');
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('student_pdf');
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState('');
   const [savedPath, setSavedPath] = useState('');
@@ -257,6 +260,25 @@ export function ComposerView({
     setWeights({});
     setWeightMode('frequency');
   }, [seed]);
+  useLayoutEffect(() => {
+    if (!initialComposition) return;
+    clearSelectionResult();
+    setPicked([]);
+    setWeights({});
+    if (initialComposition.subject) setSubject(initialComposition.subject);
+    if (initialComposition.paperType) setPaper(initialComposition.paperType);
+    setMode(initialComposition.mode || 'assignment');
+    setTarget(String(initialComposition.targetMarks));
+    setTitle(initialComposition.title);
+    const saved = initialComposition.layout || defaultLayout;
+    setLayout(saved);
+    setMinutesDraft({ text: saved.minutes?.toString() || '', invalid: false });
+    setRetain(false);
+    setGeneratedBasketKey('[]');
+    setResult(initialComposition);
+    setTab('list');
+    setHistoryOpen(false);
+  }, [initialComposition]);
   useLayoutEffect(
     () => () => {
       selectionEpoch.current++;
@@ -474,7 +496,7 @@ export function ComposerView({
     }
   }
 
-  async function exportPlan(format: 'zip' | 'folder') {
+  async function exportPlan(format: ExportFormat | 'folder') {
     if (!result || exportBlocked || invalidMinutes()) return;
     const epoch = selectionEpoch.current;
     setExportBusy(true);
@@ -482,7 +504,7 @@ export function ComposerView({
     try {
       const plan = await savedLayout(result, epoch);
       if (epoch !== selectionEpoch.current) return;
-      const saved = await request<{ id: string; path: string; url: string }>(
+      const saved = await request<{ id: string; path: string; url: string; format?: string }>(
         '/api/compositions/' + plan.id + '/export',
         { method: 'POST', body: JSON.stringify({ format }) },
       );
@@ -496,7 +518,7 @@ export function ComposerView({
       } else {
         const a = document.createElement('a');
         a.href = saved.url;
-        a.download = '1Question-paper.zip';
+        a.download = exportFilename(format);
         a.click();
       }
     } catch (e) {
@@ -904,20 +926,30 @@ export function ComposerView({
                   </>
                 )}
                 <div className="compose-export-actions">
-                  <a
+                  <label className="compose-export-format">
+                    <span>导出格式</span>
+                    <select
+                      aria-label="导出格式"
+                      value={exportFormat}
+                      disabled={exportBlocked}
+                      onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
+                    >
+                      {EXPORT_FORMATS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
                     className="primary compose-download"
-                    role="link"
-                    href={exportBlocked ? undefined : result.downloadUrl}
-                    download
-                    aria-disabled={exportBlocked}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void exportPlan('zip');
-                    }}
+                    type="button"
+                    disabled={exportBlocked}
+                    onClick={() => void exportPlan(exportFormat)}
                   >
                     <Download size={17} />
-                    {exportBusy ? '正在生成并保存…' : '导出试卷、评分卷和考纲报告'}
-                  </a>
+                    {exportBusy ? '正在生成并保存…' : '导出文件'}
+                  </button>
                   <button
                     className="secondary"
                     type="button"

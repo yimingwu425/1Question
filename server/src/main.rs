@@ -232,16 +232,59 @@ async fn download_export(
     if uuid::Uuid::parse_str(&id).is_err() {
         return Err(bad("无效编号"));
     }
-    let bytes = tokio::fs::read(app.data.join("exports").join(format!("{id}.zip")))
+    let exports_dir = app.data.join("exports");
+    let stored_path: Option<String> = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT path FROM exports WHERE id=?1", [&id], |r| r.get(0))
+        .optional()
+        .map_err(internal)?;
+    let path = match stored_path {
+        Some(raw) => {
+            let candidate = PathBuf::from(raw);
+            let canonical_root = tokio::fs::canonicalize(&exports_dir)
+                .await
+                .map_err(|_| err(StatusCode::NOT_FOUND, "导出文件不存在"))?;
+            let canonical = tokio::fs::canonicalize(&candidate)
+                .await
+                .map_err(|_| err(StatusCode::NOT_FOUND, "导出文件不存在"))?;
+            if canonical.parent() != Some(canonical_root.as_path()) {
+                return Err(err(StatusCode::NOT_FOUND, "导出文件不存在"));
+            }
+            canonical
+        }
+        None => exports_dir.join(format!("{id}.zip")),
+    };
+    let bytes = tokio::fs::read(&path)
         .await
         .map_err(|_| err(StatusCode::NOT_FOUND, "导出文件不存在"))?;
+    let is_pdf = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    let (content_type, disposition) = if is_pdf {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        let filename = if name.ends_with("-student.pdf") {
+            "01_Student_Paper.pdf"
+        } else if name.ends_with("-mark-scheme.pdf") {
+            "02_Mark_Scheme.pdf"
+        } else if name.ends_with("-combined.pdf") {
+            "1Question_Combined_QP_MS.pdf"
+        } else {
+            "1Question_Paper.pdf"
+        };
+        ("application/pdf", format!("attachment; filename={filename}"))
+    } else {
+        ("application/zip", "attachment; filename=study-packet.zip".into())
+    };
     Ok((
         [
-            ("content-type", "application/zip"),
-            (
-                "content-disposition",
-                "attachment; filename=study-packet.zip",
-            ),
+            ("content-type", content_type.to_string()),
+            ("content-disposition", disposition),
         ],
         bytes,
     )
@@ -330,6 +373,7 @@ fn routes(app: App) -> Router {
         .route("/api/filter-options", get(bank::options))
         .route("/api/syllabus/{subject}", get(syllabus::source))
         .route("/api/basket", get(basket::get).put(basket::save))
+        .route("/api/basket/compose", post(basket::compose))
         .route("/api/basket/export", post(basket::export))
         .route("/api/coverage", get(library_features::coverage))
         .route(

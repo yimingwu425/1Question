@@ -1,6 +1,24 @@
 import { subjectName } from './subjectPacks';
 export type AttemptStatus = 'independent' | 'hinted' | 'retry';
 export type PreviewRole = 'qp' | 'ms';
+export type ExportFormat = 'student_pdf' | 'mark_scheme_pdf' | 'combined_pdf' | 'zip';
+export const EXPORT_FORMATS: {
+  value: ExportFormat;
+  label: string;
+  filename: string;
+}[] = [
+  { value: 'student_pdf', label: '学生试卷 PDF', filename: '1Question-student-paper.pdf' },
+  { value: 'mark_scheme_pdf', label: '评分标准 PDF', filename: '1Question-mark-scheme.pdf' },
+  {
+    value: 'combined_pdf',
+    label: '合订版 PDF（试卷 + 评分标准）',
+    filename: '1Question-combined.pdf',
+  },
+  { value: 'zip', label: '完整 3-PDF 压缩包（ZIP）', filename: '1Question-paper.zip' },
+];
+export function exportFilename(format: ExportFormat): string {
+  return EXPORT_FORMATS.find((item) => item.value === format)?.filename || '1Question-paper.zip';
+}
 export interface PdfRegion {
   page: number;
   bbox: [number, number, number, number];

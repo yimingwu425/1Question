@@ -263,3 +263,100 @@ test('shows the first available syllabus label without hiding a modern topic', a
     [...container.querySelectorAll('.q-meta')].map((el) => el.textContent?.split(' · ').pop()),
   ).toEqual(['现代标签', '旧知识点', '旧章节', '3.1.2', '未标考纲', '待标注考点']);
 });
+
+test('basket drawer exports selected PDF/ZIP formats, hints legacy fallback, and hands off to Smart Composer', async () => {
+  const downloads: { href: string; download: string }[] = [];
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloads.push({ href: this.getAttribute('href') || '', download: this.download });
+  });
+  try {
+    const standardQ = {
+      id: '9702:10',
+      subject: '9702',
+      source: '9702_s24_22',
+      question_no: '2',
+      paper_type: 'paper2',
+      title: 'Question 2',
+      text: 'Forces question',
+      marks: 6,
+      kind: 'real' as const,
+      legacy_metadata: { tags: [{ knowledge_point_cn: '牛顿定律' }] },
+    };
+    const composedPlan = {
+      id: 'comp-from-basket',
+      title: '自选力学',
+      subject: '9702',
+      paperType: 'paper2',
+      mode: 'assignment',
+      layout: { style: 'exam' as const, subtitle: '', cover: true, minutes: null },
+      actualQuestions: 1,
+      actualMarks: 6,
+      printedMarks: 6,
+      targetMarks: 6,
+      exactTarget: true,
+      downloadUrl: '/api/compositions/comp-from-basket/download',
+      questions: [
+        { id: '9702:10', paperId: '9702_s24_22', questionRef: '2', marks: 6, members: 1 },
+      ],
+    };
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      if (path.startsWith('/api/questions?')) return { questions: [standardQ], total: 1 } as never;
+      if (path.startsWith('/api/basket?'))
+        return { questions: path.endsWith('9702') ? [standardQ] : [] } as never;
+      if (path === '/api/basket/export') {
+        const body = JSON.parse(options!.body as string);
+        return {
+          id: 'exp-1',
+          url: '/api/exports/exp-1',
+          path: `/exports/exp-1.${body.format === 'zip' ? 'zip' : 'pdf'}`,
+          format: body.format,
+        } as never;
+      }
+      if (path === '/api/basket/compose') return composedPlan as never;
+      return {} as never;
+    });
+
+    const onOpenComposition = vi.fn();
+    render(
+      <BankView
+        subject="9702"
+        query=""
+        onSubject={vi.fn()}
+        onQuery={vi.fn()}
+        onOpen={vi.fn()}
+        onOpenComposition={onOpenComposition}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^试卷篮 / }));
+    await screen.findByText('1 道题 · 6 分');
+    fireEvent.change(screen.getByLabelText('练习标题'), { target: { value: '自选力学' } });
+    fireEvent.change(screen.getByRole('combobox', { name: '导出格式' }), {
+      target: { value: 'combined_pdf' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '导出自选练习' }));
+    await waitFor(() => expect(downloads).toHaveLength(1));
+    expect(downloads[0].download).toBe('1Question-combined.pdf');
+    const exportCall = vi.mocked(request).mock.calls.find(([url]) => url === '/api/basket/export');
+    expect(JSON.parse(exportCall![1]!.body as string)).toMatchObject({
+      subject: '9702',
+      ids: ['9702:10'],
+      title: '自选力学',
+      format: 'combined_pdf',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '在智能组卷中打开' }));
+    await waitFor(() => expect(onOpenComposition).toHaveBeenCalledWith(composedPlan));
+    const composeCall = vi
+      .mocked(request)
+      .mock.calls.find(([url]) => url === '/api/basket/compose');
+    expect(JSON.parse(composeCall![1]!.body as string)).toEqual({
+      subject: '9702',
+      ids: ['9702:10'],
+      title: '自选力学',
+    });
+  } finally {
+    clickSpy.mockRestore();
+  }
+});

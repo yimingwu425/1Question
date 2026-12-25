@@ -293,6 +293,10 @@
   color: var(--1m-positive);
   overflow-wrap: anywhere;
 }
+.basket-actions {
+  display: grid;
+  gap: 0.45rem;
+}
 @media (max-width: 950px) {
   .bank-content.with-basket {
     grid-template-columns: minmax(0, 1fr);

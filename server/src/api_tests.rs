@@ -170,3 +170,240 @@ async fn uninstall_prunes_only_unreferenced_sources_and_basket_items() {
         StatusCode::NOT_FOUND
     );
 }
+
+async fn call_raw(app: &App, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, HeaderMap, Vec<u8>) {
+    let mut builder = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("Host", "localhost")
+        .header("X-Study-Client", "test");
+    let req_body = if let Some(v) = body {
+        builder = builder.header("content-type", "application/json");
+        Body::from(v.to_string())
+    } else {
+        Body::empty()
+    };
+    let req = builder.body(req_body).unwrap();
+    let res = routes(app.clone()).oneshot(req).await.unwrap();
+    let status = res.status();
+    let headers = res.headers().clone();
+    let bytes = to_bytes(res.into_body(), 8 << 20).await.unwrap().to_vec();
+    (status, headers, bytes)
+}
+
+#[tokio::test]
+async fn basket_compose_and_pdf_export_formats_work_end_to_end() {
+    let (_dir, app) = app();
+    let qp_id = uuid::Uuid::new_v4().to_string();
+    let ms_id = uuid::Uuid::new_v4().to_string();
+    let qp_path = app.data.join("files").join(format!("{qp_id}.pdf"));
+    let ms_path = app.data.join("files").join(format!("{ms_id}.pdf"));
+    pdf_document::write_text_pdf(
+        &app,
+        &qp_path,
+        "QP Source",
+        &[vec![pdf_document::text(50., 60., 11., "1 Calculate force. [4]")]],
+    )
+    .unwrap();
+    pdf_document::write_text_pdf(
+        &app,
+        &ms_path,
+        "MS Source",
+        &[vec![pdf_document::text(50., 60., 11., "1 F = ma [4]")]],
+    )
+    .unwrap();
+
+    let q = json!({
+        "id": "9702_s24_22::q1",
+        "subject": "9702",
+        "kind": "real",
+        "status": "reviewed",
+        "source": "9702_s24_22",
+        "question_no": "1",
+        "paper_type": "paper2",
+        "year": 2024,
+        "marks": 4,
+        "qp_file_id": qp_id,
+        "qp_pages": [1],
+        "qp_regions": [{"page": 1, "bbox": [24.0, 24.0, 570.0, 710.0], "page_width": 595.0, "page_height": 842.0}],
+        "ms_file_id": ms_id,
+        "ms_pages": [1],
+        "ms_regions": [{"page": 1, "bbox": [24.0, 24.0, 570.0, 710.0], "page_width": 595.0, "page_height": 842.0}],
+        "text": "Calculate force.",
+        "legacy_metadata": {
+            "paper_id": "9702_s24_22",
+            "question_ref": "1",
+            "marks_total": 4,
+            "year": 2024,
+            "paper_type": "paper2",
+            "qp_pages": [1],
+            "ms_pages": [1],
+            "tags": [{
+                "tag_id": "9702.3.1",
+                "syllabus_ref": "3.1",
+                "knowledge_point_cn": "牛顿第二定律"
+            }]
+        }
+    });
+    app.db
+        .lock()
+        .unwrap()
+        .execute(
+            "INSERT INTO questions VALUES(?1,'9702',?2)",
+            params!["9702_s24_22::q1", q.to_string()],
+        )
+        .unwrap();
+
+    // 1. POST /api/basket/compose persists composition with default layout
+    let (code, composed) = call(
+        &app,
+        "POST",
+        "/api/basket/compose",
+        json!({
+            "subject": "9702",
+            "ids": ["9702_s24_22::q1"],
+            "title": "Dynamics Handout"
+        }),
+    )
+    .await;
+    assert_eq!(code, StatusCode::OK, "{composed}");
+    let comp_id = composed["id"].as_str().unwrap().to_string();
+    assert_eq!(composed["title"], "Dynamics Handout");
+    assert_eq!(composed["subject"], "9702");
+    assert_eq!(composed["paperType"], "paper2");
+    assert_eq!(composed["layout"]["style"], "exam");
+    assert_eq!(composed["layout"]["cover"], true);
+    let (get_code, fetched) = call(&app, "GET", &format!("/api/compositions/{comp_id}"), Value::Null).await;
+    assert_eq!(get_code, StatusCode::OK, "{fetched}");
+    assert_eq!(fetched["id"], comp_id);
+
+    // 2. POST /api/compositions/{id}/export for student_pdf, mark_scheme_pdf, combined_pdf
+    let mut page_counts = std::collections::HashMap::new();
+    for fmt in ["student_pdf", "mark_scheme_pdf", "combined_pdf"] {
+        let (exp_code, exp) = call(
+            &app,
+            "POST",
+            &format!("/api/compositions/{comp_id}/export"),
+            json!({"format": fmt}),
+        )
+        .await;
+        assert_eq!(exp_code, StatusCode::OK, "{fmt}: {exp}");
+        assert_eq!(exp["format"], fmt);
+        let path = PathBuf::from(exp["path"].as_str().unwrap());
+        assert!(path.is_file(), "expected file on disk for {fmt}");
+        assert_eq!(path.extension().and_then(|e| e.to_str()), Some("pdf"));
+
+        let url = exp["url"].as_str().unwrap();
+        let (dl_code, headers, bytes) = call_raw(&app, "GET", url, None).await;
+        assert_eq!(dl_code, StatusCode::OK);
+        assert_eq!(
+            headers.get("content-type").and_then(|v| v.to_str().ok()),
+            Some("application/pdf")
+        );
+        let disp = headers
+            .get("content-disposition")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("");
+        assert!(disp.ends_with(".pdf"), "unexpected disposition: {disp}");
+        let pages = lopdf::Document::load_mem(&bytes).unwrap().get_pages().len();
+        assert!(pages >= 1);
+        page_counts.insert(fmt, pages);
+    }
+    assert_eq!(
+        page_counts["combined_pdf"],
+        page_counts["student_pdf"] + page_counts["mark_scheme_pdf"]
+    );
+
+    // 3. Default omitted format and explicit zip / folder preserve existing behavior
+    let (def_code, def_exp) = call(
+        &app,
+        "POST",
+        &format!("/api/compositions/{comp_id}/export"),
+        json!({}),
+    )
+    .await;
+    assert_eq!(def_code, StatusCode::OK, "{def_exp}");
+    assert_eq!(def_exp["format"], "zip");
+    let (zip_code, zip_headers, zip_bytes) =
+        call_raw(&app, "GET", def_exp["url"].as_str().unwrap(), None).await;
+    assert_eq!(zip_code, StatusCode::OK);
+    assert_eq!(
+        zip_headers.get("content-type").and_then(|v| v.to_str().ok()),
+        Some("application/zip")
+    );
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip_bytes)).unwrap();
+    assert!(archive.by_name("01_Student_Paper.pdf").is_ok());
+
+    let (folder_code, folder_exp) = call(
+        &app,
+        "POST",
+        &format!("/api/compositions/{comp_id}/export"),
+        json!({"format": "folder"}),
+    )
+    .await;
+    assert_eq!(folder_code, StatusCode::OK, "{folder_exp}");
+    assert_eq!(folder_exp["format"], "folder");
+    assert!(PathBuf::from(folder_exp["path"].as_str().unwrap()).is_dir());
+
+    // 4. GET /api/compositions/{id}/download?format=...
+    let (dl_comb_code, dl_comb_headers, dl_comb_bytes) = call_raw(
+        &app,
+        "GET",
+        &format!("/api/compositions/{comp_id}/download?format=combined_pdf"),
+        None,
+    )
+    .await;
+    assert_eq!(dl_comb_code, StatusCode::OK);
+    assert_eq!(
+        dl_comb_headers
+            .get("content-type")
+            .and_then(|v| v.to_str().ok()),
+        Some("application/pdf")
+    );
+    assert_eq!(
+        lopdf::Document::load_mem(&dl_comb_bytes)
+            .unwrap()
+            .get_pages()
+            .len(),
+        page_counts["combined_pdf"]
+    );
+    let (dl_bad_code, _, _) = call_raw(
+        &app,
+        "GET",
+        &format!("/api/compositions/{comp_id}/download?format=folder"),
+        None,
+    )
+    .await;
+    assert_eq!(dl_bad_code, StatusCode::BAD_REQUEST);
+
+    // 5. POST /api/basket/export with student_pdf, combined_pdf, and default zip
+    for (body, expected_fmt, expected_ct) in [
+        (
+            json!({"subject": "9702", "ids": ["9702_s24_22::q1"], "format": "student_pdf"}),
+            "student_pdf",
+            "application/pdf",
+        ),
+        (
+            json!({"subject": "9702", "ids": ["9702_s24_22::q1"], "format": "combined_pdf"}),
+            "combined_pdf",
+            "application/pdf",
+        ),
+        (
+            json!({"subject": "9702", "ids": ["9702_s24_22::q1"]}),
+            "zip",
+            "application/zip",
+        ),
+    ] {
+        let (b_code, b_exp) = call(&app, "POST", "/api/basket/export", body).await;
+        assert_eq!(b_code, StatusCode::OK, "{b_exp}");
+        assert_eq!(b_exp["format"], expected_fmt);
+        let (dl_code, dl_headers, _) =
+            call_raw(&app, "GET", b_exp["url"].as_str().unwrap(), None).await;
+        assert_eq!(dl_code, StatusCode::OK);
+        assert_eq!(
+            dl_headers.get("content-type").and_then(|v| v.to_str().ok()),
+            Some(expected_ct)
+        );
+    }
+}
+

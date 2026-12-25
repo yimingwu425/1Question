@@ -4,7 +4,7 @@ import { request } from './api';
 import type { PreviewRole, Question } from './api';
 import { BankView } from './BankView';
 import { CoverageView } from './CoverageView';
-import { ComposerView } from './LibraryTools';
+import { ComposerView, type Composition } from './LibraryTools';
 import type { ComposerSeed } from './ComposerSyllabus';
 import { PacksView } from './PacksView';
 import { QuestionDialog } from './QuestionDialog';
@@ -24,6 +24,7 @@ export function App() {
   const [visitedCompose, setVisitedCompose] = useState(page === 'compose');
   const [error, setError] = useState('');
   const [composeSeed, setComposeSeed] = useState<ComposerSeed>();
+  const [openComposition, setOpenComposition] = useState<Composition>();
   const [openRole, setOpenRole] = useState<PreviewRole>('qp');
   const [basketWrites, setBasketWrites] = useState({ pending: 0, revision: 0 });
   const w = useWorkspace();
@@ -87,6 +88,7 @@ export function App() {
           <CoverageView
             onFind={w.findPoint}
             onCompose={(seed) => {
+              setOpenComposition(undefined);
               setComposeSeed(seed);
               location.hash = '/compose';
             }}
@@ -111,6 +113,11 @@ export function App() {
               setOpenRole(role);
               w.setQuestion(question);
             }}
+            onOpenComposition={(composition) => {
+              setOpenComposition(composition);
+              setVisitedCompose(true);
+              location.hash = '/compose';
+            }}
           />
         )}
         {visitedCompose && (
@@ -118,6 +125,7 @@ export function App() {
             <ComposerView
               onOpen={(id) => void open(id)}
               seed={composeSeed}
+              initialComposition={openComposition}
               visible={page === 'compose'}
               basketPending={basketWrites.pending > 0}
               basketRevision={basketWrites.revision}

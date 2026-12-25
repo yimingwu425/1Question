@@ -4,7 +4,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CoverageView, ComposerView } from './LibraryTools';
 import { request } from './api';
-vi.mock('./api', () => ({ request: vi.fn() }));
+vi.mock('./api', async () => ({
+  ...(await vi.importActual<typeof import('./api')>('./api')),
+  request: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -115,9 +118,10 @@ test('economics essay papers preserve answer and printed marks and keep the sour
     mode: 'paper',
   });
   expect(JSON.parse(options!.body as string).targetMarks).toBeUndefined();
-  expect(
-    screen.getByRole('link', { name: '导出试卷、评分卷和考纲报告' }).getAttribute('href'),
-  ).toBe('/api/compositions/plan/download');
+  expect(screen.getByRole<HTMLSelectElement>('combobox', { name: '导出格式' }).value).toBe(
+    'student_pdf',
+  );
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '导出文件' }).disabled).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: '打开组卷题目 9708_m23_22 2(a)' }));
   expect(onOpen).toHaveBeenCalledWith('9708:42', 120);
   fireEvent.change(screen.getByRole('spinbutton', { name: '整卷计时（分钟）' }), {
@@ -571,37 +575,36 @@ test('reentering composer checks basket IDs, labels the retained preview, and bl
   fireEvent.click(screen.getByRole('button', { name: '生成选题方案' }));
   fireEvent.click(await screen.findByRole('button', { name: '真实打印预览' }));
   const preview = await screen.findByRole('img', { name: /学生试卷真实打印预览/ });
-  const zip = () => screen.getByRole('link', { name: '导出试卷、评分卷和考纲报告' });
+  const exportButton = () => screen.getByRole<HTMLButtonElement>('button', { name: '导出文件' });
 
   // An unrelated paper does not invalidate the active paper's selection.
   rerender(view(false));
   basket = [...basket, question('其他卷题', 'paper2')];
   rerender(view(true));
-  await waitFor(() => expect(zip().getAttribute('aria-disabled')).toBe('false'));
+  await waitFor(() => expect(exportButton().disabled).toBe(false));
   expect(screen.queryByText(/试卷篮已变更/)).toBeNull();
 
   // Return while a Bank write is pending, then receive a new basket with the same count.
   rerender(view(false, true));
   rerender(view(true, true));
   expect(await screen.findByText(/正在核对试卷篮/)).toBeTruthy();
-  expect(zip().getAttribute('href')).toBeNull();
+  expect(exportButton().disabled).toBe(true);
   basket = [question('新篮题')];
   rerender(view(true, false, 1));
   expect(await screen.findByText(/试卷篮已变更/)).toBeTruthy();
   expect(screen.getByRole('img', { name: /学生试卷真实打印预览/ })).toBe(preview);
-  expect(zip().getAttribute('aria-disabled')).toBe('true');
-  expect(zip().getAttribute('href')).toBeNull();
+  expect(exportButton().disabled).toBe(true);
   expect(screen.getByRole<HTMLButtonElement>('button', { name: '导出并打开文件夹' }).disabled).toBe(
     true,
   );
-  fireEvent.click(zip());
+  fireEvent.click(exportButton());
   expect(vi.mocked(request).mock.calls.some(([url]) => url.endsWith('/export'))).toBe(false);
 
   fireEvent.click(screen.getByRole('button', { name: '按最新试卷篮重新生成' }));
   await screen.findByRole('heading', { name: '方案 2' });
   expect(submitted).toEqual([['原篮题'], ['新篮题']]);
   expect(screen.queryByText(/试卷篮已变更/)).toBeNull();
-  expect(zip().getAttribute('href')).toBe('/api/compositions/2/download');
+  expect(exportButton().disabled).toBe(false);
 
   rerender(view(false, false, 1));
   basket = [];
@@ -700,9 +703,7 @@ test('out-of-range minutes stay editable and block submission and export until c
     expect(input.value).toBe(value);
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(generate.disabled).toBe(true);
-    expect(screen.getByRole('link', { name: /导出试卷/ }).getAttribute('aria-disabled')).toBe(
-      'true',
-    );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: '导出文件' }).disabled).toBe(true);
   }
   fireEvent.change(input, { target: { value: '48' } });
   expect(generate.disabled).toBe(false);
@@ -778,7 +779,7 @@ test.each(['insertText', 'insertFromPaste'])(
     );
     const generate = await generatePreviewPlan();
     const input = screen.getByRole<HTMLInputElement>('spinbutton', { name: '整卷计时（分钟）' });
-    const zip = screen.getByRole('link', { name: /导出试卷/ });
+    const exportBtn = screen.getByRole<HTMLButtonElement>('button', { name: '导出文件' });
     const folder = screen.getByRole<HTMLButtonElement>('button', { name: '导出并打开文件夹' });
 
     // jsdom does not emulate the browser retaining a malformed number-editing buffer.
@@ -792,9 +793,9 @@ test.each(['insertText', 'insertFromPaste'])(
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(generate.disabled).toBe(true);
     expect(folder.disabled).toBe(true);
-    expect(zip.getAttribute('href')).toBeNull();
+    expect(exportBtn.disabled).toBe(true);
     fireEvent.submit(generate.closest('form')!);
-    fireEvent.click(zip);
+    fireEvent.click(exportBtn);
     expect(
       vi.mocked(request).mock.calls.filter(([url]) => url === '/api/compositions'),
     ).toHaveLength(1);
@@ -940,4 +941,81 @@ test.each(['打开方案', '打印预览', '复制并编辑'])('opens saved hist
   expect(vi.mocked(request).mock.calls.filter(([, opts]) => opts?.method === 'PATCH')).toHaveLength(
     action === '复制并编辑' ? 1 : 0,
   );
+});
+
+test('selects each PDF and ZIP export format and downloads with matching extension', async () => {
+  const downloads: { href: string; download: string }[] = [];
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloads.push({ href: this.getAttribute('href') || '', download: this.download });
+  });
+  try {
+    vi.mocked(request).mockImplementation(async (url, opts) => {
+      if (url === '/api/compositions') return previewPlan;
+      if (url === '/api/compositions/original/export') {
+        const format = JSON.parse(opts!.body as string).format;
+        return {
+          id: `exp-${format}`,
+          url: `/api/exports/exp-${format}`,
+          path: `/exports/exp-${format}.${format === 'zip' ? 'zip' : 'pdf'}`,
+          format,
+        };
+      }
+      return {};
+    });
+    await generatePreviewPlan();
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: '导出格式' });
+    const exportBtn = screen.getByRole<HTMLButtonElement>('button', { name: '导出文件' });
+    for (const [format, ext] of [
+      ['student_pdf', '.pdf'],
+      ['mark_scheme_pdf', '.pdf'],
+      ['combined_pdf', '.pdf'],
+      ['zip', '.zip'],
+    ] as const) {
+      fireEvent.change(select, { target: { value: format } });
+      fireEvent.click(exportBtn);
+      await waitFor(() =>
+        expect(downloads.some((item) => item.href === `/api/exports/exp-${format}`)).toBe(true),
+      );
+      expect(downloads.at(-1)?.download.endsWith(ext)).toBe(true);
+    }
+    const exportCalls = vi
+      .mocked(request)
+      .mock.calls.filter(([url]) => url === '/api/compositions/original/export')
+      .map(([, opts]) => JSON.parse(opts!.body as string).format);
+    expect(exportCalls).toEqual(['student_pdf', 'mark_scheme_pdf', 'combined_pdf', 'zip']);
+  } finally {
+    clickSpy.mockRestore();
+  }
+});
+
+test('loads an initialComposition handed off from the Question Bank basket', async () => {
+  vi.mocked(request).mockResolvedValue({});
+  const handedOff = {
+    id: 'basket-comp-1',
+    title: '力学自选卷',
+    subject: '9702',
+    paperType: 'paper2',
+    mode: 'assignment',
+    layout: { style: 'exam' as const, subtitle: '', cover: true, minutes: null },
+    actualQuestions: 2,
+    actualMarks: 12,
+    printedMarks: 12,
+    targetMarks: 12,
+    exactTarget: true,
+    downloadUrl: '/api/compositions/basket-comp-1/download',
+    questions: [
+      { id: 'q2', paperId: '9702_s24_22', questionRef: '2', marks: 7, members: 1 },
+      { id: 'q1', paperId: '9702_s24_22', questionRef: '1', marks: 5, members: 1 },
+    ],
+  };
+  render(<ComposerView onOpen={vi.fn()} initialComposition={handedOff} />);
+  expect(await screen.findByRole('heading', { name: '力学自选卷' })).toBeTruthy();
+  const buttons = screen.getAllByRole('button', { name: /^打开组卷题目 / });
+  expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+    '打开组卷题目 9702_s24_22 2',
+    '打开组卷题目 9702_s24_22 1',
+  ]);
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: '导出文件' }).disabled).toBe(false);
 });

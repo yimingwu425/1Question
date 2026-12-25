@@ -14,7 +14,17 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { type PreviewRole, type Question, questionSummary, request, subjectLabel } from './api';
+import {
+  EXPORT_FORMATS,
+  exportFilename,
+  type ExportFormat,
+  type PreviewRole,
+  type Question,
+  questionSummary,
+  request,
+  subjectLabel,
+} from './api';
+import type { Composition } from './LibraryTools';
 import './bank.css';
 import { QuestionPreview } from './QuestionPreview';
 type Filters = Record<string, string>;
@@ -53,6 +63,7 @@ export function BankView({
   onSubject,
   onQuery,
   onOpen,
+  onOpenComposition,
   initialTag = '',
   initialState,
   onState,
@@ -63,6 +74,7 @@ export function BankView({
   onSubject: (v: string) => void;
   onQuery: (v: string) => void;
   onOpen: (q: Question, role?: PreviewRole) => void;
+  onOpenComposition?: (composition: Composition) => void;
   initialTag?: string;
   initialState?: BankState;
   onState?: (state: BankState) => void;
@@ -87,6 +99,7 @@ export function BankView({
     [busy, setBusy] = useState(false),
     [basketError, setBasketError] = useState(''),
     [title, setTitle] = useState(''),
+    [exportFormat, setExportFormat] = useState<ExportFormat>('student_pdf'),
     [saved, setSaved] = useState('');
   useEffect(() => {
     if (initialTag) {
@@ -214,23 +227,54 @@ export function BankView({
     );
   }
   const basket = baskets[basketSubject] || [],
-    count = Object.values(baskets).reduce((n, qs) => n + qs.length, 0);
+    count = Object.values(baskets).reduce((n, qs) => n + qs.length, 0),
+    hasLegacyQuestions = basket.some((q) => !q.legacy_metadata);
   async function exportBasket() {
     setBusy(true);
     setBasketError('');
     setSaved('');
     try {
-      const r = await request<{ url: string; path: string }>('/api/basket/export', {
-        method: 'POST',
-        body: JSON.stringify({ subject: basketSubject, ids: basket.map((q) => q.id), title }),
-      });
+      const r = await request<{ url: string; path: string; format?: string }>(
+        '/api/basket/export',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            subject: basketSubject,
+            ids: basket.map((q) => q.id),
+            title,
+            format: exportFormat,
+          }),
+        },
+      );
       setSaved(r.path);
       const a = document.createElement('a');
       a.href = r.url;
-      a.download = 'selected-practice.zip';
+      const actualFormat = r.format === 'complete_source_pages' ? 'zip' : exportFormat;
+      a.download = exportFilename(actualFormat);
       a.click();
     } catch (e) {
       setBasketError(e instanceof Error ? e.message : '导出失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function openInComposer() {
+    if (!basket.length || busy || !basketReady) return;
+    setBusy(true);
+    setBasketError('');
+    setSaved('');
+    try {
+      const plan = await request<Composition>('/api/basket/compose', {
+        method: 'POST',
+        body: JSON.stringify({
+          subject: basketSubject,
+          ids: basket.map((q) => q.id),
+          title,
+        }),
+      });
+      onOpenComposition?.(plan);
+    } catch (e) {
+      setBasketError(e instanceof Error ? e.message : '打开智能组卷失败');
     } finally {
       setBusy(false);
     }
@@ -638,15 +682,50 @@ export function BankView({
                 onChange={(e) => setTitle(e.target.value)}
               />
             </label>
-            <button
-              className="primary"
-              disabled={!basket.length || busy || !basketReady}
-              onClick={() => void exportBasket()}
-            >
-              <Download size={16} />
-              {busy ? '正在处理…' : '导出自选练习'}
-            </button>
-            <p className="quiet">题面、评分卷和出处一起导出。不同卷别请分别组卷。</p>
+            <label>
+              导出格式
+              <select
+                aria-label="导出格式"
+                value={exportFormat}
+                disabled={busy || !basketReady}
+                onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
+              >
+                {EXPORT_FORMATS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="basket-actions">
+              <button
+                type="button"
+                className="primary"
+                disabled={!basket.length || busy || !basketReady}
+                onClick={() => void exportBasket()}
+              >
+                <Download size={16} />
+                {busy ? '正在处理…' : '导出自选练习'}
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                disabled={!basket.length || busy || !basketReady}
+                onClick={() => void openInComposer()}
+              >
+                <FileText size={16} />
+                在智能组卷中打开
+              </button>
+            </div>
+            {hasLegacyQuestions ? (
+              <p className="quiet" role="note">
+                当前试卷篮包含未迁移旧题，将按完整原卷页导出 ZIP 包。不同卷别请分别组卷。
+              </p>
+            ) : (
+              <p className="quiet">
+                可直接导出单份 PDF，或在智能组卷中调整排版与预览。不同卷别请分别组卷。
+              </p>
+            )}
             {basketAlert}
             {saved && (
               <p className="basket-saved" role="status">
