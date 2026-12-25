@@ -1,7 +1,8 @@
 .analysis-view {
-  max-width: 96rem;
+  max-width: 72rem;
   margin-inline: auto;
 }
+
 .coverage-actions,
 .section-line,
 .table-pagination {
@@ -9,11 +10,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.55rem;
+  gap: 0.6rem;
 }
-.analysis-intro-en {
-  font-size: 0.85rem;
-}
+
 .empty-onboarding {
   display: flex;
   flex-wrap: wrap;
@@ -21,27 +20,38 @@
   justify-content: space-between;
   gap: 0.85rem;
   margin-block-end: 1.5rem;
-  padding: 0.9rem 0 0.9rem 1rem;
+  padding: 0.75rem 1rem;
   border: 0;
-  border-inline-start: 3px solid var(--1m-accent);
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--1m-text);
-}
-.empty-onboarding p {
-  margin: 0.25rem 0 0;
+  border-radius: var(--1m-radius-control);
+  background: var(--1m-surface-subtle);
   color: var(--1m-text-secondary);
-  font-size: 0.88rem;
+  font-size: 0.9rem;
 }
+
 .tools-filters {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
   margin-block-end: 1.5rem;
 }
-/* Lineless & cardless open-air 4-column typographic KPI strip:
- * focal hierarchy comes purely from bold tabular scale and calm breathing room. */
+
+.tools-filters label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--1m-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.tools-filters label :where(input, select) {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Lineless & cardless open-air 4-column typographic KPI strip (Prototype D) */
 .bank-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -49,240 +59,280 @@
   margin-block: 1.5rem 2.75rem;
   border: 0;
 }
-.tools-filters label {
-  display: grid;
-  gap: 0.2rem;
-  min-width: 0;
-  color: var(--1m-text-secondary);
-  font-size: 0.82rem;
-}
+
 .bank-metrics > div {
   display: grid;
-  gap: 0.22rem;
+  gap: 0.25rem;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
-  box-shadow: none;
   color: var(--1m-text-secondary);
-  font-size: 0.82rem;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
+
 .bank-metrics strong {
   color: var(--1m-text);
-  font-size: clamp(2.1rem, 2.8vw, 2.55rem);
-  font-weight: 780;
-  letter-spacing: -0.045em;
+  font-size: clamp(34px, 2.8vw, 42px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.08;
-  margin-block: 0.18rem 0.12rem;
+  margin-block: 0.15rem 0.1rem;
   font-variant-numeric: tabular-nums;
 }
+
 .analysis-layout {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   align-items: start;
   gap: 3rem;
 }
+
 .syllabus-main {
   min-width: 0;
-  padding-inline-end: 0;
 }
+
 .section-line {
   margin-block-end: 0.75rem;
 }
+
 .section-line > span,
 .table-pagination,
 .stat-basis,
 .syllabus-provenance {
-  color: var(--1m-text-secondary);
-  font-size: 0.78rem;
+  color: var(--1m-text-quiet);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
+
 .chapter-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.5rem 1.75rem;
+  gap: 1.25rem 1.5rem;
 }
-@media (max-width: 1040px) {
-  .analysis-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .chapter-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  }
-}
-/* Lineless open-air chapter tiles; active selection uses a soft luminous frosted-glass lens. */
+
+/* Spotlight Tile (§7.14): transparent at rest; ONLY the 1 active tile gets L4 frosted glass + Origami fold corner */
 .chapter-card {
   display: grid;
   align-content: start;
   justify-items: stretch;
   justify-content: stretch;
-  gap: 0.3rem;
+  gap: 0.32rem;
   min-width: 0;
-  padding: 1.05rem 1.1rem;
-  margin-inline: -0.6rem;
+  min-block-size: 112px;
+  padding: 16px 18px;
+  margin-inline: -0.5rem;
   border: 1px solid transparent;
-  border-radius: 18px;
+  border-radius: 22px;
   background: transparent;
   box-shadow: none;
   text-align: start;
   overflow-wrap: anywhere;
   transition:
-    background-color 180ms ease,
+    background-color 150ms ease,
     border-color 180ms ease,
-    box-shadow 180ms ease,
-    transform 150ms ease;
+    box-shadow 180ms ease;
 }
-.chapter-card:hover {
-  background: rgb(255 255 255 / 0.36);
-  transform: translateY(-1px);
+
+.chapter-card:hover:not(.active) {
+  background: var(--surface-hover-row);
 }
-.chapter-card.active {
-  border-color: rgb(255 255 255 / 0.88);
-  background: rgb(255 255 255 / 0.68);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  box-shadow:
-    0 14px 36px rgb(37 99 235 / 0.11),
-    inset 0 1px 0 rgb(255 255 255 / 0.96);
+
+.chapter-card.fold {
+  border-start-end-radius: 6px;
 }
-:root[data-theme='dark'] .chapter-card:hover {
-  background: rgb(255 255 255 / 0.045);
-}
-:root[data-theme='dark'] .chapter-card.active {
-  border-color: rgb(255 255 255 / 0.14);
-  background: rgb(255 255 255 / 0.08);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.32);
-}
-.analysis-ranking {
-  padding: 0.35rem 0 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
+
 .chapter-card > div:first-child {
   display: flex;
   justify-content: space-between;
   gap: 0.55rem;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
+
 .chapter-number,
 .point-percent {
   color: var(--1m-accent);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
 .chapter-caption,
 .chapter-translation,
 .point-translation {
   color: var(--1m-text-secondary);
-  font-size: 0.81rem;
+  font-size: 13px;
 }
+
 .chapter-track {
-  height: 0.24rem;
-  margin-block: 0.32rem 0;
+  height: 3px;
+  margin-block: 0.35rem 0;
   border-radius: var(--pd-radius-pill);
-  background: rgb(37 99 235 / 0.12);
+  background: rgb(15 23 42 / 0.1);
   overflow: hidden;
 }
+
+:root[data-theme='dark'] .chapter-track {
+  background: rgb(255 255 255 / 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .chapter-track {
+    background: rgb(255 255 255 / 0.12);
+  }
+}
+
 .chapter-track span {
   display: block;
   height: 100%;
   background: var(--1m-accent);
+  transition: width 220ms cubic-bezier(0.2, 0, 0, 1);
 }
+
 .points-section {
-  margin-block-start: 1.15rem;
+  margin-block-start: 2rem;
 }
+
 .point-search {
   width: 100%;
-  margin-block-end: 0.55rem;
+  margin-block-end: 0.75rem;
 }
+
+/* Lineless open-air points table (R02 — zero horizontal rules) */
 .points-table-wrap {
   position: relative;
   max-width: 100%;
-  overflow: auto;
+  overflow-x: auto;
   border: 0;
-  border-block-start: 1px solid var(--1m-line);
-  border-radius: 0;
   background: transparent;
 }
+
 .points-table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 2px;
   width: 100%;
   min-width: 33rem;
 }
+
 .points-table :is(th, td) {
-  padding: 0.65rem 0.62rem;
+  padding: 0.65rem 0.65rem;
   text-align: start;
   vertical-align: top;
+  border: 0;
 }
+
 .points-table th {
   background: transparent;
   color: var(--1m-text-secondary);
-  font-size: 0.79rem;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.02em;
 }
-.points-table td {
-  border-block-start: 1px solid var(--1m-line);
+
+.points-table th small {
+  display: block;
+  font-weight: 400;
+  color: var(--1m-text-quiet);
 }
+
+.points-table tbody tr td {
+  transition: background-color 130ms ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.points-table tbody tr td:first-child {
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+}
+
+.points-table tbody tr td:last-child {
+  border-start-end-radius: 12px;
+  border-end-end-radius: 12px;
+}
+
+.points-table tbody tr:hover td {
+  background: var(--surface-hover-row);
+}
+
 .points-table :is(small, strong, .point-translation) {
   display: block;
 }
+
 .points-table small {
-  color: var(--1m-text-secondary);
+  color: var(--1m-text-quiet);
+  font-size: 12px;
 }
+
 .syllabus-provenance {
   margin-block-start: 0.4rem;
 }
+
 .table-pagination {
-  margin-block: 0.6rem;
+  margin-block: 0.75rem;
 }
+
 .table-pagination > div {
   display: flex;
   gap: 0.36rem;
 }
+
+.stat-basis {
+  margin-block-start: 0.5rem;
+}
+
 .stat-basis-en {
   display: block;
   margin-block-start: 0.38rem;
 }
-.ranking-heading p {
-  color: var(--1m-text-secondary);
-  font-size: 0.82rem;
+
+.analysis-ranking {
+  padding: 0.35rem 0 0;
+  border: 0;
+  background: transparent;
 }
+
+/* Segmented Mode Tabs (§7.9 — transparent unselected, borderless mist-blue selected) */
 .ranking-tabs {
   display: flex;
-  gap: 0.45rem;
+  gap: 4px;
   margin-block: 0.75rem 0.9rem;
 }
+
 .ranking-tabs button {
   flex: 1;
   min-height: 34px;
   border: 0;
   border-radius: var(--pd-radius-pill);
-  background: rgb(255 255 255 / 0.52);
+  background: transparent;
   color: var(--1m-text-secondary);
-  font-size: 0.8rem;
-  font-weight: 550;
+  font-size: 13px;
+  font-weight: 500;
 }
+
+.ranking-tabs button:hover:not(.active) {
+  background: var(--1m-surface-subtle);
+  color: var(--1m-text);
+}
+
 .ranking-tabs button.active {
-  background: rgb(37 99 235 / 0.13);
-  color: #1e3a8a;
+  background: var(--1m-accent-subtle);
+  color: var(--1m-on-accent-subtle);
   font-weight: 600;
 }
-:root[data-theme='dark'] .ranking-tabs button {
-  background: rgb(255 255 255 / 0.06);
-}
-:root[data-theme='dark'] .ranking-tabs button.active {
-  background: rgb(96 132 255 / 0.24);
-  color: #e8eeff;
-}
+
 .analysis-ranking ol {
   display: grid;
-  gap: 0.55rem;
+  gap: 4px;
   padding: 0;
   margin: 0;
   list-style: none;
 }
+
 .analysis-ranking li {
   border: 0;
 }
+
 .analysis-ranking li button {
   display: grid;
   width: 100%;
@@ -293,36 +343,46 @@
   margin-inline: -0.65rem;
   border-radius: 12px;
   text-align: start;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 130ms ease,
+    color 130ms ease;
 }
+
 .analysis-ranking li button:hover {
-  background: rgb(255 255 255 / 0.45);
-  color: var(--1m-accent);
+  background: var(--surface-hover-row);
 }
+
 .analysis-ranking li button > span:first-child {
   color: var(--1m-accent);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
 .analysis-ranking li button div {
   display: grid;
   gap: 0.08rem;
   overflow-wrap: anywhere;
 }
+
 .analysis-ranking li :is(span, small) {
   color: var(--1m-text-secondary);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
+
 @media (max-width: 1050px) {
   .analysis-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
   }
+  .chapter-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
 }
+
 @media (max-width: 650px) {
   .tools-filters,
   .bank-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.5rem;
+    gap: 1.25rem;
   }
 }

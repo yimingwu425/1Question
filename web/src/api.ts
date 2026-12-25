@@ -1,5 +1,89 @@
 import { subjectName } from './subjectPacks';
 export type PreviewRole = 'qp' | 'ms';
+export type ExportFormat = 'zip' | 'student_pdf' | 'mark_scheme_pdf' | 'combined_pdf';
+export const EXPORT_FORMATS: {
+  value: ExportFormat;
+  label: string;
+  actionLabel: string;
+  filename: string;
+}[] = [
+  {
+    value: 'zip',
+    label: '完整 3-PDF 压缩包（ZIP）',
+    actionLabel: '导出试卷、评分卷和考纲报告',
+    filename: '1Question-paper.zip',
+  },
+  {
+    value: 'student_pdf',
+    label: '学生试卷 PDF',
+    actionLabel: '导出学生试卷 PDF',
+    filename: '1Question-student-paper.pdf',
+  },
+  {
+    value: 'mark_scheme_pdf',
+    label: '评分标准 PDF',
+    actionLabel: '导出评分标准 PDF',
+    filename: '1Question-mark-scheme.pdf',
+  },
+  {
+    value: 'combined_pdf',
+    label: '合订版 PDF（试卷 + 评分标准）',
+    actionLabel: '导出合订版 PDF',
+    filename: '1Question-combined.pdf',
+  },
+];
+export function exportFilename(format: ExportFormat): string {
+  return EXPORT_FORMATS.find((item) => item.value === format)?.filename || '1Question-paper.zip';
+}
+export function exportActionLabel(format: ExportFormat): string {
+  return (
+    EXPORT_FORMATS.find((item) => item.value === format)?.actionLabel ||
+    '导出试卷、评分卷和考纲报告'
+  );
+}
+export interface ScannedPaper {
+  subject: string;
+  source: string;
+  year?: number | null;
+  season?: string;
+  variant?: string;
+  paper_type?: string;
+  question_count: number;
+}
+export interface LibrarySummary {
+  total_questions: number;
+  scanned_papers: ScannedPaper[];
+}
+export class ApiRequestError extends Error {
+  status: number;
+  code?: string;
+  retryable?: boolean;
+  hint?: string;
+  requestId?: string;
+
+  constructor(
+    message: string,
+    status: number,
+    detail?: { code?: string; retryable?: boolean; hint?: string; request_id?: string },
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.code = detail?.code;
+    this.retryable = detail?.retryable;
+    this.hint = detail?.hint;
+    this.requestId = detail?.request_id;
+  }
+}
+export function formatError(err: unknown, fallback = '请求失败，请稍后重试'): string {
+  if (err instanceof ApiRequestError) {
+    const base = err.message || fallback;
+    if (err.hint && !base.includes(err.hint)) return `${base}（${err.hint}）`;
+    return base;
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
 export interface PdfRegion {
   page: number;
   bbox: [number, number, number, number];
@@ -54,12 +138,23 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     },
   });
   if (!r.ok) {
-    let s = await r.text();
+    const raw = await r.text();
+    let msg = raw;
+    let meta:
+      { code?: string; retryable?: boolean; hint?: string; request_id?: string } | undefined;
     try {
-      const detail = JSON.parse(s);
-      if (typeof detail.error === 'string') s = detail.error;
-    } catch {}
-    throw new Error(s.slice(0, 300) || `请求失败 (${r.status})`);
+      const detail = JSON.parse(raw) as Record<string, unknown>;
+      if (typeof detail.error === 'string') msg = detail.error;
+      meta = {
+        code: typeof detail.code === 'string' ? detail.code : undefined,
+        retryable: typeof detail.retryable === 'boolean' ? detail.retryable : undefined,
+        hint: typeof detail.hint === 'string' ? detail.hint : undefined,
+        request_id: typeof detail.request_id === 'string' ? detail.request_id : undefined,
+      };
+    } catch {
+      meta = undefined;
+    }
+    throw new ApiRequestError(msg.slice(0, 300) || `请求失败 (${r.status})`, r.status, meta);
   }
   if (r.status === 204) return undefined as T;
   return r.json();

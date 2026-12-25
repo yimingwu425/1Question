@@ -89,7 +89,18 @@ pub fn schema_only(proposal: &Value) -> Result<Value, ApiError> {
     let mut seen = BTreeSet::new();
     let mut digests = vec![];
     for q in proposal["questions"].as_array().unwrap() {
-        if packs::get(q["exam_key"].as_str().unwrap().split('/').next().unwrap_or("")).is_none(){return Err(bad("来源学科包未安装"))}
+        if packs::get(
+            q["exam_key"]
+                .as_str()
+                .unwrap()
+                .split('/')
+                .next()
+                .unwrap_or(""),
+        )
+        .is_none()
+        {
+            return Err(bad("来源学科包未安装"));
+        }
         if !seen.insert((
             q["exam_key"].as_str().unwrap(),
             q["question_no"].as_str().unwrap(),

@@ -1,25 +1,28 @@
 :root {
   --rail-width: 13.5rem;
 }
+
 .rail {
   position: fixed;
-  z-index: 2;
+  z-index: var(--z-chrome);
   inset: 0 auto 0 0;
   display: flex;
   flex-direction: column;
   width: var(--rail-width);
   min-width: 0;
-  padding: 48px 14px 18px;
+  padding: 48px 16px 18px;
   background: var(--1m-navigation-surface);
-  backdrop-filter: blur(28px) saturate(145%);
-  -webkit-backdrop-filter: blur(28px) saturate(145%);
-  border-inline-end: 0;
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 0;
   overflow: auto;
 }
+
 .rail nav {
   display: grid;
   gap: 4px;
 }
+
 .brand {
   display: flex;
   align-items: center;
@@ -27,6 +30,7 @@
   padding: 6px 10px;
   margin-block-end: 24px;
 }
+
 .brand-icon {
   flex: 0 0 auto;
   width: 36px;
@@ -34,45 +38,52 @@
   border-radius: 10px;
   filter: drop-shadow(0 3px 8px rgb(32 92 240 / 0.14));
 }
+
 .brand-name {
   color: var(--1m-text);
-  font: 760 23px/1 var(--pd-font-display);
-  letter-spacing: -0.04em;
+  font: 700 22px/1 var(--pd-font-display);
+  letter-spacing: -0.035em;
   white-space: nowrap;
 }
+
 .rail nav button {
   justify-content: flex-start;
-  gap: 11px;
+  gap: 10px;
   width: 100%;
   min-height: 42px;
-  padding: 10px 14px;
+  padding: 0 14px;
   border-radius: 12px;
   color: var(--1m-text-secondary);
   font-size: 14px;
+  font-weight: 500;
   text-align: start;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
+    background-color 130ms ease,
+    color 130ms ease;
 }
+
 .rail nav button:hover {
   background: var(--1m-surface-subtle);
   color: var(--1m-text);
 }
+
 .rail nav button.selected {
   background: var(--1m-nav-selected);
-  border-color: var(--1m-line);
+  border-color: transparent;
   color: var(--1m-text);
   font-weight: 600;
   box-shadow: var(--1m-nav-selected-shadow);
 }
+
 .rail nav button.selected svg {
-  color: var(--1m-accent-solid);
+  color: var(--1m-accent);
 }
+
 .rail-footer {
   margin-block-start: auto;
   padding-block-start: 16px;
 }
+
 .im-theme-control {
   position: relative;
   display: inline-flex;
@@ -86,13 +97,14 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--1m-text-secondary);
-  opacity: 0.46;
+  opacity: 0.62;
   cursor: pointer;
   transition:
-    opacity 150ms ease,
-    background-color 150ms ease,
-    color 150ms ease;
+    opacity 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease;
 }
+
 .im-theme-control:hover,
 .im-theme-control:focus-visible {
   opacity: 1;
@@ -100,53 +112,73 @@
   border-color: transparent;
   color: var(--1m-text);
 }
+
 .im-theme-select {
   display: inline-flex;
   justify-self: start;
 }
+
 .im-theme-select select {
   min-width: 10rem;
 }
+
 .main {
   min-width: 0;
   margin-inline-start: var(--rail-width);
-  padding: 36px clamp(18px, 2.8vw, 32px) 32px;
+  padding: 36px clamp(20px, 3.6vw, 44px) 36px;
 }
-@media (max-width: 760px) {
+
+@media (max-width: 720px) {
   .rail {
-    position: static;
+    position: sticky;
+    top: 0;
     width: auto;
-    padding: 0.55rem 0.7rem;
-    flex-direction: column;
+    padding: 0.55rem 0.75rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.45rem;
     overflow: visible;
     border: 0;
-    border-block-end: 1px solid var(--1m-line);
   }
   .brand {
-    margin-block-end: 0.45rem;
-    padding: 0.2rem 0.35rem;
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+  }
+  .brand-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+  }
+  .brand-name {
+    display: none;
   }
   .rail nav {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    min-width: 0;
   }
   .rail nav button {
-    min-height: 2.8rem;
+    min-height: 2.5rem;
     flex-direction: column;
     justify-content: center;
-    gap: 0.15rem;
-    padding: 0.3rem 0.15rem;
-    font-size: 0.72rem;
+    gap: 2px;
+    padding: 0.25rem 0.15rem;
+    font-size: 11px;
     text-align: center;
+    white-space: nowrap;
   }
   .rail nav button svg {
-    width: 1.1rem;
-    height: 1.1rem;
+    width: 15px;
+    height: 15px;
   }
   .rail-footer {
-    padding-block-start: 0.5rem;
+    margin: 0;
+    padding: 0;
   }
   .main {
     margin: 0;
-    padding: 1.25rem 0.85rem 2rem;
+    padding: 1.25rem 1rem 2rem;
   }
 }

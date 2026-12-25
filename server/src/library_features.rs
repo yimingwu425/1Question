@@ -194,7 +194,11 @@ fn coverage_sql(
         .map_err(internal)?
         .collect::<rusqlite::Result<BTreeMap<_, _>>>()
         .map_err(internal)?;
-    let mut st=db.prepare(&format!("SELECT cast(json_extract(s.data,'$.syllabus_ref') as integer),count(distinct b.id) {joined} GROUP BY 1")).map_err(internal)?;
+    let mut st = db
+        .prepare(&format!(
+            "SELECT cast(t.syllabus_ref as integer),count(distinct b.id) {joined} GROUP BY 1"
+        ))
+        .map_err(internal)?;
     let chapter_counts = st
         .query_map(rusqlite::params_from_iter(&args), |r| {
             Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
@@ -260,6 +264,19 @@ fn coverage_sql(
     Ok(report)
 }
 
+type CoverageCacheKey = (
+    String,
+    u64,
+    i64,
+    String,
+    Option<String>,
+    Option<i64>,
+    Option<i64>,
+);
+static COVERAGE_CACHE: std::sync::LazyLock<
+    Mutex<std::collections::HashMap<CoverageCacheKey, Value>>,
+> = std::sync::LazyLock::new(Default::default);
+
 pub async fn coverage(
     State(app): State<App>,
     Query(filter): Query<CoverageQuery>,
@@ -288,6 +305,21 @@ pub async fn coverage(
         return Err(bad("年份范围无效"));
     }
     let db = app.db.lock().unwrap();
+    let token = bank::db_cache_token(&db);
+    if let Some((ref inst, chg, ver)) = token {
+        let key = (
+            inst.clone(),
+            chg,
+            ver,
+            subject.to_owned(),
+            filter.paper_type.clone(),
+            filter.year_from,
+            filter.year_to,
+        );
+        if let Some(cached) = COVERAGE_CACHE.lock().unwrap().get(&key) {
+            return Ok(Json(cached.clone()));
+        }
+    }
     fn read(db: &Connection, sql: &str, subject: &str) -> Result<Vec<Value>, ApiError> {
         let mut st = db.prepare(sql).map_err(internal)?;
         let rows = st
@@ -310,7 +342,26 @@ pub async fn coverage(
             "考纲目录尚未迁入，请完成本地迁移",
         ));
     }
-    Ok(Json(coverage_sql(&db, subject, &catalog, &filter)?))
+    let report = coverage_sql(&db, subject, &catalog, &filter)?;
+    if let Some((inst, chg, ver)) = token {
+        let mut cache = COVERAGE_CACHE.lock().unwrap();
+        if cache.len() >= 32 {
+            cache.clear();
+        }
+        cache.insert(
+            (
+                inst,
+                chg,
+                ver,
+                subject.to_owned(),
+                filter.paper_type.clone(),
+                filter.year_from,
+                filter.year_to,
+            ),
+            report.clone(),
+        );
+    }
+    Ok(Json(report))
 }
 
 pub async fn compose(
@@ -338,7 +389,7 @@ pub(crate) fn layout_subtitle(value: &Value) -> Result<&str, ApiError> {
     Ok(subtitle)
 }
 
-fn composition_layout(input: &Value) -> Result<Value, ApiError> {
+pub(crate) fn composition_layout(input: &Value) -> Result<Value, ApiError> {
     if !input.is_null() && !input.is_object() {
         return Err(bad("排版配置格式无效"));
     }
@@ -359,7 +410,7 @@ fn composition_layout(input: &Value) -> Result<Value, ApiError> {
     )
 }
 
-fn store_plan(app: &App, mut plan: Value) -> Result<Json<Value>, ApiError> {
+pub(crate) fn store_plan(app: &App, mut plan: Value) -> Result<Json<Value>, ApiError> {
     let id = uuid::Uuid::new_v4().to_string();
     let dto = public_plan(app, &id, &plan)?;
     let dir = app.data.join("compositions");
@@ -454,7 +505,7 @@ fn public_plan(app: &App, id: &str, plan: &Value) -> Result<Json<Value>, ApiErro
         })
         .collect();
     Ok(Json(
-        json!({"id":id,"mode":plan["mode"],"title":plan["title"],"layout":plan["layout"],"lockedQuestions":plan["lockedQuestions"],"lockedMarks":plan["lockedMarks"],"questions":questions,"actualQuestions":plan["actualQuestions"],"actualMarks":plan["actualMarks"],"printedMarks":plan["printedMarks"],"targetMarks":plan["targetMarks"],"exactTarget":plan["exactTarget"],"answerSections":plan["answerSections"],"warnings":plan["warnings"],"buckets":plan["buckets"],"excludedSummary":plan["excludedSummary"],"selectionEngine":"rust","downloadUrl":format!("/api/compositions/{id}/download")}),
+        json!({"id":id,"subject":plan["filters"]["subject"],"paperType":plan["paperType"],"mode":plan["mode"],"title":plan["title"],"layout":plan["layout"],"lockedQuestions":plan["lockedQuestions"],"lockedMarks":plan["lockedMarks"],"questions":questions,"actualQuestions":plan["actualQuestions"],"actualMarks":plan["actualMarks"],"printedMarks":plan["printedMarks"],"targetMarks":plan["targetMarks"],"exactTarget":plan["exactTarget"],"answerSections":plan["answerSections"],"warnings":plan["warnings"],"buckets":plan["buckets"],"excludedSummary":plan["excludedSummary"],"selectionEngine":"rust","downloadUrl":format!("/api/compositions/{id}/download")}),
     ))
 }
 pub async fn get_plan(

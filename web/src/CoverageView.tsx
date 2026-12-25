@@ -1,9 +1,10 @@
 import './coverage.css';
 import type { ComposerSeed } from './ComposerSyllabus';
+import { EmptyLibraryState } from './EmptyLibraryState';
 import { usePacks, defaultSubject, packFor } from './subjectPacks';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
-import { request } from './api';
+import { formatError, request } from './api';
 type Chapter = {
   chapter: number;
   title: string;
@@ -41,15 +42,25 @@ type Coverage = {
 };
 const number = (n: number) =>
   new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(n);
-const chinese = (cn?: string) => (cn && /[\u3400-\u9fff]/.test(cn) ? cn : '中文释义待核对');
+const stripChapterPrefix = (text: string, chapterNo?: number) =>
+  chapterNo != null
+    ? text.replace(new RegExp(`^0*${chapterNo}(?:\\s*[·.\\-、]\\s*|\\s+)`), '').trim() || text
+    : text;
+const chinese = (cn?: string, chapterNo?: number) => {
+  if (!cn || !/[\u3400-\u9fff]/.test(cn)) return '中文释义待核对';
+  return stripChapterPrefix(cn, chapterNo);
+};
 export function CoverageView({
   onFind,
   onCompose,
+  libraryCount,
 }: {
   onFind: (subject: string, keyword: string, tagId?: string) => void;
   onCompose?: (seed: ComposerSeed) => void;
+  libraryCount?: number | null;
 }) {
   const packs = usePacks();
+  const isEmptyLibrary = libraryCount === 0;
 
   const [subject, setSubject] = useState(defaultSubject),
     [paper, setPaper] = useState(''),
@@ -64,6 +75,12 @@ export function CoverageView({
     [refresh, setRefresh] = useState(0),
     [ranking, setRanking] = useState<'chapters' | 'points'>('chapters');
   useEffect(() => {
+    if (isEmptyLibrary) {
+      setLoading(false);
+      setData(null);
+      setError('');
+      return;
+    }
     let current = true;
     setLoading(true);
     setError('');
@@ -80,7 +97,7 @@ export function CoverageView({
       .catch((e) => {
         if (current) {
           setData(null);
-          setError(e.message);
+          setError(formatError(e));
         }
       })
       .finally(() => {
@@ -89,33 +106,61 @@ export function CoverageView({
     return () => {
       current = false;
     };
-  }, [subject, paper, from, to, refresh]);
+  }, [isEmptyLibrary, subject, paper, from, to, refresh]);
   useEffect(() => setPage(0), [chapter, query, subject, paper, from, to]);
-  const chapters = [...(data?.chapters || [])].sort((a, b) => a.chapter - b.chapter);
-  const points = (data?.points || [])
-    .filter(
-      (p) =>
-        (chapter === null || p.chapter === chapter) &&
-        (!query ||
-          `${p.knowledgePointCn} ${p.knowledgePointEn || ''} ${p.syllabusRef}`
-            .toLowerCase()
-            .includes(query.toLowerCase())),
-    )
-    .sort(
-      (a, b) =>
-        a.syllabusRef.localeCompare(b.syllabusRef, 'en', { numeric: true }) ||
-        a.tagId.localeCompare(b.tagId, 'en', { numeric: true }),
-    );
-  const rankChapters = [...(data?.chapters || [])].sort(
-    (a, b) => b.marksTotal - a.marksTotal || a.chapter - b.chapter,
+  const chapters = useMemo(
+    () => [...(data?.chapters || [])].sort((a, b) => a.chapter - b.chapter),
+    [data?.chapters],
   );
-  const rankPoints = [...(data?.points || [])]
-    .sort(
-      (a, b) =>
-        b.marksTotal - a.marksTotal ||
-        a.syllabusRef.localeCompare(b.syllabusRef, 'en', { numeric: true }),
-    )
-    .slice(0, 10);
+  const points = useMemo(() => {
+    const qLower = query.trim().toLowerCase();
+    return (data?.points || [])
+      .filter(
+        (p) =>
+          (chapter === null || p.chapter === chapter) &&
+          (!qLower ||
+            `${p.knowledgePointCn} ${p.knowledgePointEn || ''} ${p.syllabusRef}`
+              .toLowerCase()
+              .includes(qLower)),
+      )
+      .sort(
+        (a, b) =>
+          a.syllabusRef.localeCompare(b.syllabusRef, 'en', { numeric: true }) ||
+          a.tagId.localeCompare(b.tagId, 'en', { numeric: true }),
+      );
+  }, [data?.points, chapter, query]);
+  const rankChapters = useMemo(
+    () =>
+      [...(data?.chapters || [])].sort(
+        (a, b) => b.marksTotal - a.marksTotal || a.chapter - b.chapter,
+      ),
+    [data?.chapters],
+  );
+  const rankPoints = useMemo(
+    () =>
+      [...(data?.points || [])]
+        .sort(
+          (a, b) =>
+            b.marksTotal - a.marksTotal ||
+            a.syllabusRef.localeCompare(b.syllabusRef, 'en', { numeric: true }),
+        )
+        .slice(0, 10),
+    [data?.points],
+  );
+
+  if (isEmptyLibrary) {
+    return (
+      <div className="library-tools analysis-view page-enter">
+        <div className="page-heading">
+          <div>
+            <h1>考纲与分布</h1>
+          </div>
+        </div>
+        <EmptyLibraryState />
+      </div>
+    );
+  }
+
   return (
     <div className="library-tools analysis-view page-enter">
       <div className="page-heading">
@@ -125,6 +170,7 @@ export function CoverageView({
         <div className="coverage-actions">
           {onCompose && (
             <button
+              type="button"
               className="primary"
               disabled={loading || !points.some((p) => p.questionCount > 0)}
               onClick={() =>
@@ -140,7 +186,7 @@ export function CoverageView({
               按此考频组卷
             </button>
           )}
-          <button className="secondary" onClick={() => setRefresh((n) => n + 1)}>
+          <button type="button" className="secondary" onClick={() => setRefresh((n) => n + 1)}>
             <RefreshCw size={15} />
             刷新统计
           </button>
@@ -203,29 +249,30 @@ export function CoverageView({
       {loading ? (
         <div className="tools-placeholder">正在统计真实题库…</div>
       ) : error ? (
-        <div role="alert" className="connection">
-          {error}
+        <div className="connection inline-alert">
+          <span role="alert">{error}</span>
+          <button type="button" className="secondary" onClick={() => setRefresh((n) => n + 1)}>
+            重试加载
+          </button>
         </div>
       ) : (
         data && (
           <>
             {data.sample.questions === 0 && (
-              <div className="empty-onboarding" role="region" aria-label="导入题库引导">
-                <div>
-                  <strong>当前筛选范围内还没有真题记录</strong>
-                  <p>
-                    请前往「数据包管理」拖入 <code>.1qpack</code> 数据包，或直接扫描从 1Paper 导出的
-                    QP / MS 文件夹即可建立本地题库。
-                  </p>
-                </div>
+              <div className="empty-onboarding" role="region" aria-label="筛选结果为空">
+                <span>当前筛选范围内没有匹配的真题记录</span>
                 <button
                   type="button"
-                  className="primary"
+                  className="secondary"
                   onClick={() => {
-                    location.hash = '/packs';
+                    setPaper('');
+                    setFrom('2020');
+                    setTo('2026');
+                    setChapter(null);
+                    setQuery('');
                   }}
                 >
-                  前往数据包管理
+                  重置筛选条件
                 </button>
               </div>
             )}
@@ -253,8 +300,9 @@ export function CoverageView({
                   <div className="chapter-grid">
                     {chapters.map((c) => (
                       <button
+                        type="button"
                         key={c.chapter}
-                        className={'chapter-card ' + (chapter === c.chapter ? 'active' : '')}
+                        className={'chapter-card' + (chapter === c.chapter ? ' active fold' : '')}
                         onClick={() => setChapter(chapter === c.chapter ? null : c.chapter)}
                         aria-pressed={chapter === c.chapter}
                       >
@@ -266,7 +314,7 @@ export function CoverageView({
                         </div>
                         <h3 lang="en">{c.titleEn || c.title}</h3>
                         <p className="chapter-translation" lang="zh-CN">
-                          {chinese(c.titleCn || c.title)}
+                          {chinese(c.titleCn || c.title, c.chapter)}
                         </p>
                         <div className="chapter-track">
                           <span style={{ width: `${Math.min(100, c.marksPct)}%` }} />
@@ -434,7 +482,7 @@ export function CoverageView({
                             <span className="ranking-position">{i + 1}</span>
                             <div>
                               <strong lang="en">{c.titleEn || c.title}</strong>
-                              <span lang="zh-CN">{chinese(c.titleCn || c.title)}</span>
+                              <span lang="zh-CN">{chinese(c.titleCn || c.title, c.chapter)}</span>
                               <small>
                                 {c.marksPct.toFixed(2)}% · {c.questionCount} 道关联题
                               </small>

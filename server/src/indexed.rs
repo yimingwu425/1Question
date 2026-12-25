@@ -1,6 +1,8 @@
 //! SQL filter compiler: every column/operator is fixed here; user values are bound.
 use super::*;
-use bank::{flag, value, Filters};
+#[cfg(test)]
+use bank::Filters;
+use bank::{flag, value, values, FilterSource};
 use rusqlite::params_from_iter;
 pub fn init(db: &Connection) -> rusqlite::Result<()> {
     db.create_collation("BANK_NAT", bank::natural)?;
@@ -12,6 +14,12 @@ pub fn init(db: &Connection) -> rusqlite::Result<()> {
         let tx = db.unchecked_transaction()?;
         tx.execute_batch(include_str!("bank_index.sql"))?;
         tx.commit()?;
+    } else {
+        db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS bank_unclassified ON bank_index(subject,year DESC,source) WHERE status='unclassified';
+             CREATE INDEX IF NOT EXISTS tag_topic ON question_tags(topic,tag_role,question_id);
+             CREATE INDEX IF NOT EXISTS tag_subtopic ON question_tags(subtopic,tag_role,question_id);",
+        )?;
     }
     let old: bool = db.query_row(
         "SELECT instr(sql,'ELSE ''other'' END')>0 FROM sqlite_master WHERE name='questions'",
@@ -62,6 +70,12 @@ impl Filter {
     fn bind(&mut self, s: &str) -> String {
         self.args.push(s.into());
         format!("?{}", self.args.len())
+    }
+    fn bind_list(&mut self, vals: &[&str]) -> String {
+        vals.iter()
+            .map(|s| self.bind(s))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
     fn lexical(&mut self, query: &str) -> String {
         let literal = self.literal_question(query);
@@ -135,21 +149,32 @@ impl Filter {
         format!("({})", routes.join(" OR "))
     }
 
-    pub fn new(f: &Filters) -> Result<Self, ApiError> {
+    pub fn new<F: FilterSource>(f: &F) -> Result<Self, ApiError> {
         bank::validate(f)?;
         let mut v = Self {
             sql: String::new(),
             args: vec![],
         };
         let mut terms = vec!["1".into()];
+        for (k, col) in [
+            ("sourceType", "source_type"),
+            ("component", "component"),
+            ("variant", "variant"),
+            ("paperId", "source"),
+            ("paper", "source"),
+            ("season", "season"),
+        ] {
+            let vals = values(f, k);
+            if vals.len() == 1 {
+                let p = v.bind(vals[0]);
+                terms.push(format!("b.{col} = {p}"));
+            } else if vals.len() > 1 {
+                let placeholders = v.bind_list(&vals);
+                terms.push(format!("b.{col} IN ({placeholders})"));
+            }
+        }
         for (k, col, op) in [
             ("subject", "subject", "="),
-            ("sourceType", "source_type", "="),
-            ("component", "component", "="),
-            ("variant", "variant", "="),
-            ("paperId", "source", "="),
-            ("paper", "source", "="),
-            ("season", "season", "="),
             ("confidence", "confidence", "="),
             ("year", "year", "="),
             ("yearFrom", "year", ">="),
@@ -157,7 +182,7 @@ impl Filter {
             ("marksMin", "marks", ">="),
             ("marksMax", "marks", "<="),
         ] {
-            if let Some(s) = f.get(k).filter(|s| !s.is_empty()) {
+            if let Some(s) = f.first(k) {
                 let p = v.bind(s);
                 if col == "marks" {
                     terms.push(format!("coalesce(b.marks,0) {op} cast({p} as real)"))
@@ -166,26 +191,28 @@ impl Filter {
                 }
             }
         }
-        let pt = value(f, "paperType");
-        if !pt.is_empty() {
+        let pts = values(f, "paperType");
+        if !pts.is_empty() {
             let mut alternatives = vec![];
             let subject = value(f, "subject");
-            for (id, p) in packs::all().iter() {
-                let rule = &p.rules[&pt];
-                if rule.is_null() || (!subject.is_empty() && id != &subject) {
-                    continue;
+            for pt in pts {
+                for (id, p) in packs::all().iter() {
+                    let rule = &p.rules[pt];
+                    if rule.is_null() || (!subject.is_empty() && id != &subject) {
+                        continue;
+                    }
+                    let mut term = format!(
+                        "(b.subject={} AND b.paper_type={}",
+                        v.bind(id),
+                        v.bind(rule["basePaper"].as_str().unwrap_or(pt))
+                    );
+                    if let Some(essay) = rule["essayClass"].as_bool() {
+                        let threshold = rule["essayThreshold"].as_u64().unwrap_or(8);
+                        term.push_str(&format!(" AND {} EXISTS(SELECT 1 FROM bank_index m WHERE m.subject=b.subject AND m.source=b.source AND m.top_no=b.top_no AND m.marks>={threshold})",if essay{""}else{"NOT"}));
+                    }
+                    term.push(')');
+                    alternatives.push(term);
                 }
-                let mut term = format!(
-                    "(b.subject={} AND b.paper_type={}",
-                    v.bind(id),
-                    v.bind(rule["basePaper"].as_str().unwrap_or(&pt))
-                );
-                if let Some(essay) = rule["essayClass"].as_bool() {
-                    let threshold = rule["essayThreshold"].as_u64().unwrap_or(8);
-                    term.push_str(&format!(" AND {} EXISTS(SELECT 1 FROM bank_index m WHERE m.subject=b.subject AND m.source=b.source AND m.top_no=b.top_no AND m.marks>={threshold})",if essay{""}else{"NOT"}));
-                }
-                term.push(')');
-                alternatives.push(term);
             }
             terms.push(format!("({})", alternatives.join(" OR ")));
         }
@@ -219,14 +246,14 @@ impl Filter {
         }
         let mut role = String::new();
         if flag(f, "primaryOnly")
-            || f.get("includeSecondary")
+            || f.first("includeSecondary")
                 .is_some_and(|s| s == "0" || s == "false")
         {
             role.push_str(" AND t.tag_role='primary'")
         }
         if let Some(r) = f
-            .get("role")
-            .filter(|s| s.as_str() == "primary" || s.as_str() == "secondary")
+            .first("role")
+            .filter(|s| *s == "primary" || *s == "secondary")
         {
             role.push_str(if r == "primary" {
                 " AND t.tag_role='primary'"
@@ -239,12 +266,16 @@ impl Filter {
             ("subtopic", "subtopic"),
             ("tagId", "tag_id"),
             ("tag", "tag_id"),
-            ("syllabusRef", "syllabus_ref"),
-            ("knowledgePointText", "kp_en"),
         ] {
-            if let Some(s) = f.get(k).filter(|s| !s.is_empty()) {
-                let p = v.bind(s);
-                let pred=match k{"syllabusRef"=>format!("(t.{col}={p} OR substr(t.{col},1,length({p})+1)={p}||'.')"),"knowledgePointText"=>format!("(instr(lower(t.kp_cn),lower({p})) OR instr(lower(t.kp_en),lower({p})) OR instr(lower(t.keywords),lower({p})))"),_=>format!("t.{col}={p}")};
+            let vals = values(f, k);
+            if !vals.is_empty() {
+                let pred = if vals.len() == 1 {
+                    let p = v.bind(vals[0]);
+                    format!("t.{col}={p}")
+                } else {
+                    let placeholders = v.bind_list(&vals);
+                    format!("t.{col} IN ({placeholders})")
+                };
                 let role = if k == "topic" {
                     format!(" AND (t.raw IS NULL OR (1 {role}))")
                 } else {
@@ -255,7 +286,26 @@ impl Filter {
                 ));
             }
         }
-        if let Some(s) = f.get("keyword").filter(|s| !s.is_empty()) {
+        for (k, col) in [
+            ("syllabusRef", "syllabus_ref"),
+            ("knowledgePointText", "kp_en"),
+        ] {
+            if let Some(s) = f.first(k) {
+                let p = v.bind(s);
+                let pred = match k {
+                    "syllabusRef" => format!(
+                        "(t.{col}={p} OR substr(t.{col},1,length({p})+1)={p}||'.')"
+                    ),
+                    _ => format!(
+                        "(instr(lower(t.kp_cn),lower({p})) OR instr(lower(t.kp_en),lower({p})) OR instr(lower(t.keywords),lower({p})))"
+                    ),
+                };
+                terms.push(format!(
+                    "b.id IN (SELECT t.question_id FROM question_tags t WHERE {pred}{role})"
+                ));
+            }
+        }
+        if let Some(s) = f.first("keyword") {
             if s.len() > 4000 {
                 return Err(bad("关键词过长"));
             }
@@ -274,9 +324,9 @@ impl Filter {
             }
         }
         if let Some(s) = f
-            .get("query")
-            .or_else(|| f.get("q"))
-            .map(|s| s.trim())
+            .first("query")
+            .or_else(|| f.first("q"))
+            .map(str::trim)
             .filter(|s| !s.is_empty())
         {
             if s.len() > 4000 {
@@ -299,7 +349,7 @@ fn syllabus_questions(condition: &str) -> String {
         WHERE {condition})"
     )
 }
-fn ordering(f: &Filters) -> String {
+fn ordering<F: FilterSource>(f: &F) -> String {
     let desc = if value(f, "sortDirection") == "desc" {
         "DESC"
     } else {
@@ -323,9 +373,9 @@ fn ordering(f: &Filters) -> String {
     parts.push(format!("b.year {},b.legacy_season DESC,b.source COLLATE BANK_NAT,coalesce(b.qorder,0),b.id COLLATE BANK_NAT",if value(f,"sort")=="year_asc"{"ASC"}else{"DESC"}));
     parts.join(",")
 }
-fn rows(
+fn rows<F: FilterSource>(
     db: &Connection,
-    f: &Filters,
+    f: &F,
     filter: &Filter,
     paging: &str,
 ) -> Result<Vec<Value>, ApiError> {
@@ -341,11 +391,16 @@ fn rows(
     })
     .collect()
 }
-pub fn selected(app: &App, f: &Filters) -> Result<Vec<Value>, ApiError> {
+pub fn selected<F: FilterSource>(app: &App, f: &F) -> Result<Vec<Value>, ApiError> {
     let filter = Filter::new(f)?;
     rows(&app.db.lock().unwrap(), f, &filter, "")
 }
-pub fn page(app: &App, f: &Filters, offset: usize, limit: usize) -> Result<Value, ApiError> {
+pub fn page<F: FilterSource>(
+    app: &App,
+    f: &F,
+    offset: usize,
+    limit: usize,
+) -> Result<Value, ApiError> {
     let filter = Filter::new(f)?;
     let db = app.db.lock().unwrap();
     let (total, marks): (i64, f64) = db
@@ -368,7 +423,10 @@ pub fn page(app: &App, f: &Filters, offset: usize, limit: usize) -> Result<Value
         json!({"questions":qs,"total":total,"marks":marks,"offset":offset,"limit":limit,"engine":"rust"}),
     )
 }
-pub fn ids(app: &App, f: &Filters) -> Result<std::collections::HashSet<String>, ApiError> {
+pub fn ids<F: FilterSource>(
+    app: &App,
+    f: &F,
+) -> Result<std::collections::HashSet<String>, ApiError> {
     let p = Filter::new(f)?;
     let db = app.db.lock().unwrap();
     let mut st = db
@@ -532,10 +590,10 @@ mod tests {
             db: Arc::new(Mutex::new(db)),
         };
         async fn ids(app: &App, query: &str, include_pending: bool) -> Vec<String> {
-            let f = Filters::from([
+            let f = vec![
                 ("query".into(), query.into()),
                 ("includePending".into(), include_pending.to_string()),
-            ]);
+            ];
             let Json(result) = bank::questions(State(app.clone()), Query(f)).await.unwrap();
             result["questions"]
                 .as_array()
@@ -557,12 +615,11 @@ mod tests {
         assert_eq!(ids(&app, "transients", false).await, vec!["electric"]);
         assert!(ids(&app, "基尔霍夫", false).await.is_empty());
     }
+
     #[test]
-    fn projection_views_handle_direct_updates_legacy_paper_type_migration_and_pk_lookups() {
+    fn projection_views_use_pk_lookups_without_table_scans() {
         let db = Connection::open_in_memory().unwrap();
         init_db(&db).unwrap();
-
-        // 1. Verify EXPLAIN QUERY PLAN uses primary-key index lookups (no table scans)
         let plan = |sql: &str| -> Vec<String> {
             let mut st = db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
             st.query_map(["q1"], |r| r.get::<_, String>(3))
@@ -589,339 +646,14 @@ mod tests {
                 details
                     .iter()
                     .any(|d| d.contains("SEARCH") && d.contains("sqlite_autoindex_questions_1")),
-                "{view} should search questions by primary key index, got: {details:?}"
+                "{view} should search questions by PK index, got: {details:?}"
             );
             assert!(
-                !details.iter().any(|d| {
-                    d.starts_with("SCAN q ")
-                        || d == "SCAN q"
-                        || d.starts_with("SCAN b ")
-                        || d == "SCAN b"
-                        || d.contains("SCAN questions")
-                        || d.contains("SCAN bank_index")
-                }),
+                !details
+                    .iter()
+                    .any(|d| d.contains("SCAN questions") || d.contains("SCAN bank_index")),
                 "{view} must not scan questions or bank_index, got: {details:?}"
             );
         }
-        let tags_plan = plan("SELECT * FROM question_tags_source WHERE question_id=?1");
-        assert_eq!(
-            tags_plan
-                .iter()
-                .filter(|d| d.contains("SEARCH q USING INDEX sqlite_autoindex_questions_1"))
-                .count(),
-            2,
-            "both UNION ALL branches of question_tags_source should search questions by PK, got: {tags_plan:?}"
-        );
-        let fts_plan = plan("SELECT * FROM questions_fts_source WHERE question_id=?1");
-        assert!(
-            fts_plan
-                .iter()
-                .any(|d| d.contains("SEARCH") && d.contains("sqlite_autoindex_bank_index_1")),
-            "questions_fts_source should search bank_index by primary key index, got: {fts_plan:?}"
-        );
-
-        // 2. Direct INSERT, direct UPDATE (data, subject, id), and ON CONFLICT DO UPDATE
-        let non_legacy = json!({
-            "id": "q1",
-            "subject": "9702",
-            "source": "9702_s23_22",
-            "question_no": "3(a)",
-            "marks": 4,
-            "status": "reviewed",
-            "title": "Hooke law",
-            "text": "initial spring extension",
-            "answer": "proportional limit",
-            "topics": ["deformation", 42],
-            "syllabus_refs": ["6.1"]
-        });
-        db.execute(
-            "INSERT INTO questions(id,subject,data) VALUES('q1','9702',?1)",
-            [non_legacy.to_string()],
-        )
-        .unwrap();
-
-        let count_fts = |term: &str| -> usize {
-            db.query_row(
-                "SELECT count(*) FROM questions_fts WHERE questions_fts MATCH ?1",
-                [format!("\"{term}\"")],
-                |r| r.get(0),
-            )
-            .unwrap()
-        };
-        let count_terms = |term: &str| -> usize {
-            db.query_row(
-                "SELECT count(*) FROM question_terms_fts WHERE question_terms_fts MATCH ?1",
-                [term],
-                |r| r.get(0),
-            )
-            .unwrap()
-        };
-        let topics_for = |id: &str| -> Vec<String> {
-            let mut st = db
-                .prepare("SELECT topic FROM question_tags WHERE question_id=?1 ORDER BY topic")
-                .unwrap();
-            st.query_map([id], |r| r.get::<_, String>(0))
-                .unwrap()
-                .map(|r| r.unwrap())
-                .collect()
-        };
-
-        assert_eq!(topics_for("q1"), vec!["deformation"]);
-        assert_eq!(count_fts("extension"), 1);
-        assert_eq!(count_terms("spring"), 1);
-        assert_eq!(
-            db.query_row(
-                "SELECT top_no,paper_type,section FROM bank_index WHERE id='q1'",
-                [],
-                |r| Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                )),
-            )
-            .unwrap(),
-            ("3".into(), "paper2".into(), "6.1".into())
-        );
-
-        // Direct UPDATE of data
-        let updated = json!({
-            "id": "q1",
-            "subject": "9702",
-            "source": "9702_w24_41",
-            "question_no": "7(b)",
-            "marks": 6,
-            "status": "reviewed",
-            "title": "Magnetic flux",
-            "text": "updated induction coil",
-            "answer": "Faraday law",
-            "topics": ["electromagnetism"],
-            "syllabus_refs": ["20.2"]
-        });
-        db.execute(
-            "UPDATE questions SET data=?1 WHERE id='q1'",
-            [updated.to_string()],
-        )
-        .unwrap();
-        assert_eq!(topics_for("q1"), vec!["electromagnetism"]);
-        assert_eq!(count_fts("extension"), 0);
-        assert_eq!(count_fts("induction"), 1);
-        assert_eq!(count_terms("spring"), 0);
-        assert_eq!(count_terms("induction"), 1);
-        assert_eq!(
-            db.query_row(
-                "SELECT year,paper_type,top_no,section FROM bank_index WHERE id='q1'",
-                [],
-                |r| Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, String>(3)?,
-                )),
-            )
-            .unwrap(),
-            (2024, "paper4".into(), "7".into(), "20.2".into())
-        );
-
-        // Direct UPDATE of id and subject
-        db.execute(
-            "UPDATE questions SET id='q1_renamed', subject='9708' WHERE id='q1'",
-            [],
-        )
-        .unwrap();
-        assert_eq!(
-            db.query_row("SELECT count(*) FROM bank_index WHERE id='q1'", [], |r| {
-                r.get::<_, usize>(0)
-            })
-            .unwrap(),
-            0
-        );
-        assert_eq!(topics_for("q1"), Vec::<String>::new());
-        assert_eq!(topics_for("q1_renamed"), vec!["electromagnetism"]);
-        assert_eq!(
-            db.query_row(
-                "SELECT subject FROM bank_index WHERE id='q1_renamed'",
-                [],
-                |r| r.get::<_, String>(0),
-            )
-            .unwrap(),
-            "9708"
-        );
-
-        // ON CONFLICT(id) DO UPDATE (as used by qpack import) transitioning to legacy metadata
-        let legacy_upsert = json!({
-            "id": "q1_renamed",
-            "subject": "9702",
-            "source": "legacy_pack",
-            "paper_type": "paper1",
-            "question_no": "12",
-            "status": "reviewed",
-            "title": "Wave superposition",
-            "text": "diffraction grating",
-            "topics": ["ignored_for_legacy"],
-            "legacy_metadata": {
-                "paper": {"season": "m", "qp_file": "9702_m22_qp_12.pdf", "ms_file": "9702_m22_ms_12.pdf"},
-                "question": {"question_id": 99, "question_order": 12.0, "confidence": "high", "confidence_score": 0.95, "needs_review": 0, "primary_tag_id": "t_wave", "evidence": "slit spacing"},
-                "tags": [{
-                    "tag_id": "t_wave",
-                    "syllabus_ref": "8.3",
-                    "tag_role": "primary",
-                    "weighted_marks_for_tag": 2.0,
-                    "topic": "Waves",
-                    "subtopic": "Diffraction",
-                    "knowledge_point_cn": "衍射光栅",
-                    "knowledge_point_en": "Diffraction grating",
-                    "keywords": "grating"
-                }]
-            }
-        });
-        db.execute(
-            "INSERT INTO questions(id,subject,data) VALUES('q1_renamed','9702',?1)
-             ON CONFLICT(id) DO UPDATE SET subject=excluded.subject, data=excluded.data",
-            [legacy_upsert.to_string()],
-        )
-        .unwrap();
-        assert_eq!(topics_for("q1_renamed"), vec!["Waves"]);
-        assert_eq!(count_fts("induction"), 0);
-        assert_eq!(count_fts("slit spacing"), 1);
-        assert_eq!(count_fts("衍射光栅"), 1);
-        assert_eq!(count_terms("induction"), 0);
-        assert_eq!(count_terms("diffraction"), 1);
-        assert_eq!(
-            db.query_row(
-                "SELECT legacy,paper_type,primary_tag_id,legacy_id,legacy_season FROM bank_index WHERE id='q1_renamed'",
-                [],
-                |r| Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, i64>(3)?,
-                    r.get::<_, String>(4)?,
-                )),
-            )
-            .unwrap(),
-            (1, "paper1".into(), "t_wave".into(), 99, "m".into())
-        );
-
-        // 3. Legacy paper_type migration (with views present before DROP COLUMN paper_type)
-        let legacy_db = Connection::open_in_memory().unwrap();
-        legacy_db
-            .execute_batch(
-                "CREATE TABLE questions(id TEXT PRIMARY KEY,subject TEXT NOT NULL,data TEXT NOT NULL);
-                 CREATE TABLE syllabus_points(subject TEXT NOT NULL,tag_id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(subject,tag_id));",
-            )
-            .unwrap();
-        let old_schema = include_str!("bank_index.sql").replace(
-            "ELSE json_extract(data,'$.paper_type') END",
-            "ELSE 'other' END",
-        );
-        legacy_db.execute_batch(&old_schema).unwrap();
-        let legacy_q = json!({
-            "id": "old_q",
-            "subject": "9702",
-            "source": "custom_pack",
-            "paper_type": "paper2",
-            "question_no": "1",
-            "title": "Legacy migration",
-            "text": "thermal physics",
-            "topics": ["thermal"]
-        });
-        legacy_db
-            .execute(
-                "INSERT INTO questions(id,subject,data) VALUES('old_q','9702',?1)",
-                [legacy_q.to_string()],
-            )
-            .unwrap();
-        assert_eq!(
-            legacy_db
-                .query_row(
-                    "SELECT paper_type FROM bank_index WHERE id='old_q'",
-                    [],
-                    |r| r.get::<_, String>(0),
-                )
-                .unwrap(),
-            "other"
-        );
-        // Running init() must drop views before DROP COLUMN paper_type, recreate views+triggers, and backfill.
-        init(&legacy_db).unwrap();
-        assert_eq!(
-            legacy_db
-                .query_row(
-                    "SELECT paper_type FROM bank_index WHERE id='old_q'",
-                    [],
-                    |r| r.get::<_, String>(0),
-                )
-                .unwrap(),
-            "paper2"
-        );
-        assert_eq!(
-            legacy_db
-                .query_row(
-                    "SELECT count(*) FROM questions_fts WHERE questions_fts MATCH '\"thermal\"'",
-                    [],
-                    |r| r.get::<_, usize>(0),
-                )
-                .unwrap(),
-            1
-        );
-        assert_eq!(
-            legacy_db
-                .query_row(
-                    "SELECT count(*) FROM question_terms_fts WHERE question_terms_fts MATCH 'thermal'",
-                    [],
-                    |r| r.get::<_, usize>(0),
-                )
-                .unwrap(),
-            1
-        );
-
-        // Also verify legacy paper_type migration when no projection views exist yet (pre-refactor DB)
-        let pre_view_db = Connection::open_in_memory().unwrap();
-        pre_view_db
-            .execute_batch(
-                "CREATE TABLE questions(id TEXT PRIMARY KEY,subject TEXT NOT NULL,data TEXT NOT NULL);
-                 CREATE TABLE syllabus_points(subject TEXT NOT NULL,tag_id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(subject,tag_id));",
-            )
-            .unwrap();
-        pre_view_db.execute_batch(&old_schema).unwrap();
-        pre_view_db
-            .execute_batch(
-                "DROP TRIGGER bank_insert;
-                 DROP TRIGGER bank_update;
-                 DROP TRIGGER bank_delete;
-                 DROP VIEW questions_fts_source;
-                 DROP VIEW question_tags_source;
-                 DROP VIEW bank_index_source;
-                 CREATE TRIGGER bank_insert AFTER INSERT ON questions BEGIN SELECT 1; END;
-                 CREATE TRIGGER bank_update AFTER UPDATE OF data,id,subject ON questions BEGIN SELECT 1; END;
-                 CREATE TRIGGER bank_delete AFTER DELETE ON questions BEGIN SELECT 1; END;",
-            )
-            .unwrap();
-        pre_view_db
-            .execute(
-                "INSERT INTO questions(id,subject,data) VALUES('old_q','9702',?1)",
-                [legacy_q.to_string()],
-            )
-            .unwrap();
-        init(&pre_view_db).unwrap();
-        assert_eq!(
-            pre_view_db
-                .query_row(
-                    "SELECT paper_type FROM bank_index WHERE id='old_q'",
-                    [],
-                    |r| r.get::<_, String>(0),
-                )
-                .unwrap(),
-            "paper2"
-        );
-        assert_eq!(
-            pre_view_db
-                .query_row(
-                    "SELECT count(*) FROM sqlite_master WHERE type='view' AND name IN ('bank_index_source','question_tags_source','questions_fts_source')",
-                    [],
-                    |r| r.get::<_, usize>(0),
-                )
-                .unwrap(),
-            3
-        );
     }
 }

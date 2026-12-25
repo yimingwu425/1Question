@@ -29,8 +29,20 @@ export const subjectName = (s: string) => list.find((p) => p.id === s)?.nameCn |
 export const packFor = (s: string) => list.find((p) => p.id === s);
 export async function refreshPacks() {
   const r = await fetch('/api/subjects');
-  if (!r.ok) return;
-  const v = await r.json();
+  if (!r.ok) {
+    let msg = `学科目录请求失败 (${r.status})`;
+    try {
+      const body = (await r.json()) as { error?: unknown };
+      if (typeof body?.error === 'string' && body.error) msg = body.error;
+    } catch {
+      // keep HTTP status fallback
+    }
+    throw new Error(msg);
+  }
+  const v = (await r.json()) as { subjects?: Pack[] };
+  if (!v || typeof v !== 'object' || ('subjects' in v && !Array.isArray(v.subjects))) {
+    throw new Error('学科目录返回格式异常');
+  }
   if (
     Array.isArray(v.subjects) &&
     v.subjects.length &&

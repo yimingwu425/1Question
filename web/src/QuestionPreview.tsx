@@ -109,10 +109,12 @@ export function ExactRegion({
   onOpen?: () => void;
 }) {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [retry, setRetry] = useState(0);
   const [x0, y0, x1, y1] = region.bbox;
   const sideways = region.page_rotation === 90 || region.page_rotation === 270;
   const [width, height] = sideways ? [y1 - y0, x1 - x0] : [x1 - x0, y1 - y0];
   const label = role === 'qp' ? '原题' : '评分标准';
+  const baseSrc = `/api/questions/${encodeURIComponent(id)}/regions/${role}/${index}`;
   return (
     <>
       <div className="bank-source-caption">
@@ -121,7 +123,7 @@ export function ExactRegion({
           {label}截图 · 第 {region.page} 页{regions > 1 && ` · 共 ${regions} 个区域`}
         </span>
         {onOpen && (
-          <button className="text-button" onClick={onOpen}>
+          <button type="button" className="text-button" onClick={onOpen}>
             {role === 'qp' ? '展开原卷' : '展开评分标准'}
             <ArrowUpRight size={13} />
           </button>
@@ -131,7 +133,7 @@ export function ExactRegion({
         <div className="bank-source-exact" style={{ aspectRatio: `${width} / ${height}` }}>
           {state !== 'failed' && (
             <img
-              src={`/api/questions/${encodeURIComponent(id)}/regions/${role}/${index}`}
+              src={retry > 0 ? `${baseSrc}?retry=${retry}` : baseSrc}
               alt={`${label}第 ${region.page} 页指定区域`}
               loading="lazy"
               decoding="async"
@@ -140,11 +142,32 @@ export function ExactRegion({
             />
           )}
           {state !== 'ready' && (
-            <div
-              className="bank-source-placeholder"
-              role={state === 'failed' ? 'status' : undefined}
-            >
-              {state === 'failed' ? '原卷图片暂时无法显示' : '正在载入…'}
+            <div className="bank-source-placeholder">
+              {state === 'failed' ? (
+                <>
+                  <span role="status">原卷图片暂时无法显示</span>
+                  <div className="bank-source-retry-actions">
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        setRetry((n) => n + 1);
+                        setState('loading');
+                      }}
+                    >
+                      重新加载
+                    </button>
+                    {onOpen && (
+                      <button type="button" className="text-button" onClick={onOpen}>
+                        打开完整原卷
+                        <ArrowUpRight size={13} />
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                '正在载入…'
+              )}
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight, FolderOpen, PackagePlus, Trash2 } from 'lucide-react';
-import { request } from './api';
+import { formatError, request } from './api';
+import { ConfirmDialog } from './ConfirmDialog';
 import { usePacks } from './subjectPacks';
 import { ThemeControl } from './ThemeControl';
 
@@ -12,6 +13,16 @@ type Manifest = {
   source_mode: 'embedded' | 'external_ref';
   question_count: number;
   installed_questions?: number;
+};
+type ScanBatch = {
+  id: string;
+  folder_name: string;
+  subjects: string[];
+  paper_count: number;
+  question_count: number;
+  total_bytes: number;
+  years?: number[];
+  scanned_at: string;
 };
 type Preview = {
   manifest: Manifest;
@@ -29,6 +40,22 @@ const MiB = 1024 * 1024;
 const packLimit = 96 * MiB;
 const pdfLimit = 25 * MiB;
 const uploadLimit = 240 * MiB;
+
+function formatMiB(bytes: number) {
+  return `${(bytes / MiB).toFixed(bytes >= 10 * MiB ? 1 : 2)} MiB`;
+}
+
+function selectionFolderName(selection: File[] | FileSystemEntry): string {
+  if (!Array.isArray(selection)) return selection.name || '';
+  for (const item of selection) {
+    const rel = item.webkitRelativePath;
+    if (rel && rel.includes('/')) {
+      const root = rel.split('/')[0]?.trim();
+      if (root) return root;
+    }
+  }
+  return '';
+}
 
 function form(pack: File | null, originals: File[]) {
   const bytes = (pack?.size ?? 0) + originals.reduce((sum, pdf) => sum + pdf.size, 0);
@@ -85,28 +112,34 @@ async function directoryFiles(root: FileSystemEntry): Promise<File[]> {
   return files;
 }
 
-export function PacksView({ onChange }: { onChange: () => void }) {
+export function PacksView({ onChange }: { onChange: (added?: number) => void }) {
   const packs = usePacks();
   const [installed, setInstalled] = useState<Manifest[]>([]);
+  const [scans, setScans] = useState<ScanBatch[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [originals, setOriginals] = useState<File[]>([]);
   const [plan, setPlan] = useState<Preview | null>(null);
   const [status, setStatus] = useState('');
+  const [statusActions, setStatusActions] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [pendingUninstall, setPendingUninstall] = useState<Manifest | null>(null);
   const busyLock = useRef(false);
+  const dragDepth = useRef(0);
   const scanLimitHint = useId();
   const externalLimitHint = useId();
   const picker = useRef<HTMLInputElement>(null);
   const externalPicker = useRef<HTMLInputElement>(null);
   const folderPicker = useRef<HTMLInputElement>(null);
   async function reload() {
-    const result = await request<{ packs: Manifest[] }>('/api/qpacks');
+    const result = await request<{ packs?: Manifest[]; scans?: ScanBatch[] }>('/api/qpacks');
     setInstalled(result.packs || []);
+    setScans(result.scans || []);
   }
   useEffect(() => {
-    void reload().catch((error) => setError(error.message));
+    void reload().catch((err) => setError(formatError(err)));
   }, []);
   async function action(task: () => Promise<void>) {
     if (busyLock.current) return;
@@ -114,11 +147,12 @@ export function PacksView({ onChange }: { onChange: () => void }) {
     setBusy(true);
     setError('');
     setStatus('');
+    setStatusActions(false);
     setWarnings([]);
     try {
       await task();
-    } catch (error) {
-      setError((error as Error).message);
+    } catch (err) {
+      setError(formatError(err));
     } finally {
       setBusy(false);
       busyLock.current = false;
@@ -172,26 +206,29 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       setFile(null);
       setOriginals([]);
       setStatus(`成功入库 ${r.new_questions} 道新题（覆盖 ${r.updated_questions} 道旧题）。`);
-      onChange();
+      setStatusActions(true);
+      onChange(Math.max(1, r.new_questions + r.updated_questions));
       await reload();
     });
   }
   function partition(files: File[], matches: (name: string) => boolean) {
     const accepted: File[] = [],
       skipped: string[] = [];
-    for (const file of files) {
-      const reason = !matches(file.name)
+    for (const candidate of files) {
+      const reason = !matches(candidate.name)
         ? '文件名不匹配'
-        : file.size > pdfLimit
+        : candidate.size > pdfLimit
           ? '超过 25 MiB'
           : '';
-      if (reason) skipped.push(`已跳过 ${file.webkitRelativePath || file.name}（${reason}）`);
-      else accepted.push(file);
+      if (reason)
+        skipped.push(`已跳过 ${candidate.webkitRelativePath || candidate.name}（${reason}）`);
+      else accepted.push(candidate);
     }
     return { accepted, skipped };
   }
   function scanFolder(selection: File[] | FileSystemEntry) {
     void action(async () => {
+      const folderName = selectionFolderName(selection);
       const patterns = packs.map((pack) => packPattern(pack.filenameRegex));
       if (!patterns.length) patterns.push(sourcePattern);
       const { accepted: files, skipped } = partition(
@@ -206,13 +243,20 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       const r = await request<{
         new_questions: number;
         indexed_papers: number;
-        warnings: string[];
-      }>('/api/folder-scan', { method: 'POST', body: form(null, files) });
+        warnings?: string[];
+        batch?: ScanBatch;
+      }>('/api/folder-scan', {
+        method: 'POST',
+        body: form(null, files),
+        ...(folderName ? { headers: { 'X-Folder-Name': encodeURIComponent(folderName) } } : {}),
+      });
       setStatus(
         `扫描 ${r.indexed_papers} 套原卷，新增 ${r.new_questions} 道题。未标考纲，可按年份和卷别组卷。`,
       );
+      setStatusActions(true);
       if (r.warnings?.length) setWarnings([...skipped, ...r.warnings]);
-      onChange();
+      onChange(r.indexed_papers > 0 ? Math.max(1, r.new_questions) : undefined);
+      await reload();
     });
   }
   useEffect(() => {
@@ -231,18 +275,33 @@ export function PacksView({ onChange }: { onChange: () => void }) {
         history.replaceState(null, '', url);
         select(new File([blob], 'opened.1qpack'));
       })
-      .catch((error) => {
-        if (!abort.signal.aborted) setError(error.message);
+      .catch((err) => {
+        if (!abort.signal.aborted) setError(formatError(err));
       });
     return () => abort.abort();
   }, []);
   const directory = { webkitdirectory: '', directory: '' };
   return (
     <section
-      className="library-view qpack-drop"
-      onDragOver={(e) => e.preventDefault()}
+      className={'library-view qpack-drop' + (dragging ? ' is-dragging' : '')}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        dragDepth.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!dragging) setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragging(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
+        dragDepth.current = 0;
+        setDragging(false);
         if (busyLock.current) return;
         const items = Array.from(e.dataTransfer.items || []).filter((item) => item.kind === 'file');
         if (items.length === 1) {
@@ -263,10 +322,16 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           <h1>数据包管理</h1>
         </div>
         <div className="packs-actions">
-          <button className="primary" disabled={busy} onClick={() => picker.current?.click()}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => picker.current?.click()}
+          >
             <PackagePlus size={16} /> 导入 .1qpack
           </button>
           <button
+            type="button"
             className="secondary"
             disabled={busy}
             aria-describedby={scanLimitHint}
@@ -317,7 +382,23 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           {error}
         </p>
       )}
-      {status && <p role="status">{status}</p>}
+      {status && (
+        <div className="packs-status-row" role="status">
+          <span>{status}</span>
+          {statusActions && (
+            <div className="compose-tabs">
+              <a className="text-button" href="#/bank">
+                <ArrowUpRight size={14} />
+                在题库中查看
+              </a>
+              <a className="text-button" href="#/compose">
+                <ArrowUpRight size={14} />
+                去智能组卷
+              </a>
+            </div>
+          )}
+        </div>
+      )}
       {!!warnings.length && (
         <div className="qpack-preview warning" role="status" aria-label="扫描与选件提示">
           <strong>处理提示</strong>
@@ -339,6 +420,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
             <>
               <p>待匹配原件：{plan.missing_sources.join('、')}</p>
               <button
+                type="button"
                 disabled={busy}
                 className="secondary"
                 aria-describedby={externalLimitHint}
@@ -354,7 +436,12 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           {!!plan.conflicts.length && (
             <p>与已有数据包冲突：{plan.conflicts.map((c) => c.id).join('、')}</p>
           )}
-          <button className="primary" disabled={busy || !plan.can_import} onClick={importPack}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy || !plan.can_import}
+            onClick={importPack}
+          >
             确认导入
           </button>
         </section>
@@ -363,6 +450,37 @@ export function PacksView({ onChange }: { onChange: () => void }) {
         <h2>外观</h2>
         <ThemeControl storageKey="1question.theme" />
       </div>
+      {!!scans.length && (
+        <div className="packs-group">
+          <h2>已扫描本地原卷</h2>
+          <ul>
+            {scans.map((batch) => (
+              <li key={batch.id}>
+                <div className="pack-item-main">
+                  <span className="pack-code">{batch.subjects.join(' / ') || '原卷'}</span>
+                  <div>
+                    <strong>{batch.folder_name}</strong>
+                    <span className="pack-meta">
+                      {batch.paper_count} 套 QP/MS · {batch.question_count} 题 ·{' '}
+                      {formatMiB(batch.total_bytes)}
+                    </span>
+                  </div>
+                </div>
+                <div className="compose-tabs">
+                  <a className="text-button" href="#/bank">
+                    <ArrowUpRight size={14} />
+                    在题库中查看
+                  </a>
+                  <a className="text-button" href="#/compose">
+                    <ArrowUpRight size={14} />
+                    去智能组卷
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="packs-group">
         <h2>已安装学科</h2>
         <ul>
@@ -398,20 +516,10 @@ export function PacksView({ onChange }: { onChange: () => void }) {
                     在题库中查看
                   </a>
                   <button
+                    type="button"
                     className="text-button destructive"
                     disabled={busy}
-                    onClick={() => {
-                      if (!window.confirm(`确认卸载数据包「${p.pack_id}」？`)) return;
-                      void action(async () => {
-                        await request('/api/qpacks/' + encodeURIComponent(p.pack_id), {
-                          method: 'DELETE',
-                        });
-                        setPlan(null);
-                        setStatus(`已卸载数据包：${p.pack_id}`);
-                        onChange();
-                        await reload();
-                      });
-                    }}
+                    onClick={() => setPendingUninstall(p)}
                   >
                     <Trash2 size={14} />
                     卸载数据包
@@ -424,6 +532,29 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           <p className="quiet">还没有导入数据包。</p>
         )}
       </div>
+      {pendingUninstall && (
+        <ConfirmDialog
+          title={`确认卸载数据包「${pendingUninstall.pack_id}」？`}
+          description={`将从本地题库移除数据包「${pendingUninstall.pack_id}」中的 ${pendingUninstall.installed_questions ?? pendingUninstall.question_count} 道题目及未被引用的原卷文件。此操作不可撤销。`}
+          confirmLabel="确认卸载"
+          cancelLabel="取消"
+          busy={busy}
+          onCancel={() => setPendingUninstall(null)}
+          onConfirm={() => {
+            const target = pendingUninstall;
+            setPendingUninstall(null);
+            void action(async () => {
+              await request('/api/qpacks/' + encodeURIComponent(target.pack_id), {
+                method: 'DELETE',
+              });
+              setPlan(null);
+              setStatus(`已卸载数据包：${target.pack_id}`);
+              onChange();
+              await reload();
+            });
+          }}
+        />
+      )}
     </section>
   );
 }

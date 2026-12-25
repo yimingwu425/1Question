@@ -63,42 +63,50 @@ fn response(h: &HeaderMap, tag: &str, bytes: Vec<u8>) -> Response {
     )
         .into_response()
 }
-fn cached(
+async fn cached(
     app: &App,
     id: &str,
     page: u32,
     h: &HeaderMap,
     warm: bool,
 ) -> Result<Option<Response>, ApiError> {
-    let db = app.db.lock().unwrap();
     let dest = path(app, id, page);
-    let meta = db
-        .query_row(
-            "SELECT etag,size FROM rendered_pages WHERE file_id=?1 AND page=?2 AND version=?3",
+    let meta = {
+        let db = app.db.lock().unwrap();
+        db.query_row(
+            "SELECT etag,size,touched FROM rendered_pages WHERE file_id=?1 AND page=?2 AND version=?3",
             params![id, page, VERSION],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, u64>(1)?)),
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, u64>(1)?, r.get::<_, i64>(2)?)),
         )
         .optional()
-        .map_err(internal)?;
-    if let Some((tag, size)) =
-        meta.filter(|(_, size)| dest.metadata().is_ok_and(|m| m.len() == *size))
-    {
-        let bytes = if matches(h, &tag) {
-            vec![]
-        } else {
-            fs::read(&dest).map_err(internal)?
-        };
-        let _ = size;
-        if !warm {
-            db.execute(
-                "UPDATE rendered_pages SET touched=?1 WHERE file_id=?2 AND page=?3",
-                params![now_ns(), id, page],
-            )
-            .map_err(internal)?;
-        }
-        return Ok(Some(response(h, &tag, bytes)));
+        .map_err(internal)?
+    };
+    let Some((tag, size, touched)) = meta else {
+        return Ok(None);
+    };
+    let Ok(fs_meta) = tokio::fs::metadata(&dest).await else {
+        return Ok(None);
+    };
+    if fs_meta.len() != size {
+        return Ok(None);
     }
-    Ok(None)
+    let bytes = if matches(h, &tag) {
+        vec![]
+    } else {
+        match tokio::fs::read(&dest).await {
+            Ok(b) => b,
+            Err(_) => return Ok(None),
+        }
+    };
+    let now = now_ns();
+    if !warm && now.saturating_sub(touched) > 60_000_000_000 {
+        let db = app.db.lock().unwrap();
+        let _ = db.execute(
+            "UPDATE rendered_pages SET touched=?1 WHERE file_id=?2 AND page=?3",
+            params![now, id, page],
+        );
+    }
+    Ok(Some(response(h, &tag, bytes)))
 }
 fn trim(app: &App, db: &Connection, limit: u64) -> Result<(), ApiError> {
     let mut total: u64 = db
@@ -139,7 +147,7 @@ async fn fetch_inner(
         return Err(bad("页码必须在 1–500 之间"));
     }
     let pdf = pdf_engine::source(app, id)?;
-    if let Some(r) = cached(app, id, page, h, warm)? {
+    if let Some(r) = cached(app, id, page, h, warm).await? {
         return Ok(r);
     }
     let mut hasher = DefaultHasher::new();
@@ -147,7 +155,7 @@ async fn fetch_inner(
     let _lock = STRIPES[hasher.finish() as usize % STRIPES.len()]
         .lock()
         .await;
-    if let Some(r) = cached(app, id, page, h, warm)? {
+    if let Some(r) = cached(app, id, page, h, warm).await? {
         return Ok(r);
     }
     let _permit = RENDER.acquire().await.map_err(internal)?;
@@ -270,7 +278,7 @@ pub async fn region(
             bbox.value()
         ))
     );
-    if let Some(hit) = cached_region(&app, &key, &h)? {
+    if let Some(hit) = cached_region(&app, &key, &h).await? {
         return Ok(hit);
     }
     let mut hasher = DefaultHasher::new();
@@ -278,7 +286,7 @@ pub async fn region(
     let _lock = STRIPES[hasher.finish() as usize % STRIPES.len()]
         .lock()
         .await;
-    if let Some(hit) = cached_region(&app, &key, &h)? {
+    if let Some(hit) = cached_region(&app, &key, &h).await? {
         return Ok(hit);
     }
     let _permit = RENDER.acquire().await.map_err(internal)?;
@@ -336,32 +344,50 @@ fn region_response(h: &HeaderMap, tag: &str, bytes: Vec<u8>) -> Response {
     response
 }
 
-fn cached_region(app: &App, key: &str, h: &HeaderMap) -> Result<Option<Response>, ApiError> {
-    let db = app.db.lock().unwrap();
+async fn cached_region(app: &App, key: &str, h: &HeaderMap) -> Result<Option<Response>, ApiError> {
     let dest = region_path(app, key);
-    let meta = db
-        .query_row(
-            "SELECT etag,size FROM rendered_regions WHERE key=?1",
+    let meta = {
+        let db = app.db.lock().unwrap();
+        db.query_row(
+            "SELECT etag,size,touched FROM rendered_regions WHERE key=?1",
             [key],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, u64>(1)?)),
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, u64>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
+            },
         )
         .optional()
-        .map_err(internal)?;
-    if let Some((tag, _)) = meta.filter(|(_, size)| dest.metadata().is_ok_and(|m| m.len() == *size))
-    {
-        let bytes = if matches(h, &tag) {
-            Vec::new()
-        } else {
-            fs::read(dest).map_err(internal)?
-        };
-        db.execute(
-            "UPDATE rendered_regions SET touched=?1 WHERE key=?2",
-            params![now_ns(), key],
-        )
-        .map_err(internal)?;
-        return Ok(Some(region_response(h, &tag, bytes)));
+        .map_err(internal)?
+    };
+    let Some((tag, size, touched)) = meta else {
+        return Ok(None);
+    };
+    let Ok(fs_meta) = tokio::fs::metadata(&dest).await else {
+        return Ok(None);
+    };
+    if fs_meta.len() != size {
+        return Ok(None);
     }
-    Ok(None)
+    let bytes = if matches(h, &tag) {
+        Vec::new()
+    } else {
+        match tokio::fs::read(&dest).await {
+            Ok(b) => b,
+            Err(_) => return Ok(None),
+        }
+    };
+    let now = now_ns();
+    if now.saturating_sub(touched) > 60_000_000_000 {
+        let db = app.db.lock().unwrap();
+        let _ = db.execute(
+            "UPDATE rendered_regions SET touched=?1 WHERE key=?2",
+            params![now, key],
+        );
+    }
+    Ok(Some(region_response(h, &tag, bytes)))
 }
 
 fn trim_regions(app: &App, db: &Connection, limit: u64) -> Result<(), ApiError> {

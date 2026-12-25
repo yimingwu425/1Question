@@ -18,10 +18,13 @@ CREATE INDEX bank_subject_year ON bank_index(subject,year DESC,paper_type);
 CREATE INDEX bank_source_ref ON bank_index(subject,source,question_no);
 CREATE INDEX bank_source_top ON bank_index(subject,source,top_no,marks);
 CREATE INDEX bank_component ON bank_index(subject,component,variant);
+CREATE INDEX bank_unclassified ON bank_index(subject,year DESC,source) WHERE status='unclassified';
 CREATE TABLE question_tags(question_id TEXT NOT NULL,tag_id TEXT,syllabus_ref TEXT,tag_role TEXT,weighted_marks REAL,topic TEXT,subtopic TEXT,kp_cn TEXT,kp_en TEXT,keywords TEXT,raw TEXT);
 CREATE INDEX tag_question ON question_tags(question_id,tag_role);
 CREATE INDEX tag_lookup ON question_tags(tag_id,question_id);
 CREATE INDEX tag_syllabus ON question_tags(syllabus_ref,question_id);
+CREATE INDEX tag_topic ON question_tags(topic,tag_role,question_id);
+CREATE INDEX tag_subtopic ON question_tags(subtopic,tag_role,question_id);
 CREATE VIRTUAL TABLE questions_fts USING fts5(question_id UNINDEXED,title,text,topics_text,keyword_text,tokenize='trigram');
 CREATE VIEW bank_index_source AS
 SELECT q.id,
@@ -120,9 +123,9 @@ CREATE TRIGGER bank_update AFTER UPDATE OF data,id,subject ON questions BEGIN
   DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=old.id);
   DELETE FROM question_tags WHERE question_id=old.id;
   DELETE FROM bank_index WHERE id=old.id;
-  DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=new.id);
-  DELETE FROM question_tags WHERE question_id=new.id;
-  DELETE FROM bank_index WHERE id=new.id;
+  DELETE FROM questions_fts WHERE new.id!=old.id AND rowid=(SELECT rowid FROM bank_index WHERE id=new.id);
+  DELETE FROM question_tags WHERE new.id!=old.id AND question_id=new.id;
+  DELETE FROM bank_index WHERE new.id!=old.id AND id=new.id;
   INSERT INTO bank_index(id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season)
   SELECT id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season
   FROM bank_index_source WHERE id=new.id;
