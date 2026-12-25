@@ -23,15 +23,115 @@ CREATE INDEX tag_question ON question_tags(question_id,tag_role);
 CREATE INDEX tag_lookup ON question_tags(tag_id,question_id);
 CREATE INDEX tag_syllabus ON question_tags(syllabus_ref,question_id);
 CREATE VIRTUAL TABLE questions_fts USING fts5(question_id UNINDEXED,title,text,topics_text,keyword_text,tokenize='trigram');
-CREATE TRIGGER bank_insert AFTER INSERT ON questions BEGIN DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=new.id); DELETE FROM question_tags WHERE question_id=new.id; DELETE FROM bank_index WHERE id=new.id;
-INSERT INTO bank_index(id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season) VALUES(new.id,new.subject,new.source,new.legacy,new.year,new.paper_type,new.season,new.component,new.variant,new.source_type,new.question_no,new.marks,new.status,new.confidence,new.needs_review,new.primary_tag_id,substr(new.question_no,1,instr(new.question_no||'(','(')-1),json_extract(new.data,'$.legacy_metadata.question.question_order'),json_extract(new.data,'$.legacy_metadata.question.confidence_score'),json_extract(new.data,'$.syllabus_refs[0]'),json_extract(new.data,'$.legacy_metadata.question.question_id'),json_extract(new.data,'$.legacy_metadata.paper.season'));
-INSERT INTO question_tags SELECT new.id,json_extract(value,'$.tag_id'),json_extract(value,'$.syllabus_ref'),json_extract(value,'$.tag_role'),json_extract(value,'$.weighted_marks_for_tag'),json_extract(value,'$.topic'),json_extract(value,'$.subtopic'),json_extract(value,'$.knowledge_point_cn'),json_extract(value,'$.knowledge_point_en'),json_extract(value,'$.keywords'),value FROM json_each(new.data,'$.legacy_metadata.tags');
-INSERT INTO question_tags(question_id,topic) SELECT new.id,value FROM json_each(new.data,'$.topics') WHERE new.legacy=0 AND type='text';
-INSERT INTO questions_fts(rowid,question_id,title,text,topics_text,keyword_text) SELECT (SELECT rowid FROM bank_index WHERE id=new.id),new.id,json_extract(new.data,'$.title'),json_extract(new.data,'$.text'),json_extract(new.data,'$.topics'),coalesce(json_extract(new.data,'$.source'),'')||char(10)||coalesce(json_extract(new.data,'$.question_no'),'')||char(10)||coalesce(json_extract(new.data,'$.legacy_metadata.paper.qp_file'),'')||char(10)||coalesce(json_extract(new.data,'$.legacy_metadata.paper.ms_file'),'')||char(10)||coalesce(json_extract(new.data,'$.legacy_metadata.question.evidence'),'')||char(10)||coalesce((SELECT group_concat(coalesce(json_extract(value,'$.tag_id'),'')||char(10)||coalesce(json_extract(value,'$.topic'),'')||char(10)||coalesce(json_extract(value,'$.topic_cn'),'')||char(10)||coalesce(json_extract(value,'$.subtopic'),'')||char(10)||coalesce(json_extract(value,'$.subtopic_cn'),'')||char(10)||coalesce(json_extract(value,'$.knowledge_point_cn'),'')||char(10)||coalesce(json_extract(value,'$.knowledge_point_en'),'')||char(10)||coalesce(json_extract(value,'$.keywords'),''),char(10)) FROM json_each(new.data,'$.legacy_metadata.tags')),'')||CASE WHEN new.legacy=0 THEN coalesce(json_extract(new.data,'$.text'),'')||char(10)||coalesce(json_extract(new.data,'$.answer'),'')||char(10)||coalesce(json_extract(new.data,'$.title'),'')||char(10)||coalesce(json_extract(new.data,'$.topics'),'') ELSE '' END||char(10)||char(10); END;
-CREATE TRIGGER bank_update AFTER UPDATE OF data,id,subject ON questions BEGIN DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=old.id); DELETE FROM question_tags WHERE question_id=old.id; DELETE FROM bank_index WHERE id=old.id; DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=new.id); DELETE FROM question_tags WHERE question_id=new.id; DELETE FROM bank_index WHERE id=new.id;
-INSERT INTO bank_index(id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season) VALUES(new.id,new.subject,new.source,new.legacy,new.year,new.paper_type,new.season,new.component,new.variant,new.source_type,new.question_no,new.marks,new.status,new.confidence,new.needs_review,new.primary_tag_id,substr(new.question_no,1,instr(new.question_no||'(','(')-1),json_extract(new.data,'$.legacy_metadata.question.question_order'),json_extract(new.data,'$.legacy_metadata.question.confidence_score'),json_extract(new.data,'$.syllabus_refs[0]'),json_extract(new.data,'$.legacy_metadata.question.question_id'),json_extract(new.data,'$.legacy_metadata.paper.season'));
-INSERT INTO question_tags SELECT new.id,json_extract(value,'$.tag_id'),json_extract(value,'$.syllabus_ref'),json_extract(value,'$.tag_role'),json_extract(value,'$.weighted_marks_for_tag'),json_extract(value,'$.topic'),json_extract(value,'$.subtopic'),json_extract(value,'$.knowledge_point_cn'),json_extract(value,'$.knowledge_point_en'),json_extract(value,'$.keywords'),value FROM json_each(new.data,'$.legacy_metadata.tags');
-INSERT INTO question_tags(question_id,topic) SELECT new.id,value FROM json_each(new.data,'$.topics') WHERE new.legacy=0 AND type='text';
-INSERT INTO questions_fts(rowid,question_id,title,text,topics_text,keyword_text) SELECT (SELECT rowid FROM bank_index WHERE id=new.id),new.id,json_extract(new.data,'$.title'),json_extract(new.data,'$.text'),json_extract(new.data,'$.topics'),coalesce(json_extract(new.data,'$.source'),'')||char(10)||coalesce(json_extract(new.data,'$.question_no'),'')||char(10)||coalesce(json_extract(new.data,'$.legacy_metadata.paper.qp_file'),'')||char(10)||coalesce(json_extract(new.data,'$.legacy_metadata.paper.ms_file'),'')||char(10)||coalesce(json_extract(new.data,'$.legacy_metadata.question.evidence'),'')||char(10)||coalesce((SELECT group_concat(coalesce(json_extract(value,'$.tag_id'),'')||char(10)||coalesce(json_extract(value,'$.topic'),'')||char(10)||coalesce(json_extract(value,'$.topic_cn'),'')||char(10)||coalesce(json_extract(value,'$.subtopic'),'')||char(10)||coalesce(json_extract(value,'$.subtopic_cn'),'')||char(10)||coalesce(json_extract(value,'$.knowledge_point_cn'),'')||char(10)||coalesce(json_extract(value,'$.knowledge_point_en'),'')||char(10)||coalesce(json_extract(value,'$.keywords'),''),char(10)) FROM json_each(new.data,'$.legacy_metadata.tags')),'')||CASE WHEN new.legacy=0 THEN coalesce(json_extract(new.data,'$.text'),'')||char(10)||coalesce(json_extract(new.data,'$.answer'),'')||char(10)||coalesce(json_extract(new.data,'$.title'),'')||char(10)||coalesce(json_extract(new.data,'$.topics'),'') ELSE '' END||char(10)||char(10); END;
+CREATE VIEW bank_index_source AS
+SELECT q.id,
+       q.subject,
+       q.source,
+       q.legacy,
+       q.year,
+       q.paper_type,
+       q.season,
+       q.component,
+       q.variant,
+       q.source_type,
+       q.question_no,
+       q.marks,
+       q.status,
+       q.confidence,
+       q.needs_review,
+       q.primary_tag_id,
+       substr(q.question_no,1,instr(q.question_no||'(','(')-1) AS top_no,
+       json_extract(q.data,'$.legacy_metadata.question.question_order') AS qorder,
+       json_extract(q.data,'$.legacy_metadata.question.confidence_score') AS cscore,
+       json_extract(q.data,'$.syllabus_refs[0]') AS section,
+       json_extract(q.data,'$.legacy_metadata.question.question_id') AS legacy_id,
+       json_extract(q.data,'$.legacy_metadata.paper.season') AS legacy_season
+FROM questions q;
+CREATE VIEW question_tags_source AS
+SELECT q.id AS question_id,
+       json_extract(t.value,'$.tag_id') AS tag_id,
+       json_extract(t.value,'$.syllabus_ref') AS syllabus_ref,
+       json_extract(t.value,'$.tag_role') AS tag_role,
+       json_extract(t.value,'$.weighted_marks_for_tag') AS weighted_marks,
+       json_extract(t.value,'$.topic') AS topic,
+       json_extract(t.value,'$.subtopic') AS subtopic,
+       json_extract(t.value,'$.knowledge_point_cn') AS kp_cn,
+       json_extract(t.value,'$.knowledge_point_en') AS kp_en,
+       json_extract(t.value,'$.keywords') AS keywords,
+       t.value AS raw
+FROM questions q, json_each(q.data,'$.legacy_metadata.tags') t
+UNION ALL
+SELECT q.id AS question_id,
+       NULL AS tag_id,
+       NULL AS syllabus_ref,
+       NULL AS tag_role,
+       NULL AS weighted_marks,
+       t.value AS topic,
+       NULL AS subtopic,
+       NULL AS kp_cn,
+       NULL AS kp_en,
+       NULL AS keywords,
+       NULL AS raw
+FROM questions q, json_each(q.data,'$.topics') t
+WHERE q.legacy=0 AND t.type='text';
+CREATE VIEW questions_fts_source AS
+SELECT b.rowid AS bank_rowid,
+       q.id AS question_id,
+       json_extract(q.data,'$.title') AS title,
+       json_extract(q.data,'$.text') AS text,
+       json_extract(q.data,'$.topics') AS topics_text,
+       coalesce(json_extract(q.data,'$.source'),'')||char(10)||
+       coalesce(json_extract(q.data,'$.question_no'),'')||char(10)||
+       coalesce(json_extract(q.data,'$.legacy_metadata.paper.qp_file'),'')||char(10)||
+       coalesce(json_extract(q.data,'$.legacy_metadata.paper.ms_file'),'')||char(10)||
+       coalesce(json_extract(q.data,'$.legacy_metadata.question.evidence'),'')||char(10)||
+       coalesce((SELECT group_concat(
+           coalesce(json_extract(value,'$.tag_id'),'')||char(10)||
+           coalesce(json_extract(value,'$.topic'),'')||char(10)||
+           coalesce(json_extract(value,'$.topic_cn'),'')||char(10)||
+           coalesce(json_extract(value,'$.subtopic'),'')||char(10)||
+           coalesce(json_extract(value,'$.subtopic_cn'),'')||char(10)||
+           coalesce(json_extract(value,'$.knowledge_point_cn'),'')||char(10)||
+           coalesce(json_extract(value,'$.knowledge_point_en'),'')||char(10)||
+           coalesce(json_extract(value,'$.keywords'),''),char(10))
+         FROM json_each(q.data,'$.legacy_metadata.tags')),'')||
+       CASE WHEN q.legacy=0 THEN
+           coalesce(json_extract(q.data,'$.text'),'')||char(10)||
+           coalesce(json_extract(q.data,'$.answer'),'')||char(10)||
+           coalesce(json_extract(q.data,'$.title'),'')||char(10)||
+           coalesce(json_extract(q.data,'$.topics'),'')
+       ELSE '' END||char(10)||char(10) AS keyword_text
+FROM bank_index b JOIN questions q ON q.id=b.id;
+CREATE TRIGGER bank_insert AFTER INSERT ON questions BEGIN
+  DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=new.id);
+  DELETE FROM question_tags WHERE question_id=new.id;
+  DELETE FROM bank_index WHERE id=new.id;
+  INSERT INTO bank_index(id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season)
+  SELECT id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season
+  FROM bank_index_source WHERE id=new.id;
+  INSERT INTO question_tags(question_id,tag_id,syllabus_ref,tag_role,weighted_marks,topic,subtopic,kp_cn,kp_en,keywords,raw)
+  SELECT question_id,tag_id,syllabus_ref,tag_role,weighted_marks,topic,subtopic,kp_cn,kp_en,keywords,raw
+  FROM question_tags_source WHERE question_id=new.id;
+  INSERT INTO questions_fts(rowid,question_id,title,text,topics_text,keyword_text)
+  SELECT bank_rowid,question_id,title,text,topics_text,keyword_text
+  FROM questions_fts_source WHERE question_id=new.id;
+END;
+CREATE TRIGGER bank_update AFTER UPDATE OF data,id,subject ON questions BEGIN
+  DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=old.id);
+  DELETE FROM question_tags WHERE question_id=old.id;
+  DELETE FROM bank_index WHERE id=old.id;
+  DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=new.id);
+  DELETE FROM question_tags WHERE question_id=new.id;
+  DELETE FROM bank_index WHERE id=new.id;
+  INSERT INTO bank_index(id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season)
+  SELECT id,subject,source,legacy,year,paper_type,season,component,variant,source_type,question_no,marks,status,confidence,needs_review,primary_tag_id,top_no,qorder,cscore,section,legacy_id,legacy_season
+  FROM bank_index_source WHERE id=new.id;
+  INSERT INTO question_tags(question_id,tag_id,syllabus_ref,tag_role,weighted_marks,topic,subtopic,kp_cn,kp_en,keywords,raw)
+  SELECT question_id,tag_id,syllabus_ref,tag_role,weighted_marks,topic,subtopic,kp_cn,kp_en,keywords,raw
+  FROM question_tags_source WHERE question_id=new.id;
+  INSERT INTO questions_fts(rowid,question_id,title,text,topics_text,keyword_text)
+  SELECT bank_rowid,question_id,title,text,topics_text,keyword_text
+  FROM questions_fts_source WHERE question_id=new.id;
+END;
 CREATE TRIGGER bank_delete AFTER DELETE ON questions BEGIN DELETE FROM questions_fts WHERE rowid=(SELECT rowid FROM bank_index WHERE id=old.id); DELETE FROM question_tags WHERE question_id=old.id; DELETE FROM bank_index WHERE id=old.id; END;
 UPDATE questions SET data=data;
