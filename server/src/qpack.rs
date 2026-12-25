@@ -677,6 +677,7 @@ pub(crate) fn init(db: &Connection) -> rusqlite::Result<()> {
         "CREATE TABLE IF NOT EXISTS qpacks(pack_id TEXT PRIMARY KEY, installed_at TEXT NOT NULL, data TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS qpack_questions(question_id TEXT PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE,
              pack_id TEXT NOT NULL REFERENCES qpacks(pack_id) ON DELETE CASCADE);
+         CREATE INDEX IF NOT EXISTS qpack_questions_pack ON qpack_questions(pack_id);
          CREATE TABLE IF NOT EXISTS baskets(subject TEXT PRIMARY KEY, ids TEXT NOT NULL);",
     )
 }
@@ -829,16 +830,6 @@ pub(crate) fn question_for_bank(mut q: Value, pack: &packs::Pack, qp: &str, ms: 
     q
 }
 
-fn count(db: &Connection, q: &Value) -> Result<(bool, Option<String>), ApiError> {
-    let id = text(q, "id");
-    let hit = db.query_row(
-        "SELECT owner.pack_id FROM questions q LEFT JOIN qpack_questions owner ON owner.question_id=q.id WHERE q.id=?1",
-        [id],
-        |r| r.get::<_, Option<String>>(0),
-    ).optional().map_err(internal)?;
-    Ok((hit.is_some(), hit.flatten()))
-}
-
 fn conflict_stats(
     db: &Connection,
     checked: &Checked,
@@ -863,13 +854,34 @@ fn conflict_stats(
             ));
         }
     }
-    let mut replaced = 0;
+    let incoming_ids = serde_json::to_string(
+        &checked
+            .questions
+            .iter()
+            .map(|q| text(q, "id"))
+            .collect::<Vec<_>>(),
+    )
+    .map_err(internal)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT q.id, owner.pack_id
+             FROM json_each(?1) j
+             JOIN questions q ON q.id = j.value
+             LEFT JOIN qpack_questions owner ON owner.question_id = q.id",
+        )
+        .map_err(internal)?;
+    let rows = stmt
+        .query_map([incoming_ids], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })
+        .map_err(internal)?;
+    let mut replaced = 0usize;
     let mut foreign = Vec::new();
-    for q in &checked.questions {
-        let (hit, owner) = count(db, q)?;
-        replaced += usize::from(hit);
+    for row in rows {
+        let (qid, owner) = row.map_err(internal)?;
+        replaced += 1;
         if let Some(owner) = owner.filter(|value| value != id) {
-            foreign.push(json!({"id":q["id"],"pack_id":owner}));
+            foreign.push(json!({"id": qid, "pack_id": owner}));
         }
     }
     Ok((replaced, foreign, installed.is_some()))
@@ -1005,7 +1017,8 @@ pub async fn list(State(app): State<App>) -> Result<Json<Value>, ApiError> {
         manifest["installed_questions"] = json!(row.get::<_, u64>(2).map_err(internal)?);
         installed.push(manifest);
     }
-    Ok(Json(json!({"packs":installed})))
+    let scans = folder_scan::list_from_db(&db)?;
+    Ok(Json(json!({"packs":installed,"scans":scans})))
 }
 
 fn old_sources(db: &Connection, id: &str) -> Result<Vec<String>, ApiError> {

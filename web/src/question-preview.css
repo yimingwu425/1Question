@@ -92,6 +92,12 @@
   min-height: 6rem;
   padding: 0.65rem;
 }
+.bank-source-retry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
 .bank-source-note,
 .bank-verified-stem {
   margin-block-start: 0.4rem;

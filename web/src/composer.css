@@ -1,5 +1,10 @@
-/* Centered optical focal layout when idle (matching 1Paper Batch Download);
- * expands smoothly into 2-column workspace once a paper is generated. */
+/* Centered optical focal layout when idle (Prototype A, matching 1Paper Batch Download);
+ * expands smoothly into open-air 2-column workspace once a paper is generated. */
+.library-tools {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
 .library-tools.idle {
   max-width: 38rem;
   min-height: calc(100dvh - 80px);
@@ -10,56 +15,61 @@
   gap: 24px;
   padding-block: 12px 36px;
 }
+
 .library-tools.idle .page-heading {
   justify-content: center;
   margin-block-end: 4px;
 }
+
 .library-tools.idle .page-heading h1 {
   text-align: center;
   font-size: clamp(32px, 4vw, 40px);
-  letter-spacing: -0.04em;
+  letter-spacing: 0;
 }
+
 .library-tools.idle .compose-layout {
   grid-template-columns: minmax(0, 1fr);
 }
+
 .library-tools.idle .composer-controls > button.primary {
   justify-self: center;
   min-height: 48px;
   padding-inline: 30px;
   margin-block-start: 8px;
-  box-shadow: 0 10px 28px rgb(15 23 42 / 0.18);
 }
+
 .library-tools.idle .compose-history {
   align-self: center;
   text-align: center;
 }
+
 .compose-layout {
   display: grid;
   grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
   align-items: start;
-  gap: 3.25rem;
+  gap: 3rem;
 }
+
 .compose-form,
 .compose-result {
   min-width: 0;
   padding: 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
 }
-.compose-result {
-  padding-inline-start: 0;
-  border: 0;
-}
+
+/* Open-air form controls (R01 — zero white wrapper card around print controls) */
 .composer-controls,
 .compose-print-controls {
   display: grid;
-  gap: 1.15rem;
+  gap: 1.25rem;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+  background: transparent;
 }
+
 .compose-pair,
 .compose-years,
 .compose-print-controls {
@@ -67,138 +77,175 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.9rem;
 }
+
+.compose-print-controls legend {
+  grid-column: 1 / -1;
+  padding: 0;
+  margin-block-end: 0.15rem;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--1m-text);
+}
+
 .compose-layout label:not(.syllabus-check, :has(input[type='checkbox'])) {
   display: grid;
-  gap: 0.22rem;
+  gap: 0.35rem;
   min-width: 0;
   color: var(--1m-text-secondary);
-  font-size: 0.84rem;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
+
+.compose-layout label:not(.syllabus-check, :has(input[type='checkbox'])) :where(input, select) {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 .compose-options {
   display: grid;
-  gap: 0.28rem;
-  margin-block: 0.35rem;
-}
-.composer-controls > details {
-  border: 0;
-  padding-block-start: 0.75rem;
-}
-.composer-controls > details[open] > label {
-  margin-block: 0.4rem;
-}
-.compose-welcome {
-  display: grid;
-  justify-items: center;
-  justify-content: center;
-  align-content: center;
-  min-height: 22rem;
-  padding: 2.5rem;
-  border-radius: 24px;
-  background: rgb(255 255 255 / 0.42);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  gap: 0.55rem;
-  text-align: center;
+  gap: 0.4rem;
+  margin-block: 0.45rem;
+  font-size: 13px;
   color: var(--1m-text-secondary);
 }
-:root[data-theme='dark'] .compose-welcome {
-  background: rgb(255 255 255 / 0.04);
+
+.compose-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
 }
-.compose-welcome > svg {
-  color: var(--1m-accent);
+
+.composer-controls > details {
+  border: 0;
+  padding-block-start: 0.35rem;
+  font-size: 13px;
+  color: var(--1m-text-secondary);
 }
+
+.composer-controls > details[open] > label {
+  margin-block: 0.5rem;
+}
+
 .compose-result {
   display: grid;
-  gap: 0.85rem;
+  gap: 1.15rem;
 }
+
 .compose-result-top {
   display: grid;
-  gap: 0.18rem;
+  gap: 0.25rem;
   overflow-wrap: anywhere;
 }
+
 .compose-result-top p {
   color: var(--1m-text-secondary);
   font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
 }
+
 .compose-result-top p svg {
   vertical-align: middle;
 }
+
 .compose-basket-notice {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.5rem;
   justify-items: start;
 }
-.compose-print-controls {
-  border: 1px solid var(--1m-line);
-  border-radius: var(--1m-radius-control);
-  background: var(--1m-inset);
-  padding: 0.62rem;
-}
-.compose-print-controls legend {
-  padding-inline: 0.25rem;
-  font-weight: 650;
-  font-size: 0.88rem;
-}
+
 .compose-tabs,
 .compose-export-actions,
 .composition-edit {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.38rem;
+  gap: 0.45rem;
 }
+
+.compose-export-actions {
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.compose-export-format {
+  flex: 1 1 13rem;
+  max-width: 19rem;
+}
+
+/* Lineless open-air allocation table (R02) */
 .compose-allocation {
   max-width: 100%;
-  overflow: auto;
+  overflow-x: auto;
   color: var(--1m-text-secondary);
+  font-size: 13px;
 }
+
 .compose-allocation table {
   width: 100%;
-  border-collapse: collapse;
-  margin-block-start: 0.45rem;
-  font-size: 0.82rem;
+  border-collapse: separate;
+  border-spacing: 0 2px;
+  margin-block-start: 0.5rem;
+  font-size: 13px;
 }
+
 .compose-allocation :is(th, td) {
-  padding: 0.4rem;
-  border-block-end: 1px solid var(--1m-line);
+  padding: 0.45rem 0.5rem;
+  border: 0;
   text-align: start;
+  font-variant-numeric: tabular-nums;
 }
+
+.compose-allocation th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--1m-text-secondary);
+}
+
 .compose-undo {
   justify-self: start;
 }
+
 .compose-index {
   display: grid;
   place-items: center;
   min-width: 2rem;
   min-height: 2rem;
-  border-radius: var(--1m-radius-control);
+  border-radius: 6px;
   background: var(--1m-accent-subtle);
   color: var(--1m-on-accent-subtle);
-  font: 700 0.78rem/1 var(--pd-font-display);
+  font: 600 12px/1 var(--pd-font-display);
+  font-variant-numeric: tabular-nums;
 }
+
+.compose-history {
+  margin-block: 0.5rem 0;
+  font-size: 13px;
+  color: var(--1m-text-secondary);
+}
+
+.compose-history > summary {
+  font-weight: 500;
+}
+
+.compose-history .compose-question-list {
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  max-height: 45dvh;
+  overflow: auto;
+  margin-block-start: 0.65rem;
+}
+
 @media (max-width: 960px) {
   .compose-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
   }
 }
+
 @media (max-width: 470px) {
   .compose-print-controls {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.compose-history {
-  margin-block: 0.25rem 0;
-  font-size: 0.84rem;
-  color: var(--1m-text-secondary);
-}
-.compose-history > summary {
-  font-weight: 550;
-}
-.compose-history .compose-question-list {
-  overflow-wrap: anywhere;
-  overscroll-behavior: contain;
-  max-height: 45dvh;
-  overflow: auto;
 }

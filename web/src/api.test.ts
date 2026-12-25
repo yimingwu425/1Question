@@ -1,5 +1,19 @@
-import { describe, it, expect } from 'vitest';
-import { subjectLabel, questionSummary, Question } from './api';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+  ApiRequestError,
+  exportActionLabel,
+  exportFilename,
+  formatError,
+  request,
+  subjectLabel,
+  questionSummary,
+  Question,
+} from './api';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('truthful learning states', () => {
   it('renders syllabus subject', () => {
     expect(subjectLabel('9708')).toBe('经济');
@@ -24,4 +38,40 @@ it('never presents page 14 question 30 as the text of question 31 or 32', () => 
     expect(summary).not.toContain('oil droplets');
     expect(summary).not.toContain('UCLES');
   }
+});
+
+it('parses structured ApiRequestError fields and maps export format labels', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: 'PDF 引擎超时',
+            code: 'PDF_ENGINE_TIMEOUT',
+            retryable: true,
+            hint: '请稍后重试',
+            request_id: 'a1b2c3d4',
+          }),
+          { status: 408 },
+        ),
+    ),
+  );
+  let caught: unknown;
+  try {
+    await request('/api/files/1/pages/1');
+  } catch (e) {
+    caught = e;
+  }
+  expect(caught).toBeInstanceOf(ApiRequestError);
+  const apiErr = caught as ApiRequestError;
+  expect(apiErr.code).toBe('PDF_ENGINE_TIMEOUT');
+  expect(apiErr.retryable).toBe(true);
+  expect(apiErr.requestId).toBe('a1b2c3d4');
+  expect(formatError(apiErr)).toBe('PDF 引擎超时（请稍后重试）');
+
+  expect(exportFilename('zip')).toBe('1Question-paper.zip');
+  expect(exportFilename('combined_pdf')).toBe('1Question-combined.pdf');
+  expect(exportActionLabel('zip')).toBe('导出试卷、评分卷和考纲报告');
+  expect(exportActionLabel('student_pdf')).toBe('导出学生试卷 PDF');
 });

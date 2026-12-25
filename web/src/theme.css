@@ -1,113 +1,302 @@
 @import './product-design.tokens.css';
 
-/* 1Product · Cold Light Daylight (default) & Obsidian Glass (dark).
- * Unified 1:1 with 1Paper; PDF document surfaces stay pure white paper. */
+/* 1Product · Cold Light Daylight (default) & Obsidian Dark.
+ * Unified 1:1 with 1Paper & DESIGN_LANGUAGE.md v3.2; PDF document surfaces stay pure white paper. */
 :root {
   color-scheme: light;
+
+  /* Z-Index Global Layer Map (never write 9999) */
+  --z-backdrop: -1;
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-chrome: 40;
+  --z-dropdown: 100;
+  --z-drawer: 200;
+  --z-modal: 300;
+  --z-toast: 400;
+  --z-tooltip: 500;
+
+  /* Surfaces & Cool Sky Single-Source Backdrop */
   --1m-workspace: #f4f7fc;
+  --sky-backdrop:
+    radial-gradient(ellipse 85% 65% at 6% -8%, rgb(32 92 240 / 0.12), transparent 62%),
+    linear-gradient(160deg, #f7f9fe 0%, #f3f6fc 58%, #f4f6fa 100%);
   --1m-navigation-surface: rgb(238 244 252 / 0.68);
   --1m-nav-selected: rgb(255 255 255 / 0.94);
-  --1m-nav-selected-shadow: 0 3px 14px rgb(37 99 235 / 0.06);
+  --1m-nav-selected-shadow: 0 3px 14px rgb(32 92 240 / 0.06);
   --1m-surface: rgb(255 255 255 / 0.78);
   --1m-surface-strong: rgb(255 255 255 / 0.94);
-  --1m-surface-subtle: rgb(30 64 175 / 0.045);
+  --1m-surface-subtle: rgb(30 64 175 / 0.048);
+  --surface-glass-input: rgb(255 255 255 / 0.88);
+  --surface-glass-btn: rgb(255 255 255 / 0.78);
+  --surface-glass-lens: rgb(255 255 255 / 0.72);
+  --surface-hover-row: rgb(255 255 255 / 0.56);
+  --surface-hover-ghost: rgb(255 255 255 / 0.84);
   --1m-inset: #ffffff;
-  --1m-text: #0f172a;
-  --1m-text-secondary: #5b687c;
+
+  /* Specular Edges & Control Borders (NEVER structural dividers) */
+  --edge-specular: rgb(255 255 255 / 0.92);
+  --edge-glass: rgb(255 255 255 / 0.85);
+  --control-border: rgb(15 23 42 / 0.24);
+  --spotlight-border: rgb(255 255 255 / 0.92);
   --1m-line: rgb(30 64 175 / 0.075);
-  --1m-line-strong: rgb(30 64 175 / 0.13);
-  --1m-accent: #2563eb;
-  --1m-accent-solid: #2563eb;
-  --1m-accent-border: rgb(37 99 235 / 0.34);
+  --1m-line-strong: rgb(30 64 175 / 0.16);
+
+  /* Typography Ink (All readable tiers >= 4.5:1 WCAG AA) */
+  --1m-text: #0f172a;
+  --1m-text-secondary: #525f73;
+  --1m-text-quiet: #5e6c80;
+  --disabled-fg: rgb(91 104 124 / 0.56);
+
+  /* Brand Accent & Mist-Blue Selection */
+  --1m-accent: #205cf0;
+  --1m-accent-solid: #205cf0;
+  --1m-accent-border: rgb(32 92 240 / 0.3);
   --1m-on-accent: #ffffff;
+  --1m-accent-subtle: rgb(32 92 240 / 0.12);
+  --1m-accent-subtle-hover: rgb(32 92 240 / 0.18);
+  --1m-on-accent-subtle: #173a9e;
+  --control-active: #1d4fd0;
+  --1m-focus: #205cf0;
+  --focus-ring: rgb(32 92 240 / 0.16);
+
+  /* Primary CTA (Unique focal anchor per screen) */
   --1m-primary-bg: #0f172a;
   --1m-primary-fg: #ffffff;
   --1m-primary-hover: #1e293b;
-  --1m-accent-subtle: rgb(37 99 235 / 0.095);
-  --1m-on-accent-subtle: #1d4ed8;
-  --1m-glint: #8a8172;
-  --1m-focus: #4d6bfe;
-  --1m-error: #b42318;
-  --1m-error-bg: #fff2f0;
-  --1m-warning: #8a4b08;
-  --1m-warning-bg: #fff7e8;
-  --1m-positive: #146c43;
-  --1m-positive-bg: #ecfaf2;
+
+  /* Monochromatic Status, Restrained Warnings & True Runtime Errors */
+  --1m-glint: #5e6c80;
+  --1m-error: #9f2d27;
+  --1m-error-bg: rgb(180 35 24 / 0.08);
+  --1m-error-border: rgb(180 35 24 / 0.28);
+  --1m-warning: #5c4b4e;
+  --1m-warning-bg: rgb(15 23 42 / 0.065);
+  --1m-positive: #525f73;
+  --1m-positive-bg: rgb(30 64 175 / 0.065);
+  --destructive-hover-fg: #6b4548;
+
+  /* Native Option Popups & Document Paper */
+  --option-bg: #ffffff;
+  --option-fg: #0f172a;
   --1m-document: var(--pd-white);
+
+  /* Radii & Shadows */
   --1m-radius-control: 12px;
-  --1m-radius-panel: 20px;
-  --1m-backdrop: rgb(15 23 42 / 0.44);
+  --1m-radius-panel: 22px;
+  --shadow-input: 0 6px 22px rgb(32 92 240 / 0.06), 0 1px 4px rgb(15 23 42 / 0.04);
+  --shadow-btn: 0 4px 14px rgb(32 92 240 / 0.06);
+  --shadow-lens-drop: 0 14px 36px rgb(32 92 240 / 0.11);
+  --shadow-modal: 0 24px 64px rgb(15 23 42 / 0.16);
+  --1m-backdrop: rgb(15 23 42 / 0.42);
   --1m-card-shadow: 0 4px 20px rgb(15 23 42 / 0.038), inset 0 1px 0 rgb(255 255 255 / 0.95);
+  --input-focus-bg: #ffffff;
+
+  /* 1Product Origami Signature (§4.5) */
+  --fold-face: #ffffff;
+  --fold-light: #85c6f8;
+  --fold-mid: #4599f5;
+  --fold-deep: #205cf0;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
   --1m-workspace: #08090c;
-  --1m-navigation-surface: rgb(8 10 15 / 0.58);
+  --sky-backdrop:
+    radial-gradient(ellipse 85% 65% at 6% -8%, rgb(70 120 235 / 0.3), transparent 64%),
+    linear-gradient(160deg, #070a10 0%, #0a101c 55%, #070a10 100%);
+  --1m-navigation-surface: rgb(8 10 15 / 0.62);
   --1m-nav-selected: rgb(255 255 255 / 0.11);
   --1m-nav-selected-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
-  --1m-surface: rgb(255 255 255 / 0.048);
-  --1m-surface-strong: rgb(14 19 30 / 0.92);
-  --1m-surface-subtle: rgb(255 255 255 / 0.06);
-  --1m-inset: rgb(6 8 13 / 0.56);
-  --1m-text: #f5f7fb;
-  --1m-text-secondary: rgb(226 234 248 / 0.64);
+  --1m-surface: rgb(255 255 255 / 0.05);
+  --1m-surface-strong: rgb(14 19 30 / 0.94);
+  --1m-surface-subtle: rgb(255 255 255 / 0.065);
+  --surface-glass-input: rgb(255 255 255 / 0.075);
+  --surface-glass-btn: rgb(255 255 255 / 0.085);
+  --surface-glass-lens: rgb(255 255 255 / 0.085);
+  --surface-hover-row: rgb(255 255 255 / 0.055);
+  --surface-hover-ghost: rgb(255 255 255 / 0.11);
+  --1m-inset: rgb(10 14 22 / 0.72);
+
+  --edge-specular: rgb(255 255 255 / 0.15);
+  --edge-glass: rgb(255 255 255 / 0.13);
+  --control-border: rgb(226 234 248 / 0.28);
+  --spotlight-border: rgb(255 255 255 / 0.14);
   --1m-line: rgb(255 255 255 / 0.1);
-  --1m-line-strong: rgb(255 255 255 / 0.2);
-  --1m-accent: #7a96ff;
-  --1m-accent-solid: #4d6bfe;
-  --1m-accent-border: rgb(118 144 255 / 0.55);
+  --1m-line-strong: rgb(255 255 255 / 0.22);
+
+  --1m-text: #f5f7fb;
+  --1m-text-secondary: rgb(226 234 248 / 0.7);
+  --1m-text-quiet: rgb(226 234 248 / 0.6);
+  --disabled-fg: rgb(226 234 248 / 0.38);
+
+  --1m-accent: #86a8ff;
+  --1m-accent-solid: #5d8bff;
+  --1m-accent-border: rgb(134 168 255 / 0.45);
   --1m-on-accent: #08090c;
+  --1m-accent-subtle: rgb(96 132 255 / 0.22);
+  --1m-accent-subtle-hover: rgb(96 132 255 / 0.3);
+  --1m-on-accent-subtle: #e8eeff;
+  --control-active: #4d76e0;
+  --1m-focus: #93b4ff;
+  --focus-ring: rgb(96 140 255 / 0.3);
+
   --1m-primary-bg: #ffffff;
   --1m-primary-fg: #08090c;
   --1m-primary-hover: #e7eeff;
-  --1m-accent-subtle: rgb(77 107 254 / 0.2);
-  --1m-on-accent-subtle: #e8eeff;
-  --1m-glint: #cec8bb;
-  --1m-focus: #4d6bfe;
+
+  --1m-glint: rgb(226 234 248 / 0.6);
   --1m-error: #ffb4ab;
   --1m-error-bg: rgb(180 35 24 / 0.24);
-  --1m-warning: #ffd29d;
-  --1m-warning-bg: rgb(131 68 18 / 0.28);
-  --1m-positive: #8ce2b6;
-  --1m-positive-bg: rgb(22 115 75 / 0.24);
+  --1m-error-border: rgb(255 180 171 / 0.38);
+  --1m-warning: #d6b6b8;
+  --1m-warning-bg: rgb(255 255 255 / 0.085);
+  --1m-positive: rgb(226 234 248 / 0.72);
+  --1m-positive-bg: rgb(255 255 255 / 0.085);
+  --destructive-hover-fg: #e4b5b8;
+
+  --option-bg: #101725;
+  --option-fg: #f5f7fb;
+
+  --shadow-input: 0 8px 24px rgb(0 0 0 / 0.28);
+  --shadow-btn: none;
+  --shadow-lens-drop: none;
+  --shadow-modal: 0 28px 72px rgb(0 0 0 / 0.56);
   --1m-backdrop: rgb(4 6 10 / 0.76);
   --1m-card-shadow: 0 18px 48px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --input-focus-bg: rgb(16 23 37 / 0.92);
+
+  --fold-face: rgb(255 255 255 / 0.9);
+  --fold-deep: #5d8bff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --1m-workspace: #08090c;
-    --1m-navigation-surface: rgb(8 10 15 / 0.58);
+    --sky-backdrop:
+      radial-gradient(ellipse 85% 65% at 6% -8%, rgb(70 120 235 / 0.3), transparent 64%),
+      linear-gradient(160deg, #070a10 0%, #0a101c 55%, #070a10 100%);
+    --1m-navigation-surface: rgb(8 10 15 / 0.62);
     --1m-nav-selected: rgb(255 255 255 / 0.11);
     --1m-nav-selected-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    --1m-surface: rgb(255 255 255 / 0.048);
-    --1m-surface-strong: rgb(14 19 30 / 0.92);
-    --1m-surface-subtle: rgb(255 255 255 / 0.06);
-    --1m-inset: rgb(6 8 13 / 0.56);
-    --1m-text: #f5f7fb;
-    --1m-text-secondary: rgb(226 234 248 / 0.64);
+    --1m-surface: rgb(255 255 255 / 0.05);
+    --1m-surface-strong: rgb(14 19 30 / 0.94);
+    --1m-surface-subtle: rgb(255 255 255 / 0.065);
+    --surface-glass-input: rgb(255 255 255 / 0.075);
+    --surface-glass-btn: rgb(255 255 255 / 0.085);
+    --surface-glass-lens: rgb(255 255 255 / 0.085);
+    --surface-hover-row: rgb(255 255 255 / 0.055);
+    --surface-hover-ghost: rgb(255 255 255 / 0.11);
+    --1m-inset: rgb(10 14 22 / 0.72);
+
+    --edge-specular: rgb(255 255 255 / 0.15);
+    --edge-glass: rgb(255 255 255 / 0.13);
+    --control-border: rgb(226 234 248 / 0.28);
+    --spotlight-border: rgb(255 255 255 / 0.14);
     --1m-line: rgb(255 255 255 / 0.1);
-    --1m-line-strong: rgb(255 255 255 / 0.2);
-    --1m-accent: #7a96ff;
-    --1m-accent-solid: #4d6bfe;
-    --1m-accent-border: rgb(118 144 255 / 0.55);
+    --1m-line-strong: rgb(255 255 255 / 0.22);
+
+    --1m-text: #f5f7fb;
+    --1m-text-secondary: rgb(226 234 248 / 0.7);
+    --1m-text-quiet: rgb(226 234 248 / 0.6);
+    --disabled-fg: rgb(226 234 248 / 0.38);
+
+    --1m-accent: #86a8ff;
+    --1m-accent-solid: #5d8bff;
+    --1m-accent-border: rgb(134 168 255 / 0.45);
     --1m-on-accent: #08090c;
+    --1m-accent-subtle: rgb(96 132 255 / 0.22);
+    --1m-accent-subtle-hover: rgb(96 132 255 / 0.3);
+    --1m-on-accent-subtle: #e8eeff;
+    --control-active: #4d76e0;
+    --1m-focus: #93b4ff;
+    --focus-ring: rgb(96 140 255 / 0.3);
+
     --1m-primary-bg: #ffffff;
     --1m-primary-fg: #08090c;
     --1m-primary-hover: #e7eeff;
-    --1m-accent-subtle: rgb(77 107 254 / 0.2);
-    --1m-on-accent-subtle: #e8eeff;
-    --1m-glint: #cec8bb;
-    --1m-focus: #4d6bfe;
+
+    --1m-glint: rgb(226 234 248 / 0.6);
     --1m-error: #ffb4ab;
     --1m-error-bg: rgb(180 35 24 / 0.24);
-    --1m-warning: #ffd29d;
-    --1m-warning-bg: rgb(131 68 18 / 0.28);
-    --1m-positive: #8ce2b6;
-    --1m-positive-bg: rgb(22 115 75 / 0.24);
+    --1m-error-border: rgb(255 180 171 / 0.38);
+    --1m-warning: #d6b6b8;
+    --1m-warning-bg: rgb(255 255 255 / 0.085);
+    --1m-positive: rgb(226 234 248 / 0.72);
+    --1m-positive-bg: rgb(255 255 255 / 0.085);
+    --destructive-hover-fg: #e4b5b8;
+
+    --option-bg: #101725;
+    --option-fg: #f5f7fb;
+
+    --shadow-input: 0 8px 24px rgb(0 0 0 / 0.28);
+    --shadow-btn: none;
+    --shadow-lens-drop: none;
+    --shadow-modal: 0 28px 72px rgb(0 0 0 / 0.56);
     --1m-backdrop: rgb(4 6 10 / 0.76);
     --1m-card-shadow: 0 18px 48px rgb(0 0 0 / 0.36), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --input-focus-bg: rgb(16 23 37 / 0.92);
+
+    --fold-face: rgb(255 255 255 / 0.9);
+    --fold-deep: #5d8bff;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --1m-navigation-surface: #eef4fc;
+    --1m-surface: #ffffff;
+    --1m-surface-strong: #ffffff;
+    --surface-glass-input: #ffffff;
+    --surface-glass-btn: #ffffff;
+    --surface-glass-lens: #ffffff;
+  }
+  :root[data-theme='dark'] {
+    --1m-navigation-surface: #0c1018;
+    --1m-surface: #121826;
+    --1m-surface-strong: #101725;
+    --surface-glass-input: #141c2c;
+    --surface-glass-btn: #161f30;
+    --surface-glass-lens: #182236;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --1m-navigation-surface: #0c1018;
+      --1m-surface: #121826;
+      --1m-surface-strong: #101725;
+      --surface-glass-input: #141c2c;
+      --surface-glass-btn: #161f30;
+      --surface-glass-lens: #182236;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --1m-navigation-surface: #eef4fc;
+    --1m-surface: #ffffff;
+    --1m-surface-strong: #ffffff;
+    --surface-glass-input: #ffffff;
+    --surface-glass-btn: #ffffff;
+    --surface-glass-lens: #ffffff;
+  }
+  :root[data-theme='dark'] {
+    --1m-navigation-surface: #0c1018;
+    --1m-surface: #121826;
+    --1m-surface-strong: #101725;
+    --surface-glass-input: #141c2c;
+    --surface-glass-btn: #161f30;
+    --surface-glass-lens: #182236;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --1m-navigation-surface: #0c1018;
+      --1m-surface: #121826;
+      --1m-surface-strong: #101725;
+      --surface-glass-input: #141c2c;
+      --surface-glass-btn: #161f30;
+      --surface-glass-lens: #182236;
+    }
   }
 }

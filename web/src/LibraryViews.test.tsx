@@ -5,7 +5,10 @@ import { QuestionDialog } from './QuestionDialog';
 import { CoverageView } from './CoverageView';
 import { ReplacementDrawer } from './ReplacementDrawer';
 import { request, type PdfRegion } from './api';
-vi.mock('./api', () => ({ request: vi.fn() }));
+vi.mock('./api', async () => ({
+  ...(await vi.importActual<typeof import('./api')>('./api')),
+  request: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -68,4 +71,49 @@ test('replacement selects only the candidate whose preview loaded', async () => 
   await screen.findByRole('region', { name: '候选评分标准' });
   fireEvent.click(button);
   expect(choose).toHaveBeenCalledWith('b');
+});
+
+test('coverage inline retry button recovers from a failed request and EmptyLibraryState renders when libraryCount is 0', async () => {
+  const emptyView = render(<CoverageView libraryCount={0} onFind={vi.fn()} />);
+  expect(screen.getByRole('region', { name: '本地题库为空' })).toBeTruthy();
+  emptyView.unmount();
+
+  vi.mocked(request)
+    .mockRejectedValueOnce(new Error('服务暂时不可用'))
+    .mockResolvedValueOnce({
+      sample: { questions: 0, papers: 0, marks: 0 },
+      chapters: [],
+      points: [],
+      unclassifiedQuestions: 0,
+    });
+  render(<CoverageView libraryCount={10} onFind={vi.fn()} />);
+  expect((await screen.findByRole('alert')).textContent).toBe('服务暂时不可用');
+  fireEvent.click(screen.getByRole('button', { name: '重试加载' }));
+  await screen.findByText('真题记录');
+  expect(screen.getByText('当前筛选范围内没有匹配的真题记录')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '重置筛选条件' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('replacement drawer inline retry recovers the failed candidate preview', async () => {
+  vi.mocked(request)
+    .mockRejectedValueOnce(new Error('读取原卷超时'))
+    .mockResolvedValueOnce({ id: 'a', subject: '9702', text: '' });
+  const choose = vi.fn();
+  render(
+    <ReplacementDrawer
+      candidates={[{ id: 'a', paperId: 'p', questionRef: '1', marks: 2 }]}
+      busy={false}
+      onClose={vi.fn()}
+      onChoose={choose}
+    />,
+  );
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('读取原卷超时');
+  fireEvent.click(screen.getByRole('button', { name: '重试加载' }));
+  await screen.findByRole('region', { name: '候选原题' });
+  const confirm = screen.getByRole<HTMLButtonElement>('button', { name: '使用这道替换题' });
+  expect(confirm.disabled).toBe(false);
+  fireEvent.click(confirm);
+  expect(choose).toHaveBeenCalledWith('a');
 });

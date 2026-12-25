@@ -4,7 +4,10 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CoverageView, ComposerView } from './LibraryTools';
 import { request } from './api';
-vi.mock('./api', () => ({ request: vi.fn() }));
+vi.mock('./api', async () => ({
+  ...(await vi.importActual<typeof import('./api')>('./api')),
+  request: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -940,4 +943,79 @@ test.each(['打开方案', '打印预览', '复制并编辑'])('opens saved hist
   expect(vi.mocked(request).mock.calls.filter(([, opts]) => opts?.method === 'PATCH')).toHaveLength(
     action === '复制并编辑' ? 1 : 0,
   );
+});
+
+test('selects PDF and ZIP export formats while keeping default ZIP link label, and loads handed-off initialComposition', async () => {
+  const emptyView = render(<ComposerView libraryCount={0} onOpen={vi.fn()} />);
+  expect(screen.getByRole('region', { name: '本地题库为空' })).toBeTruthy();
+  emptyView.unmount();
+
+  const downloads: { href: string; download: string }[] = [];
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloads.push({ href: this.getAttribute('href') || '', download: this.download });
+  });
+  try {
+    vi.mocked(request).mockImplementation(async (url, opts) => {
+      if (url === '/api/compositions') return previewPlan;
+      if (url === '/api/compositions/original/export') {
+        const format = JSON.parse(opts!.body as string).format;
+        return {
+          id: `exp-${format}`,
+          url: `/api/exports/exp-${format}`,
+          path: `/exports/exp-${format}.${format === 'zip' ? 'zip' : 'pdf'}`,
+          format,
+        };
+      }
+      return {};
+    });
+    await generatePreviewPlan();
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: '导出格式' });
+    expect(select.value).toBe('zip');
+    expect(screen.getByRole('link', { name: '导出试卷、评分卷和考纲报告' })).toBeTruthy();
+
+    for (const [format, label, ext] of [
+      ['student_pdf', '导出学生试卷 PDF', '.pdf'],
+      ['mark_scheme_pdf', '导出评分标准 PDF', '.pdf'],
+      ['combined_pdf', '导出合订版 PDF', '.pdf'],
+      ['zip', '导出试卷、评分卷和考纲报告', '.zip'],
+    ] as const) {
+      fireEvent.change(select, { target: { value: format } });
+      fireEvent.click(screen.getByRole('link', { name: label }));
+      await waitFor(() =>
+        expect(downloads.some((item) => item.href === `/api/exports/exp-${format}`)).toBe(true),
+      );
+      expect(downloads.at(-1)?.download.endsWith(ext)).toBe(true);
+    }
+  } finally {
+    clickSpy.mockRestore();
+  }
+
+  cleanup();
+  vi.mocked(request).mockResolvedValue({});
+  const onConsume = vi.fn();
+  render(
+    <ComposerView
+      onOpen={vi.fn()}
+      onConsumeInitialComposition={onConsume}
+      initialComposition={{
+        id: 'basket-comp-1',
+        title: '力学自选卷',
+        subject: '9702',
+        paperType: 'paper2',
+        mode: 'assignment',
+        layout: { style: 'exam', subtitle: '', cover: true, minutes: null },
+        actualQuestions: 1,
+        actualMarks: 7,
+        printedMarks: 7,
+        targetMarks: 7,
+        exactTarget: true,
+        downloadUrl: '/api/compositions/basket-comp-1/download',
+        questions: [{ id: 'q2', paperId: '9702_s24_22', questionRef: '2', marks: 7, members: 1 }],
+      }}
+    />,
+  );
+  expect(await screen.findByRole('heading', { name: '力学自选卷' })).toBeTruthy();
+  expect(onConsume).toHaveBeenCalledTimes(1);
 });

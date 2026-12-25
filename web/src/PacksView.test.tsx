@@ -5,7 +5,10 @@ import { PacksView } from './PacksView';
 import * as catalog from './subjectPacks';
 import { request } from './api';
 
-vi.mock('./api', () => ({ request: vi.fn() }));
+vi.mock('./api', async () => ({
+  ...(await vi.importActual<typeof import('./api')>('./api')),
+  request: vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
@@ -129,25 +132,46 @@ test('reports skipped names and server warnings without marking a successful sca
   expect((calls('/api/folder-scan')[0][1]?.body as FormData).getAll('sources')).toHaveLength(1);
 });
 
-test('requires confirmation before uninstall and refreshes the list', async () => {
+test('requires in-page dialog confirmation before uninstall and refreshes the list', async () => {
   let installed = true;
   vi.mocked(request).mockImplementation(async (url, options) => {
     if (url === '/api/qpacks/external-test' && options?.method === 'DELETE') installed = false;
     return { packs: installed ? [manifest] : [] };
   });
-  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const confirm = vi.spyOn(window, 'confirm');
   try {
     render(<PacksView onChange={vi.fn()} />);
     const button = await screen.findByRole('button', { name: '卸载数据包' });
     expect(screen.getByRole('link', { name: '在题库中查看' }).getAttribute('href')).toBe('#/bank');
     fireEvent.click(button);
+    expect(confirm).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('external-test');
+    expect(dialog.textContent).toContain('1 道题目');
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(installed).toBe(true);
+
     fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: '确认卸载' }));
     await screen.findByText('还没有导入数据包。');
     expect(installed).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
   } finally {
     confirm.mockRestore();
   }
+});
+
+test('uninstall confirmation dialog cancels on Escape and restores focus to trigger button', async () => {
+  vi.mocked(request).mockResolvedValue({ packs: [manifest] });
+  render(<PacksView onChange={vi.fn()} />);
+  const button = await screen.findByRole('button', { name: '卸载数据包' });
+  button.focus();
+  fireEvent.click(button);
+  const dialog = screen.getByRole('dialog');
+  fireEvent(dialog, new Event('cancel', { cancelable: true }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(button);
 });
 
 test('uses a pack filename rule with a Rust case flag and falls back for absent rules', async () => {
@@ -221,4 +245,62 @@ test('reports a directory read failure without uploading a partial scan', async 
   });
   expect((await screen.findByRole('alert')).textContent).toBe('目录读取失败');
   expect(calls('/api/folder-scan')).toHaveLength(0);
+});
+
+test('persists folder scan batches, sends X-Folder-Name, renders navigation links, and preserves ThemeControl', async () => {
+  const persistedBatch = {
+    id: 'scan-1',
+    folder_name: '1Question-导入包-20261225-0320',
+    subjects: ['9709'],
+    paper_count: 4,
+    question_count: 28,
+    total_bytes: Math.round(18.4 * 1024 * 1024),
+    years: [2024, 2025],
+    scanned_at: '2026-12-25T03:20:00Z',
+  };
+  let scanned = false;
+  vi.mocked(request).mockImplementation(async (url) => {
+    if (url === '/api/folder-scan') {
+      scanned = true;
+      return {
+        indexed_papers: 4,
+        new_questions: 28,
+        warnings: [],
+        batch: persistedBatch,
+      };
+    }
+    return { packs: [], scans: scanned ? [persistedBatch] : [] };
+  });
+
+  const onChange = vi.fn();
+  const { container } = render(<PacksView onChange={onChange} />);
+  expect(screen.getByRole('combobox', { name: '外观' })).toBeTruthy();
+
+  const qp = Object.defineProperty(file('9709_s24_qp_12.pdf', 1), 'webkitRelativePath', {
+    value: '1Question-导入包-20261225-0320/9709_s24_qp_12.pdf',
+  });
+  const ms = Object.defineProperty(file('9709_s24_ms_12.pdf', 1), 'webkitRelativePath', {
+    value: '1Question-导入包-20261225-0320/9709_s24_ms_12.pdf',
+  });
+  fireEvent.change(folderInputs(container)[0], { target: { files: [qp, ms] } });
+
+  await screen.findByText(/扫描 4 套原卷，新增 28 道题/);
+  const scanCall = calls('/api/folder-scan')[0];
+  expect((scanCall[1]?.headers as Record<string, string>)['X-Folder-Name']).toBe(
+    encodeURIComponent('1Question-导入包-20261225-0320'),
+  );
+  expect(onChange).toHaveBeenCalledWith(28);
+  expect(screen.getByRole('heading', { name: '已扫描本地原卷' })).toBeTruthy();
+  expect(screen.getByText('1Question-导入包-20261225-0320')).toBeTruthy();
+  expect(screen.getByText(/4 套 QP\/MS · 28 题 · 18.4 MiB/)).toBeTruthy();
+  expect(
+    screen
+      .getAllByRole('link', { name: '在题库中查看' })
+      .some((el) => el.getAttribute('href') === '#/bank'),
+  ).toBe(true);
+  expect(
+    screen
+      .getAllByRole('link', { name: '去智能组卷' })
+      .some((el) => el.getAttribute('href') === '#/compose'),
+  ).toBe(true);
 });

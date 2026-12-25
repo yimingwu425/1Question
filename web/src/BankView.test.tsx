@@ -263,3 +263,219 @@ test('shows the first available syllabus label without hiding a modern topic', a
     [...container.querySelectorAll('.q-meta')].map((el) => el.textContent?.split(' · ').pop()),
   ).toEqual(['现代标签', '旧知识点', '旧章节', '3.1.2', '未标考纲', '待标注考点']);
 });
+
+test('shows EmptyLibraryState when libraryCount is 0 and filter-reset when libraryCount > 0 with 0 rows', async () => {
+  const emptyView = render(
+    <BankView
+      libraryCount={0}
+      subject="9702"
+      query=""
+      onSubject={vi.fn()}
+      onQuery={vi.fn()}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('region', { name: '本地题库为空' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '前往数据包管理' }).getAttribute('href')).toBe('#/packs');
+  expect(screen.queryByText('没有匹配的题目')).toBeNull();
+  expect(vi.mocked(request)).not.toHaveBeenCalled();
+  emptyView.unmount();
+
+  const onSubject = vi.fn();
+  const onQuery = vi.fn();
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 } as never;
+    return {} as never;
+  });
+  render(
+    <BankView
+      libraryCount={12}
+      subject="9702"
+      query="不存在的考点"
+      onSubject={onSubject}
+      onQuery={onQuery}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(await screen.findByText('没有匹配的题目')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '重置筛选条件' }));
+  expect(onQuery).toHaveBeenCalledWith('');
+  expect(onSubject).toHaveBeenCalledWith('');
+});
+
+test('separates filter-options and question-list errors so each can retry independently', async () => {
+  let failFilters = true;
+  let failQuestions = true;
+  const q = {
+    id: '9702:99',
+    subject: '9702',
+    source: '9702_s24_qp_12',
+    question_no: '5',
+    title: 'Recovered Question',
+    text: '',
+    kind: 'real' as const,
+  };
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/filter-options')) {
+      if (failFilters) throw new Error('筛选项超时');
+      return { paperIds: ['9702_s24_qp_12'], topics: [], subtopics: [], tags: [] } as never;
+    }
+    if (path.startsWith('/api/questions?')) {
+      if (failQuestions) throw new Error('题库服务繁忙');
+      return { questions: [q], total: 1 } as never;
+    }
+    return { questions: [] } as never;
+  });
+  render(
+    <BankView subject="9702" query="" onSubject={vi.fn()} onQuery={vi.fn()} onOpen={vi.fn()} />,
+  );
+  const retryFilters = await screen.findByRole('button', { name: '重试加载筛选条件' });
+  const retrySearch = await screen.findByRole('button', { name: '重试检索' });
+  expect(screen.getByText(/筛选条件加载失败：筛选项超时/)).toBeTruthy();
+  expect(screen.getByText(/检索失败：题库服务繁忙/)).toBeTruthy();
+
+  failQuestions = false;
+  fireEvent.click(retrySearch);
+  await screen.findByText('Recovered Question');
+  expect(screen.queryByText(/检索失败/)).toBeNull();
+  expect(screen.getByText(/筛选条件加载失败：筛选项超时/)).toBeTruthy();
+
+  failFilters = false;
+  fireEvent.click(retryFilters);
+  await waitFor(() => expect(screen.queryByText(/筛选条件加载失败/)).toBeNull());
+});
+
+test('multi-select facets serialize repeated params, render active chips, and clear immediately', async () => {
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/filter-options'))
+      return {
+        paperIds: ['9702_s24_12'],
+        years: ['2024'],
+        seasons: ['s', 'w'],
+        components: ['12'],
+        variants: ['2'],
+        topics: [
+          { value: 'Kinematics', en: 'Kinematics', cn: '运动学' },
+          { value: 'Dynamics', en: 'Dynamics', cn: '动力学' },
+        ],
+        subtopics: [],
+        tags: [],
+      } as never;
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 } as never;
+    return { questions: [] } as never;
+  });
+  render(
+    <BankView subject="9702" query="" onSubject={vi.fn()} onQuery={vi.fn()} onOpen={vi.fn()} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '高级筛选' }));
+  fireEvent.click(screen.getByRole('button', { name: /章节/ }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Kinematics/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Dynamics/ }));
+  expect(screen.getByLabelText('已选 2 项筛选').textContent).toBe('2');
+
+  await waitFor(() => {
+    const qCall = vi
+      .mocked(request)
+      .mock.calls.map(([p]) => p)
+      .find((p) => p.includes('topic=Kinematics') && p.includes('topic=Dynamics'));
+    expect(qCall).toBeTruthy();
+  });
+
+  vi.mocked(request).mockClear();
+  fireEvent.click(screen.getByRole('button', { name: /移除筛选 章节: Kinematics/ }));
+  expect(screen.getByLabelText('已选 1 项筛选').textContent).toBe('1');
+  await waitFor(() => {
+    const qCall = vi
+      .mocked(request)
+      .mock.calls.map(([p]) => p)
+      .find((p) => p.startsWith('/api/questions?'));
+    expect(qCall).toBeTruthy();
+    const params = new URLSearchParams(qCall!.split('?')[1]);
+    expect(params.getAll('topic')).toEqual(['Dynamics']);
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: '清除全部' }));
+  expect(screen.queryByRole('region', { name: '已选筛选条件' })).toBeNull();
+});
+
+test('basket drawer exports selected PDF/ZIP formats and hands off to Smart Composer', async () => {
+  const downloads: { href: string; download: string }[] = [];
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloads.push({ href: this.getAttribute('href') || '', download: this.download });
+  });
+  try {
+    const standardQ = {
+      id: '9702:10',
+      subject: '9702',
+      source: '9702_s24_22',
+      question_no: '2',
+      paper_type: 'paper2',
+      title: 'Question 2',
+      text: 'Forces question',
+      marks: 6,
+      kind: 'real' as const,
+      legacy_metadata: { tags: [{ knowledge_point_cn: '牛顿定律' }] },
+    };
+    const composedPlan = {
+      id: 'comp-from-basket',
+      title: '自选力学',
+      subject: '9702',
+      paperType: 'paper2',
+      mode: 'assignment',
+      layout: { style: 'exam' as const, subtitle: '', cover: true, minutes: null },
+      actualQuestions: 1,
+      actualMarks: 6,
+      printedMarks: 6,
+      targetMarks: 6,
+      exactTarget: true,
+      downloadUrl: '/api/compositions/comp-from-basket/download',
+      questions: [
+        { id: '9702:10', paperId: '9702_s24_22', questionRef: '2', marks: 6, members: 1 },
+      ],
+    };
+    vi.mocked(request).mockImplementation(async (path, options) => {
+      if (path.startsWith('/api/questions?')) return { questions: [standardQ], total: 1 } as never;
+      if (path.startsWith('/api/basket?'))
+        return { questions: path.endsWith('9702') ? [standardQ] : [] } as never;
+      if (path === '/api/basket/export') {
+        const body = JSON.parse(options!.body as string);
+        return {
+          id: 'exp-1',
+          url: '/api/exports/exp-1',
+          path: `/exports/exp-1.${body.format === 'zip' ? 'zip' : 'pdf'}`,
+          format: body.format,
+        } as never;
+      }
+      if (path === '/api/basket/compose') return composedPlan as never;
+      return {} as never;
+    });
+
+    const onOpenComposition = vi.fn();
+    render(
+      <BankView
+        subject="9702"
+        query=""
+        onSubject={vi.fn()}
+        onQuery={vi.fn()}
+        onOpen={vi.fn()}
+        onOpenComposition={onOpenComposition}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^试卷篮 / }));
+    await screen.findByText('1 道题 · 6 分');
+    fireEvent.change(screen.getByLabelText('练习标题'), { target: { value: '自选力学' } });
+    fireEvent.change(screen.getByRole('combobox', { name: '导出格式' }), {
+      target: { value: 'combined_pdf' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '导出自选练习' }));
+    await waitFor(() => expect(downloads).toHaveLength(1));
+    expect(downloads[0].download).toBe('1Question-combined.pdf');
+
+    fireEvent.click(screen.getByRole('button', { name: '在智能组卷中打开' }));
+    await waitFor(() => expect(onOpenComposition).toHaveBeenCalledWith(composedPlan));
+  } finally {
+    clickSpy.mockRestore();
+  }
+});

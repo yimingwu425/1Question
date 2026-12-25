@@ -1,7 +1,7 @@
 import './replacement-drawer.css';
 import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { request, type Question } from './api';
+import { formatError, request, type Question } from './api';
 import { QuestionPreview } from './QuestionPreview';
 
 export type Replacement = {
@@ -27,6 +27,7 @@ export function ReplacementDrawer({
   const [index, setIndex] = useState(0);
   const [question, setQuestion] = useState<Question | null>(null);
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const ref = useRef<HTMLDialogElement>(null);
   const candidate = candidates[index];
   useEffect(() => {
@@ -46,10 +47,10 @@ export function ReplacementDrawer({
         if (!controller.signal.aborted) setQuestion(result);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e.message || '暂时无法读取原卷');
+        if (!controller.signal.aborted) setError(formatError(e, '暂时无法读取原卷'));
       });
     return () => controller.abort();
-  }, [candidate?.id]);
+  }, [candidate?.id, retry]);
   return (
     <dialog
       className="replacement-drawer"
@@ -62,8 +63,8 @@ export function ReplacementDrawer({
     >
       <div className="replacement-header">
         <h2 id="replacement-title">同考点／同分值换题</h2>
-        <button type="button" className="text-button" aria-label="关闭换题" onClick={onClose}>
-          <X size={19} />
+        <button type="button" className="dialog-close-btn" aria-label="关闭换题" onClick={onClose}>
+          <X size={18} />
         </button>
       </div>
       <label>
@@ -83,7 +84,12 @@ export function ReplacementDrawer({
             {candidate.marks} 分{candidate.topic ? ` · ${candidate.topic}` : ''}
           </p>
           {error ? (
-            <p role="alert">{error}</p>
+            <div className="warning inline-alert">
+              <p role="alert">{error}</p>
+              <button type="button" className="secondary" onClick={() => setRetry((n) => n + 1)}>
+                重试加载
+              </button>
+            </div>
           ) : question ? (
             <div className="replacement-previews">
               <section aria-label="候选原题">

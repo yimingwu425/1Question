@@ -15,7 +15,8 @@ fn binary(app: &App) -> PathBuf {
     #[cfg(windows)]
     let candidates = [
         app.root.join("bin/pdfcraft-cli.exe"),
-        app.root.join(".toolchain/pdfcraft-cli/bin/pdfcraft-cli.exe"),
+        app.root
+            .join(".toolchain/pdfcraft-cli/bin/pdfcraft-cli.exe"),
         app.root.join(".toolchain/pdfcraft-cli/pdfcraft-cli.exe"),
     ];
     #[cfg(not(windows))]
@@ -32,29 +33,45 @@ fn binary(app: &App) -> PathBuf {
     }
     candidates[0].clone()
 }
+pub(crate) fn is_ready(app: &App) -> bool {
+    binary(app).is_file()
+}
 pub(crate) async fn run(
     app: &App,
     args: &[std::ffi::OsString],
 ) -> Result<std::process::Output, ApiError> {
-    let mut cmd = tokio::process::Command::new(binary(app));
+    run_with_binary(&binary(app), args, std::time::Duration::from_secs(45)).await
+}
+async fn run_with_binary(
+    bin: &std::path::Path,
+    args: &[std::ffi::OsString],
+    timeout: std::time::Duration,
+) -> Result<std::process::Output, ApiError> {
+    let mut cmd = tokio::process::Command::new(bin);
     cmd.args(args).kill_on_drop(true);
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
-    let out = tokio::time::timeout(std::time::Duration::from_secs(45), cmd.output())
+    let out = tokio::time::timeout(timeout, cmd.output())
         .await
         .map_err(|_| {
-            err(
+            err_detail(
                 StatusCode::REQUEST_TIMEOUT,
                 "PDF 页面处理超时，请打开原文核对",
+                "PDF_ENGINE_TIMEOUT",
+                true,
+                Some("PDF 渲染超时，请点击重试或直接打开完整原卷。"),
             )
         })?
         .map_err(|_| {
-            err(
+            err_detail(
                 StatusCode::SERVICE_UNAVAILABLE,
                 "本地 PDF 引擎尚未就绪，可使用兼容预览",
+                "PDF_ENGINE_UNAVAILABLE",
+                false,
+                Some("本地 PDF 引擎未就绪，请检查 PdfCraft 安装或使用完整原卷预览。"),
             )
         })?;
     if !out.status.success() {
@@ -69,9 +86,12 @@ pub(crate) async fn run(
                 .take(1000)
                 .collect::<String>()
         );
-        return Err(err(
+        return Err(err_detail(
             StatusCode::UNPROCESSABLE_ENTITY,
             "PDF 引擎无法处理该页，请打开原文核对",
+            "PDF_PAGE_UNPROCESSABLE",
+            false,
+            Some("该 PDF 页面可能存在格式异常，请打开完整原卷核对。"),
         ));
     }
     Ok(out)
@@ -99,7 +119,13 @@ pub(crate) async fn report(app: &App, steps: Value) -> Result<Value, ApiError> {
             .as_array()
             .is_none_or(|s| s.iter().any(|s| s["status"] != "ok"))
     {
-        return Err(bad("PDF 文字层无法完整读取，请查看原件"));
+        return Err(err_detail(
+            StatusCode::BAD_REQUEST,
+            "PDF 文字层无法完整读取，请查看原件",
+            "PDF_TEXT_LAYER_UNREADABLE",
+            false,
+            Some("该 PDF 页面文字层不完整或为扫描件，请直接查看原卷。"),
+        ));
     }
     Ok(v)
 }
@@ -127,18 +153,35 @@ pub async fn focus(
     Path(id): Path<String>,
 ) -> Result<Json<Value>, ApiError> {
     let q = get_question(&app, &id)?;
-    let version=format!("focus-v3:{:x}",Sha256::digest(q.to_string()));
+    let version = format!("focus-v3:{:x}", Sha256::digest(q.to_string()));
     {
-      let db=app.db.lock().unwrap();
-      if let Some(s)=db.query_row("SELECT geometry FROM question_focus WHERE question_id=?1 AND version=?2",params![id,version],|r|r.get::<_,String>(0)).optional().map_err(internal)?{return Ok(Json(serde_json::from_str(&s).map_err(internal)?))}
+        let db = app.db.lock().unwrap();
+        if let Some(s) = db
+            .query_row(
+                "SELECT geometry FROM question_focus WHERE question_id=?1 AND version=?2",
+                params![id, version],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(internal)?
+        {
+            return Ok(Json(serde_json::from_str(&s).map_err(internal)?));
+        }
     }
-    let result=locate(&app,&q).await?;
-    if result.0["located"]==true {
-       app.db.lock().unwrap().execute("INSERT OR REPLACE INTO question_focus VALUES(?1,?2,?3)",params![id,version,result.0.to_string()]).map_err(internal)?;
+    let result = locate(&app, &q).await?;
+    if result.0["located"] == true {
+        app.db
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT OR REPLACE INTO question_focus VALUES(?1,?2,?3)",
+                params![id, version, result.0.to_string()],
+            )
+            .map_err(internal)?;
     }
     Ok(result)
 }
-async fn locate(app:&App,q:&Value)->Result<Json<Value>,ApiError>{
+async fn locate(app: &App, q: &Value) -> Result<Json<Value>, ApiError> {
     let number = q["question_no"]
         .as_str()
         .unwrap_or("")
@@ -270,4 +313,46 @@ pub async fn info(State(app): State<App>, Path(id): Path<String>) -> Result<Json
     Ok(Json(
         json!({"pages":info["pdf_pages"].as_u64().or_else(||info["pages"].as_u64()),"engine":"PdfCraft","version":"0.20.0"}),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn run_with_binary_emits_unavailable_code_for_missing_binary() {
+        let missing = PathBuf::from("/nonexistent-1question-pdfcraft-binary");
+        let (status, Json(v)) = run_with_binary(&missing, &[], std::time::Duration::from_secs(1))
+            .await
+            .unwrap_err();
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(v["code"], "PDF_ENGINE_UNAVAILABLE");
+        assert_eq!(v["retryable"], false);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn run_with_binary_emits_timeout_and_unprocessable_codes() {
+        let (status, Json(v)) = run_with_binary(
+            std::path::Path::new("/bin/sleep"),
+            &["2".into()],
+            std::time::Duration::from_millis(20),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, StatusCode::REQUEST_TIMEOUT);
+        assert_eq!(v["code"], "PDF_ENGINE_TIMEOUT");
+        assert_eq!(v["retryable"], true);
+
+        let (status, Json(v)) = run_with_binary(
+            std::path::Path::new("/bin/sh"),
+            &["-c".into(), "exit 1".into()],
+            std::time::Duration::from_secs(2),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(v["code"], "PDF_PAGE_UNPROCESSABLE");
+        assert_eq!(v["retryable"], false);
+    }
 }

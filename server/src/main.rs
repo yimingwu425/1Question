@@ -48,30 +48,65 @@ type ApiError = (StatusCode, Json<Value>);
 fn err(code: StatusCode, s: impl ToString) -> ApiError {
     (code, Json(json!({"error":s.to_string()})))
 }
+fn err_detail(
+    status: StatusCode,
+    message: impl ToString,
+    code: &str,
+    retryable: bool,
+    hint: Option<&str>,
+) -> ApiError {
+    let mut body = json!({
+        "error": message.to_string(),
+        "code": code,
+        "retryable": retryable,
+    });
+    if let Some(hint) = hint {
+        body["hint"] = json!(hint);
+    }
+    (status, Json(body))
+}
 fn bad(s: impl ToString) -> ApiError {
     err(StatusCode::BAD_REQUEST, s)
 }
 fn internal(s: impl ToString) -> ApiError {
-    eprintln!("{}", s.to_string());
-    err(
+    let full = uuid::Uuid::new_v4().simple().to_string();
+    let req_id = &full[..8];
+    eprintln!("[ref:{req_id}] {}", s.to_string());
+    (
         StatusCode::INTERNAL_SERVER_ERROR,
-        "操作失败，请查看本地日志",
+        Json(json!({
+            "error": "操作失败，请查看本地日志",
+            "code": "INTERNAL_ERROR",
+            "retryable": true,
+            "hint": format!("请稍后重试；如问题持续，请查看本地日志（参考号：{req_id}）"),
+            "request_id": req_id,
+        })),
     )
 }
 fn now() -> String {
     chrono::Utc::now().to_rfc3339()
 }
 fn init_db(db: &Connection) -> rusqlite::Result<()> {
-    db.execute_batch("PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL;
+    db.execute_batch(
+        "PRAGMA foreign_keys=ON;
+         PRAGMA journal_mode=WAL;
+         PRAGMA synchronous=NORMAL;
+         PRAGMA busy_timeout=5000;
+         PRAGMA cache_size=-32000;
+         PRAGMA temp_store=MEMORY;
+         PRAGMA mmap_size=268435456;
 CREATE TABLE IF NOT EXISTS questions(id TEXT PRIMARY KEY,subject TEXT NOT NULL,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS imports(id TEXT PRIMARY KEY,hash TEXT NOT NULL UNIQUE,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS exports(id TEXT PRIMARY KEY,path TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+INSERT OR IGNORE INTO settings(key,value) VALUES('__instance_id', lower(hex(randomblob(16))));
 CREATE TABLE IF NOT EXISTS syllabus_points(subject TEXT NOT NULL,tag_id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(subject,tag_id));
-")?;
+",
+    )?;
     render_cache::init(db)?;
     indexed::init(db)?;
     qpack::init(db)?;
+    folder_scan::init(db)?;
     multilingual::init(db)
 }
 fn get_question(app: &App, id: &str) -> Result<Value, ApiError> {
@@ -232,25 +267,81 @@ async fn download_export(
     if uuid::Uuid::parse_str(&id).is_err() {
         return Err(bad("无效编号"));
     }
-    let bytes = tokio::fs::read(app.data.join("exports").join(format!("{id}.zip")))
+    let exports_dir = app.data.join("exports");
+    let stored_path: Option<String> = app
+        .db
+        .lock()
+        .unwrap()
+        .query_row("SELECT path FROM exports WHERE id=?1", [&id], |r| r.get(0))
+        .optional()
+        .map_err(internal)?;
+    let path = match stored_path {
+        Some(raw) => {
+            let candidate = PathBuf::from(raw);
+            let canonical_root = tokio::fs::canonicalize(&exports_dir)
+                .await
+                .map_err(|_| err(StatusCode::NOT_FOUND, "导出文件不存在"))?;
+            let canonical = tokio::fs::canonicalize(&candidate)
+                .await
+                .map_err(|_| err(StatusCode::NOT_FOUND, "导出文件不存在"))?;
+            if canonical.parent() != Some(canonical_root.as_path()) {
+                return Err(err(StatusCode::NOT_FOUND, "导出文件不存在"));
+            }
+            canonical
+        }
+        None => exports_dir.join(format!("{id}.zip")),
+    };
+    let bytes = tokio::fs::read(&path)
         .await
         .map_err(|_| err(StatusCode::NOT_FOUND, "导出文件不存在"))?;
+    let is_pdf = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+    let (content_type, disposition) = if is_pdf {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default();
+        let filename = if name.ends_with("-student.pdf") {
+            "01_Student_Paper.pdf"
+        } else if name.ends_with("-mark-scheme.pdf") {
+            "02_Mark_Scheme.pdf"
+        } else if name.ends_with("-combined.pdf") {
+            "1Question_Combined_QP_MS.pdf"
+        } else {
+            "1Question_Paper.pdf"
+        };
+        (
+            "application/pdf",
+            format!("attachment; filename={filename}"),
+        )
+    } else {
+        (
+            "application/zip",
+            "attachment; filename=study-packet.zip".into(),
+        )
+    };
     Ok((
         [
-            ("content-type", "application/zip"),
-            (
-                "content-disposition",
-                "attachment; filename=study-packet.zip",
-            ),
+            ("content-type", content_type.to_string()),
+            ("content-disposition", disposition),
         ],
         bytes,
     )
         .into_response())
 }
-async fn health() -> Json<Value> {
-    Json(
-        json!({"status":"ok","version":"0.1.0","core":"rust","app":"1Question","mode":"local","pdf_engine":"PdfCraft 0.20.0","python_required":false}),
-    )
+async fn health(State(app): State<App>) -> Json<Value> {
+    Json(json!({
+        "status": "ok",
+        "version": "0.1.0",
+        "core": "rust",
+        "app": "1Question",
+        "mode": "local",
+        "pdf_engine": "PdfCraft 0.20.0",
+        "pdf_engine_ready": pdf_engine::is_ready(&app),
+        "python_required": false,
+    }))
 }
 
 #[tokio::main]
@@ -323,13 +414,16 @@ fn routes(app: App) -> Router {
         .route("/api/qpacks/preview", post(qpack::preview))
         .route("/api/qpacks/import", post(qpack::import))
         .route("/api/folder-scan", post(folder_scan::scan))
+        .route("/api/folder-scans", get(folder_scan::list))
         .route("/api/subjects", get(packs::subjects))
         .route("/api/exports", post(export_packet))
         .route("/api/exports/{id}", get(download_export))
         .route("/api/questions", get(bank::questions))
+        .route("/api/library-summary", get(bank::summary))
         .route("/api/filter-options", get(bank::options))
         .route("/api/syllabus/{subject}", get(syllabus::source))
         .route("/api/basket", get(basket::get).put(basket::save))
+        .route("/api/basket/compose", post(basket::compose))
         .route("/api/basket/export", post(basket::export))
         .route("/api/coverage", get(library_features::coverage))
         .route(

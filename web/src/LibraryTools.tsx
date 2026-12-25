@@ -1,12 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Download, Lock } from 'lucide-react';
-import { request, type Question } from './api';
+import {
+  EXPORT_FORMATS,
+  exportActionLabel,
+  exportFilename,
+  formatError,
+  request,
+  type ExportFormat,
+  type Question,
+} from './api';
 import {
   ComposerSyllabus,
   type ComposerSeed,
   type SyllabusTree,
   type WeightMode,
 } from './ComposerSyllabus';
+import { EmptyLibraryState } from './EmptyLibraryState';
 import { ReplacementDrawer } from './ReplacementDrawer';
 import {
   CompositionQuestionList,
@@ -35,7 +44,7 @@ type HistoryEntry = {
   actualMarks?: number;
   questionCount?: number;
 };
-type Composition = HistoryEntry & {
+export type Composition = HistoryEntry & {
   id: string;
   title: string;
   layout?: Layout;
@@ -75,17 +84,24 @@ function subtitleDraft(text: string) {
 export function ComposerView({
   onOpen,
   seed,
+  initialComposition,
+  onConsumeInitialComposition,
   visible = true,
   basketPending = false,
   basketRevision = 0,
+  libraryCount,
 }: {
   onOpen: (id: string, minutes?: number) => void;
   seed?: ComposerSeed;
+  initialComposition?: Composition;
+  onConsumeInitialComposition?: () => void;
   visible?: boolean;
   basketPending?: boolean;
   basketRevision?: number;
+  libraryCount?: number | null;
 }) {
   const packs = usePacks();
+  const isEmptyLibrary = libraryCount === 0;
   const [subject, setSubject] = useState(() => seed?.subject || defaultSubject());
   const [paper, setPaper] = useState(seed?.paper || 'paper1');
   const [mode, setMode] = useState('assignment');
@@ -125,6 +141,7 @@ export function ComposerView({
   const [error, setError] = useState('');
   const [result, setResult] = useState<Composition | null>(null);
   const [tab, setTab] = useState<'list' | 'preview'>('list');
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('zip');
   const [exportBusy, setExportBusy] = useState(false);
   const [exportError, setExportError] = useState('');
   const [savedPath, setSavedPath] = useState('');
@@ -257,6 +274,26 @@ export function ComposerView({
     setWeights({});
     setWeightMode('frequency');
   }, [seed]);
+  useLayoutEffect(() => {
+    if (!initialComposition) return;
+    clearSelectionResult();
+    setPicked([]);
+    setWeights({});
+    if (initialComposition.subject) setSubject(initialComposition.subject);
+    if (initialComposition.paperType) setPaper(initialComposition.paperType);
+    setMode(initialComposition.mode || 'assignment');
+    setTarget(String(initialComposition.targetMarks));
+    setTitle(initialComposition.title);
+    const saved = initialComposition.layout || defaultLayout;
+    setLayout(saved);
+    setMinutesDraft({ text: saved.minutes?.toString() || '', invalid: false });
+    setRetain(false);
+    setGeneratedBasketKey('[]');
+    setResult(initialComposition);
+    setTab('list');
+    setHistoryOpen(false);
+    onConsumeInitialComposition?.();
+  }, [initialComposition, onConsumeInitialComposition]);
   useLayoutEffect(
     () => () => {
       selectionEpoch.current++;
@@ -265,7 +302,7 @@ export function ComposerView({
   );
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || isEmptyLibrary) return;
     const ctrl = new AbortController();
     const params = new URLSearchParams({ subject });
     if (paper)
@@ -286,13 +323,13 @@ export function ComposerView({
         if (!ctrl.signal.aborted) setTreeBusy(false);
       });
     return () => ctrl.abort();
-  }, [visible, subject, paper, from, to]);
+  }, [visible, isEmptyLibrary, subject, paper, from, to]);
 
   useEffect(() => {
     // Recheck when entering the page, or when a Bank write finishes after navigation.
     setBasket(null);
     setBasketError('');
-    if (!visible || basketPending) return;
+    if (!visible || basketPending || isEmptyLibrary) return;
     const ctrl = new AbortController();
     request<{ questions?: Question[] }>('/api/basket?subject=' + encodeURIComponent(subject), {
       signal: ctrl.signal,
@@ -307,10 +344,10 @@ export function ComposerView({
         }
       })
       .catch((e) => {
-        if (!ctrl.signal.aborted) setBasketError(e.message || '暂时无法读取试卷篮');
+        if (!ctrl.signal.aborted) setBasketError(formatError(e, '暂时无法读取试卷篮'));
       });
     return () => ctrl.abort();
-  }, [visible, subject, basketPending, basketRevision, basketRetry]);
+  }, [visible, isEmptyLibrary, subject, basketPending, basketRevision, basketRetry]);
 
   const basePaper = paper.endsWith('dr') || paper.endsWith('essay') ? 'paper2' : paper;
   const basketReady =
@@ -474,7 +511,7 @@ export function ComposerView({
     }
   }
 
-  async function exportPlan(format: 'zip' | 'folder') {
+  async function exportPlan(format: ExportFormat | 'folder') {
     if (!result || exportBlocked || invalidMinutes()) return;
     const epoch = selectionEpoch.current;
     setExportBusy(true);
@@ -482,7 +519,7 @@ export function ComposerView({
     try {
       const plan = await savedLayout(result, epoch);
       if (epoch !== selectionEpoch.current) return;
-      const saved = await request<{ id: string; path: string; url: string }>(
+      const saved = await request<{ id: string; path: string; url: string; format?: string }>(
         '/api/compositions/' + plan.id + '/export',
         { method: 'POST', body: JSON.stringify({ format }) },
       );
@@ -496,15 +533,28 @@ export function ComposerView({
       } else {
         const a = document.createElement('a');
         a.href = saved.url;
-        a.download = '1Question-paper.zip';
+        a.download = exportFilename(format);
         a.click();
       }
     } catch (e) {
       if (epoch === selectionEpoch.current)
-        setExportError(e instanceof Error ? e.message : '导出失败，请调整选题后重试');
+        setExportError(formatError(e, '导出失败，请调整选题后重试'));
     } finally {
       if (epoch === selectionEpoch.current) setExportBusy(false);
     }
+  }
+
+  if (isEmptyLibrary && !initialComposition && !result) {
+    return (
+      <div className="library-tools page-enter">
+        <div className="page-heading">
+          <div>
+            <h1>智能组卷</h1>
+          </div>
+        </div>
+        <EmptyLibraryState />
+      </div>
+    );
   }
 
   const hasOutput = !!(result || error);
@@ -904,19 +954,40 @@ export function ComposerView({
                   </>
                 )}
                 <div className="compose-export-actions">
+                  <label className="compose-export-format">
+                    <span>导出格式</span>
+                    <select
+                      aria-label="导出格式"
+                      value={exportFormat}
+                      disabled={exportBlocked}
+                      onChange={(e) => setExportFormat(e.target.value as ExportFormat)}
+                    >
+                      {EXPORT_FORMATS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <a
                     className="primary compose-download"
                     role="link"
-                    href={exportBlocked ? undefined : result.downloadUrl}
-                    download
+                    href={
+                      exportBlocked
+                        ? undefined
+                        : exportFormat === 'zip'
+                          ? result.downloadUrl
+                          : `${result.downloadUrl}?format=${exportFormat}`
+                    }
+                    download={exportFilename(exportFormat)}
                     aria-disabled={exportBlocked}
                     onClick={(e) => {
                       e.preventDefault();
-                      void exportPlan('zip');
+                      void exportPlan(exportFormat);
                     }}
                   >
                     <Download size={17} />
-                    {exportBusy ? '正在生成并保存…' : '导出试卷、评分卷和考纲报告'}
+                    {exportBusy ? '正在生成并保存…' : exportActionLabel(exportFormat)}
                   </a>
                   <button
                     className="secondary"

@@ -107,7 +107,6 @@ export function ComposerSyllabus({
   return (
     <section className="composer-syllabus" aria-label="考纲树">
       <h3>考试范围与权重</h3>
-      <p>可勾选章节、小节或单个考点。不勾选时使用所有可用题目。</p>
       {busy && <p role="status">读取考纲与历史题频…</p>}
       {error && (
         <p className="warning" role="status">
@@ -128,10 +127,15 @@ export function ComposerSyllabus({
                 const ref = point.syllabusRef.split('.').slice(0, 2).join('.');
                 groups.set(ref, [...(groups.get(ref) || []), point]);
               });
+              const rawTitle = chapter.titleCn || chapter.title;
+              const cleanTitle =
+                rawTitle
+                  .replace(new RegExp(`^0*${chapter.chapter}(?:\\s*[·.\\-、]\\s*|\\s+)`), '')
+                  .trim() || rawTitle;
               return (
                 <details key={chapter.chapter} className="syllabus-chapter">
                   <summary>
-                    {chapter.chapter} · {chapter.titleCn || chapter.title}
+                    {chapter.chapter} · {cleanTitle}
                   </summary>
                   <Check {...checkGroup(ids)} onToggle={() => toggle(ids)}>
                     整个章节 · {chapter.chapter}
