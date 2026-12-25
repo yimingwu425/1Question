@@ -2,7 +2,7 @@
 import React from 'react';
 import { test, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
-import { BankView } from './BankView';
+import { BankView, type BankState } from './BankView';
 import { request } from './api';
 vi.mock('./api', async () => ({
   ...(await vi.importActual<typeof import('./api')>('./api')),
@@ -262,4 +262,175 @@ test('shows the first available syllabus label without hiding a modern topic', a
   expect(
     [...container.querySelectorAll('.q-meta')].map((el) => el.textContent?.split(' · ').pop()),
   ).toEqual(['现代标签', '旧知识点', '旧章节', '3.1.2', '未标考纲', '待标注考点']);
+});
+
+test('multi-select facets serialize repeated query params, preserve BankState, and support persistent removable chips', async () => {
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/filter-options'))
+      return {
+        paperIds: ['9702_s24_12', '9702_w24_22'],
+        years: ['2024'],
+        seasons: ['s', 'w', 'm'],
+        components: ['12', '22'],
+        variants: ['2'],
+        topics: [
+          { value: 'Work, energy and power', en: 'Work, energy and power', cn: '功和能' },
+          {
+            value: 'Forces, density and pressure',
+            en: 'Forces, density and pressure',
+            cn: '力与压强',
+          },
+        ],
+        subtopics: [],
+        tags: [],
+      } as never;
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 } as never;
+    if (path.startsWith('/api/basket?')) return { questions: [] } as never;
+    return {} as never;
+  });
+
+  let savedState: BankState | undefined;
+  const onSubject = vi.fn();
+  const { unmount } = render(
+    <BankView
+      subject="9702"
+      query=""
+      onSubject={onSubject}
+      onQuery={vi.fn()}
+      onOpen={vi.fn()}
+      onState={(s) => {
+        savedState = s;
+      }}
+    />,
+  );
+
+  // Open advanced filters
+  fireEvent.click(screen.getByRole('button', { name: '高级筛选' }));
+
+  // Select two paper types
+  const paperTrigger = screen.getByRole('button', { name: /卷别/ });
+  fireEvent.click(paperTrigger);
+  fireEvent.click(screen.getByRole('checkbox', { name: /Paper 1/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Paper 2/ }));
+  // Escape closes popover and returns focus to trigger
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: '卷别' })).toBeNull();
+  expect(document.activeElement).toBe(paperTrigger);
+
+  // Select two topics (including comma in value)
+  fireEvent.click(screen.getByRole('button', { name: /章节/ }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Work, energy and power/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Forces, density and pressure/ }));
+  fireEvent.keyDown(document, { key: 'Escape' });
+
+  // Open provenance details and select two seasons
+  fireEvent.click(screen.getByText('细化来源与排序'));
+  fireEvent.click(screen.getByRole('button', { name: /考季/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 's' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'w' }));
+  fireEvent.keyDown(document, { key: 'Escape' });
+
+  // Wait for debounced /api/questions request with repeated query params
+  await waitFor(() => {
+    const qCalls = vi
+      .mocked(request)
+      .mock.calls.map(([p]) => p)
+      .filter((p) => p.startsWith('/api/questions?'));
+    const last = qCalls[qCalls.length - 1] || '';
+    const params = new URLSearchParams(last.split('?')[1]);
+    expect(params.getAll('paperType')).toEqual(['paper1', 'paper2']);
+    expect(params.getAll('topic')).toEqual([
+      'Work, energy and power',
+      'Forces, density and pressure',
+    ]);
+    expect(params.getAll('season')).toEqual(['s', 'w']);
+  });
+
+  // Collapse advanced panel; badge and 6 chips must remain visible
+  const toggleBtn = screen.getByRole('button', { name: /高级筛选/ });
+  fireEvent.click(toggleBtn);
+  expect(screen.queryByRole('region', { name: '高级筛选条件' })).toBeNull();
+  expect(screen.getByLabelText('已选 6 项筛选').textContent).toBe('6');
+  const chipStrip = screen.getByRole('region', { name: '已选筛选条件' });
+  expect(chipStrip.querySelectorAll('.filter-chip')).toHaveLength(6);
+
+  // Preserve BankState across navigation (unmount & remount with initialState)
+  expect(savedState?.filters.topic).toEqual([
+    'Work, energy and power',
+    'Forces, density and pressure',
+  ]);
+  unmount();
+  render(
+    <BankView
+      subject="9702"
+      query=""
+      onSubject={onSubject}
+      onQuery={vi.fn()}
+      onOpen={vi.fn()}
+      initialState={savedState}
+    />,
+  );
+  expect(screen.getByLabelText('已选 6 项筛选').textContent).toBe('6');
+
+  // Remove a single season chip immediately without reopening advanced panel
+  vi.mocked(request).mockClear();
+  fireEvent.click(screen.getByRole('button', { name: '移除筛选 考季: w' }));
+  expect(screen.queryByRole('region', { name: '高级筛选条件' })).toBeNull();
+  expect(screen.getByLabelText('已选 5 项筛选').textContent).toBe('5');
+  await waitFor(() => {
+    const qCall = vi
+      .mocked(request)
+      .mock.calls.map(([p]) => p)
+      .find((p) => p.startsWith('/api/questions?'));
+    expect(qCall).toBeTruthy();
+    const params = new URLSearchParams(qCall!.split('?')[1]);
+    expect(params.getAll('season')).toEqual(['s']);
+  });
+
+  // Clear All removes every chip immediately without reopening advanced panel
+  vi.mocked(request).mockClear();
+  fireEvent.click(screen.getByRole('button', { name: '清除全部' }));
+  expect(screen.queryByRole('region', { name: '已选筛选条件' })).toBeNull();
+  expect(screen.queryByRole('region', { name: '高级筛选条件' })).toBeNull();
+  await waitFor(() => {
+    const qCall = vi
+      .mocked(request)
+      .mock.calls.map(([p]) => p)
+      .find((p) => p.startsWith('/api/questions?'));
+    expect(qCall).toBeTruthy();
+    const params = new URLSearchParams(qCall!.split('?')[1]);
+    expect(params.getAll('topic')).toEqual([]);
+    expect(params.getAll('season')).toEqual([]);
+    expect(params.getAll('paperType')).toEqual([]);
+  });
+});
+
+test('switching subject resets multi-select facet selections', async () => {
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/filter-options'))
+      return {
+        paperIds: [],
+        years: [],
+        seasons: ['s'],
+        components: [],
+        variants: [],
+        topics: [{ value: 'Kinematics', en: 'Kinematics', cn: '运动学' }],
+        subtopics: [],
+        tags: [],
+      } as never;
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 } as never;
+    return {} as never;
+  });
+  const onSubject = vi.fn();
+  render(
+    <BankView subject="9702" query="" onSubject={onSubject} onQuery={vi.fn()} onOpen={vi.fn()} />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: '高级筛选' }));
+  fireEvent.click(screen.getByRole('button', { name: /章节/ }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /Kinematics/ }));
+  expect(screen.getByLabelText('已选 1 项筛选').textContent).toBe('1');
+
+  fireEvent.change(screen.getByRole('combobox', { name: '学科' }), { target: { value: '9708' } });
+  expect(onSubject).toHaveBeenCalledWith('9708');
+  expect(screen.queryByRole('region', { name: '已选筛选条件' })).toBeNull();
 });

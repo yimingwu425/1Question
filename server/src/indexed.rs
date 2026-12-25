@@ -1,6 +1,8 @@
 //! SQL filter compiler: every column/operator is fixed here; user values are bound.
 use super::*;
-use bank::{flag, value, Filters};
+use bank::{flag, value, values, FilterSource};
+#[cfg(test)]
+use bank::Filters;
 use rusqlite::params_from_iter;
 pub fn init(db: &Connection) -> rusqlite::Result<()> {
     db.create_collation("BANK_NAT", bank::natural)?;
@@ -54,6 +56,12 @@ impl Filter {
     fn bind(&mut self, s: &str) -> String {
         self.args.push(s.into());
         format!("?{}", self.args.len())
+    }
+    fn bind_list(&mut self, vals: &[&str]) -> String {
+        vals.iter()
+            .map(|s| self.bind(s))
+            .collect::<Vec<_>>()
+            .join(", ")
     }
     fn lexical(&mut self, query: &str) -> String {
         let literal = self.literal_question(query);
@@ -127,21 +135,32 @@ impl Filter {
         format!("({})", routes.join(" OR "))
     }
 
-    pub fn new(f: &Filters) -> Result<Self, ApiError> {
+    pub fn new<F: FilterSource>(f: &F) -> Result<Self, ApiError> {
         bank::validate(f)?;
         let mut v = Self {
             sql: String::new(),
             args: vec![],
         };
         let mut terms = vec!["1".into()];
+        for (k, col) in [
+            ("sourceType", "source_type"),
+            ("component", "component"),
+            ("variant", "variant"),
+            ("paperId", "source"),
+            ("paper", "source"),
+            ("season", "season"),
+        ] {
+            let vals = values(f, k);
+            if vals.len() == 1 {
+                let p = v.bind(vals[0]);
+                terms.push(format!("b.{col} = {p}"));
+            } else if vals.len() > 1 {
+                let placeholders = v.bind_list(&vals);
+                terms.push(format!("b.{col} IN ({placeholders})"));
+            }
+        }
         for (k, col, op) in [
             ("subject", "subject", "="),
-            ("sourceType", "source_type", "="),
-            ("component", "component", "="),
-            ("variant", "variant", "="),
-            ("paperId", "source", "="),
-            ("paper", "source", "="),
-            ("season", "season", "="),
             ("confidence", "confidence", "="),
             ("year", "year", "="),
             ("yearFrom", "year", ">="),
@@ -149,7 +168,7 @@ impl Filter {
             ("marksMin", "marks", ">="),
             ("marksMax", "marks", "<="),
         ] {
-            if let Some(s) = f.get(k).filter(|s| !s.is_empty()) {
+            if let Some(s) = f.first(k) {
                 let p = v.bind(s);
                 if col == "marks" {
                     terms.push(format!("coalesce(b.marks,0) {op} cast({p} as real)"))
@@ -158,26 +177,28 @@ impl Filter {
                 }
             }
         }
-        let pt = value(f, "paperType");
-        if !pt.is_empty() {
+        let pts = values(f, "paperType");
+        if !pts.is_empty() {
             let mut alternatives = vec![];
             let subject = value(f, "subject");
-            for (id, p) in packs::all().iter() {
-                let rule = &p.rules[&pt];
-                if rule.is_null() || (!subject.is_empty() && id != &subject) {
-                    continue;
+            for pt in pts {
+                for (id, p) in packs::all().iter() {
+                    let rule = &p.rules[pt];
+                    if rule.is_null() || (!subject.is_empty() && id != &subject) {
+                        continue;
+                    }
+                    let mut term = format!(
+                        "(b.subject={} AND b.paper_type={}",
+                        v.bind(id),
+                        v.bind(rule["basePaper"].as_str().unwrap_or(pt))
+                    );
+                    if let Some(essay) = rule["essayClass"].as_bool() {
+                        let threshold = rule["essayThreshold"].as_u64().unwrap_or(8);
+                        term.push_str(&format!(" AND {} EXISTS(SELECT 1 FROM bank_index m WHERE m.subject=b.subject AND m.source=b.source AND m.top_no=b.top_no AND m.marks>={threshold})",if essay{""}else{"NOT"}));
+                    }
+                    term.push(')');
+                    alternatives.push(term);
                 }
-                let mut term = format!(
-                    "(b.subject={} AND b.paper_type={}",
-                    v.bind(id),
-                    v.bind(rule["basePaper"].as_str().unwrap_or(&pt))
-                );
-                if let Some(essay) = rule["essayClass"].as_bool() {
-                    let threshold = rule["essayThreshold"].as_u64().unwrap_or(8);
-                    term.push_str(&format!(" AND {} EXISTS(SELECT 1 FROM bank_index m WHERE m.subject=b.subject AND m.source=b.source AND m.top_no=b.top_no AND m.marks>={threshold})",if essay{""}else{"NOT"}));
-                }
-                term.push(')');
-                alternatives.push(term);
             }
             terms.push(format!("({})", alternatives.join(" OR ")));
         }
@@ -211,14 +232,14 @@ impl Filter {
         }
         let mut role = String::new();
         if flag(f, "primaryOnly")
-            || f.get("includeSecondary")
+            || f.first("includeSecondary")
                 .is_some_and(|s| s == "0" || s == "false")
         {
             role.push_str(" AND t.tag_role='primary'")
         }
         if let Some(r) = f
-            .get("role")
-            .filter(|s| s.as_str() == "primary" || s.as_str() == "secondary")
+            .first("role")
+            .filter(|s| *s == "primary" || *s == "secondary")
         {
             role.push_str(if r == "primary" {
                 " AND t.tag_role='primary'"
@@ -231,12 +252,16 @@ impl Filter {
             ("subtopic", "subtopic"),
             ("tagId", "tag_id"),
             ("tag", "tag_id"),
-            ("syllabusRef", "syllabus_ref"),
-            ("knowledgePointText", "kp_en"),
         ] {
-            if let Some(s) = f.get(k).filter(|s| !s.is_empty()) {
-                let p = v.bind(s);
-                let pred=match k{"syllabusRef"=>format!("(t.{col}={p} OR substr(t.{col},1,length({p})+1)={p}||'.')"),"knowledgePointText"=>format!("(instr(lower(t.kp_cn),lower({p})) OR instr(lower(t.kp_en),lower({p})) OR instr(lower(t.keywords),lower({p})))"),_=>format!("t.{col}={p}")};
+            let vals = values(f, k);
+            if !vals.is_empty() {
+                let pred = if vals.len() == 1 {
+                    let p = v.bind(vals[0]);
+                    format!("t.{col}={p}")
+                } else {
+                    let placeholders = v.bind_list(&vals);
+                    format!("t.{col} IN ({placeholders})")
+                };
                 let role = if k == "topic" {
                     format!(" AND (t.raw IS NULL OR (1 {role}))")
                 } else {
@@ -247,7 +272,26 @@ impl Filter {
                 ));
             }
         }
-        if let Some(s) = f.get("keyword").filter(|s| !s.is_empty()) {
+        for (k, col) in [
+            ("syllabusRef", "syllabus_ref"),
+            ("knowledgePointText", "kp_en"),
+        ] {
+            if let Some(s) = f.first(k) {
+                let p = v.bind(s);
+                let pred = match k {
+                    "syllabusRef" => format!(
+                        "(t.{col}={p} OR substr(t.{col},1,length({p})+1)={p}||'.')"
+                    ),
+                    _ => format!(
+                        "(instr(lower(t.kp_cn),lower({p})) OR instr(lower(t.kp_en),lower({p})) OR instr(lower(t.keywords),lower({p})))"
+                    ),
+                };
+                terms.push(format!(
+                    "b.id IN (SELECT t.question_id FROM question_tags t WHERE {pred}{role})"
+                ));
+            }
+        }
+        if let Some(s) = f.first("keyword") {
             if s.len() > 4000 {
                 return Err(bad("关键词过长"));
             }
@@ -266,9 +310,9 @@ impl Filter {
             }
         }
         if let Some(s) = f
-            .get("query")
-            .or_else(|| f.get("q"))
-            .map(|s| s.trim())
+            .first("query")
+            .or_else(|| f.first("q"))
+            .map(str::trim)
             .filter(|s| !s.is_empty())
         {
             if s.len() > 4000 {
@@ -291,7 +335,7 @@ fn syllabus_questions(condition: &str) -> String {
         WHERE {condition})"
     )
 }
-fn ordering(f: &Filters) -> String {
+fn ordering<F: FilterSource>(f: &F) -> String {
     let desc = if value(f, "sortDirection") == "desc" {
         "DESC"
     } else {
@@ -315,9 +359,9 @@ fn ordering(f: &Filters) -> String {
     parts.push(format!("b.year {},b.legacy_season DESC,b.source COLLATE BANK_NAT,coalesce(b.qorder,0),b.id COLLATE BANK_NAT",if value(f,"sort")=="year_asc"{"ASC"}else{"DESC"}));
     parts.join(",")
 }
-fn rows(
+fn rows<F: FilterSource>(
     db: &Connection,
-    f: &Filters,
+    f: &F,
     filter: &Filter,
     paging: &str,
 ) -> Result<Vec<Value>, ApiError> {
@@ -333,11 +377,11 @@ fn rows(
     })
     .collect()
 }
-pub fn selected(app: &App, f: &Filters) -> Result<Vec<Value>, ApiError> {
+pub fn selected<F: FilterSource>(app: &App, f: &F) -> Result<Vec<Value>, ApiError> {
     let filter = Filter::new(f)?;
     rows(&app.db.lock().unwrap(), f, &filter, "")
 }
-pub fn page(app: &App, f: &Filters, offset: usize, limit: usize) -> Result<Value, ApiError> {
+pub fn page<F: FilterSource>(app: &App, f: &F, offset: usize, limit: usize) -> Result<Value, ApiError> {
     let filter = Filter::new(f)?;
     let db = app.db.lock().unwrap();
     let (total, marks): (i64, f64) = db
@@ -360,7 +404,7 @@ pub fn page(app: &App, f: &Filters, offset: usize, limit: usize) -> Result<Value
         json!({"questions":qs,"total":total,"marks":marks,"offset":offset,"limit":limit,"engine":"rust"}),
     )
 }
-pub fn ids(app: &App, f: &Filters) -> Result<std::collections::HashSet<String>, ApiError> {
+pub fn ids<F: FilterSource>(app: &App, f: &F) -> Result<std::collections::HashSet<String>, ApiError> {
     let p = Filter::new(f)?;
     let db = app.db.lock().unwrap();
     let mut st = db
@@ -524,10 +568,10 @@ mod tests {
             db: Arc::new(Mutex::new(db)),
         };
         async fn ids(app: &App, query: &str, include_pending: bool) -> Vec<String> {
-            let f = Filters::from([
+            let f = vec![
                 ("query".into(), query.into()),
                 ("includePending".into(), include_pending.to_string()),
-            ]);
+            ];
             let Json(result) = bank::questions(State(app.clone()), Query(f)).await.unwrap();
             result["questions"]
                 .as_array()
@@ -548,5 +592,172 @@ mod tests {
         ]).unwrap();
         assert_eq!(ids(&app, "transients", false).await, vec!["electric"]);
         assert!(ids(&app, "基尔霍夫", false).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn multi_value_facets_compile_to_in_predicates_and_union_paper_types() {
+        let db = Connection::open_in_memory().unwrap();
+        init_db(&db).unwrap();
+        let insert = |body: Value| {
+            db.execute(
+                "INSERT INTO questions(id,subject,data) VALUES(?1,?2,?3)",
+                params![
+                    body["id"].as_str().unwrap(),
+                    body["subject"].as_str().unwrap(),
+                    body.to_string()
+                ],
+            )
+            .unwrap();
+        };
+        insert(json!({
+            "id": "p1",
+            "subject": "9702",
+            "source": "9702_s24_12",
+            "question_no": "1",
+            "paper_type": "paper1",
+            "year": 2024,
+            "marks": 1,
+            "legacy_metadata": {
+                "question": {"confidence": "high", "needs_review": 0},
+                "paper": {"season": "s", "component": "12", "variant": "2", "source_type": "past_paper"},
+                "tags": [{"tag_id": "t1", "tag_role": "primary", "topic": "Work, energy and power", "subtopic": "Sub A"}]
+            }
+        }));
+        insert(json!({
+            "id": "p2",
+            "subject": "9702",
+            "source": "9702_w24_22",
+            "question_no": "2",
+            "paper_type": "paper2",
+            "year": 2024,
+            "marks": 4,
+            "legacy_metadata": {
+                "question": {"confidence": "high", "needs_review": 0},
+                "paper": {"season": "w", "component": "22", "variant": "2", "source_type": "specimen"},
+                "tags": [{"tag_id": "t2", "tag_role": "primary", "topic": "Forces, density and pressure", "subtopic": "Sub B"}]
+            }
+        }));
+        insert(json!({
+            "id": "p3",
+            "subject": "9702",
+            "source": "9702_m24_22",
+            "question_no": "3",
+            "paper_type": "paper2",
+            "year": 2024,
+            "marks": 5,
+            "legacy_metadata": {
+                "question": {"confidence": "high", "needs_review": 0},
+                "paper": {"season": "m", "component": "22", "variant": "2", "source_type": "past_paper"},
+                "tags": [{"tag_id": "t1", "tag_role": "primary", "topic": "Work, energy and power", "subtopic": "Sub C"}]
+            }
+        }));
+        insert(json!({
+            "id": "e_dr",
+            "subject": "9708",
+            "source": "9708_s24_22",
+            "question_no": "1(a)",
+            "paper_type": "paper2",
+            "year": 2024,
+            "marks": 4,
+            "legacy_metadata": {
+                "question": {"confidence": "high", "needs_review": 0},
+                "paper": {"season": "s", "component": "22", "variant": "2", "source_type": "past_paper"},
+                "tags": [{"tag_id": "e1", "tag_role": "primary", "topic": "Macro", "subtopic": "Growth"}]
+            }
+        }));
+        insert(json!({
+            "id": "e_essay",
+            "subject": "9708",
+            "source": "9708_s24_22",
+            "question_no": "2(a)",
+            "paper_type": "paper2",
+            "year": 2024,
+            "marks": 12,
+            "legacy_metadata": {
+                "question": {"confidence": "high", "needs_review": 0},
+                "paper": {"season": "s", "component": "22", "variant": "2", "source_type": "past_paper"},
+                "tags": [{"tag_id": "e2", "tag_role": "primary", "topic": "Micro", "subtopic": "Elasticity"}]
+            }
+        }));
+
+        let app = App {
+            root: PathBuf::new(),
+            data: PathBuf::new(),
+            db: Arc::new(Mutex::new(db)),
+        };
+
+        async fn query_ids(app: &App, pairs: &[(&str, &str)]) -> Vec<String> {
+            let pairs: Vec<(String, String)> = pairs
+                .iter()
+                .map(|(k, v)| ((*k).into(), (*v).into()))
+                .collect();
+            let Json(result) = bank::questions(State(app.clone()), Query(pairs))
+                .await
+                .unwrap();
+            let mut ids: Vec<String> = result["questions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v["id"].as_str().unwrap().to_owned())
+                .collect();
+            ids.sort();
+            ids
+        }
+
+        // Multi-value topic (including commas) + multi-value season
+        let multi = bank::from_pairs(vec![
+            ("subject".into(), "9702".into()),
+            ("topic".into(), "Work, energy and power".into()),
+            ("topic".into(), "Forces, density and pressure".into()),
+            ("season".into(), "s".into()),
+            ("season".into(), "w".into()),
+        ]);
+        let compiled = Filter::new(&multi).unwrap();
+        assert!(compiled.sql.contains("b.season IN ("));
+        assert!(compiled.sql.contains("t.topic IN ("));
+        assert_eq!(
+            query_ids(
+                &app,
+                &[
+                    ("subject", "9702"),
+                    ("topic", "Work, energy and power"),
+                    ("topic", "Forces, density and pressure"),
+                    ("season", "s"),
+                    ("season", "w"),
+                ]
+            )
+            .await,
+            vec!["p1", "p2"]
+        );
+
+        // Multi-value paperType union for 9708 paper2dr + paper2essay
+        assert_eq!(
+            query_ids(
+                &app,
+                &[
+                    ("subject", "9708"),
+                    ("paperType", "paper2dr"),
+                    ("paperType", "paper2essay"),
+                ]
+            )
+            .await,
+            vec!["e_dr", "e_essay"]
+        );
+
+        // Multi-value subtopic and sourceType
+        assert_eq!(
+            query_ids(
+                &app,
+                &[
+                    ("subject", "9702"),
+                    ("subtopic", "Sub A"),
+                    ("subtopic", "Sub B"),
+                    ("sourceType", "past_paper"),
+                    ("sourceType", "specimen"),
+                ]
+            )
+            .await,
+            vec!["p1", "p2"]
+        );
     }
 }

@@ -1,4 +1,4 @@
-import { usePacks, defaultSubject, packFor } from './subjectPacks';
+import { usePacks, defaultSubject } from './subjectPacks';
 import { useEffect, useState } from 'react';
 import {
   ArrowDown,
@@ -16,13 +16,53 @@ import {
 } from 'lucide-react';
 import { type PreviewRole, type Question, questionSummary, request, subjectLabel } from './api';
 import './bank.css';
+import { MultiFacetSelect, type FacetOption } from './MultiFacetSelect';
 import { QuestionPreview } from './QuestionPreview';
-type Filters = Record<string, string>;
+type FilterValue = string | string[];
+type Filters = Record<string, FilterValue>;
 export type BankState = {
   filters: Filters;
   applied: Filters;
   offset: number;
   advanced: boolean;
+};
+const selectedValues = (f: Filters, key: string): string[] => {
+  const v = f[key];
+  return Array.isArray(v) ? v.filter(Boolean) : v ? [v] : [];
+};
+const scalarValue = (f: Filters, key: string): string => {
+  const v = f[key];
+  return Array.isArray(v) ? v[0] || '' : v || '';
+};
+const filtersEqual = (a: Filters, b: Filters): boolean => {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    const av = a[k];
+    const bv = b[k];
+    if (Array.isArray(av) || Array.isArray(bv)) {
+      const aa = Array.isArray(av) ? av.filter(Boolean) : av ? [av] : [];
+      const bb = Array.isArray(bv) ? bv.filter(Boolean) : bv ? [bv] : [];
+      if (aa.length !== bb.length || aa.some((x, i) => x !== bb[i])) return false;
+    } else if ((av || '') !== (bv || '')) {
+      return false;
+    }
+  }
+  return true;
+};
+const serializeQuestionsParams = (applied: Filters, limit: number, offset: number) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(applied)) {
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (item) p.append(k, item);
+      }
+    } else if (v) {
+      p.append(k, v);
+    }
+  }
+  p.set('limit', String(limit));
+  p.set('offset', String(offset));
+  return p;
 };
 type Choice = { value: string; en: string; cn?: string };
 type Options = {
@@ -90,7 +130,7 @@ export function BankView({
     [saved, setSaved] = useState('');
   useEffect(() => {
     if (initialTag) {
-      setFilters((f) => ({ ...f, tagId: initialTag }));
+      setFilters((f) => ({ ...f, tagId: [initialTag] }));
       setAdvanced(true);
     }
   }, [initialTag]);
@@ -113,12 +153,7 @@ export function BankView({
   }, [subject]);
   useEffect(() => {
     const next: Filters = { ...filters, subject, query };
-    if (
-      [...new Set([...Object.keys(next), ...Object.keys(applied)])].every(
-        (k) => next[k] === applied[k],
-      )
-    )
-      return;
+    if (filtersEqual(next, applied)) return;
     const t = setTimeout(() => {
       setApplied(next);
       setOffset(0);
@@ -130,7 +165,7 @@ export function BankView({
     setLoading(true);
     setError('');
     const run = async () => {
-      const p = new URLSearchParams({ ...applied, limit: '30', offset: String(offset) });
+      const p = serializeQuestionsParams(applied, 30, offset);
       const r = await request<{ questions: Question[]; total: number }>('/api/questions?' + p);
       if (current) {
         setRows(r.questions);
@@ -185,7 +220,49 @@ export function BankView({
       )}
     </p>
   );
-  const field = (k: string, v: string) => setFilters((f) => ({ ...f, [k]: v }));
+  const field = (k: string, v: string) =>
+    setFilters((f) => {
+      if (!v) {
+        const rest = { ...f };
+        delete rest[k];
+        return rest;
+      }
+      return { ...f, [k]: v };
+    });
+  const toggleFacet = (k: string, val: string) =>
+    setFilters((f) => {
+      const cur = selectedValues(f, k);
+      const next = cur.includes(val) ? cur.filter((x) => x !== val) : [...cur, val];
+      if (!next.length) {
+        const rest = { ...f };
+        delete rest[k];
+        return rest;
+      }
+      return { ...f, [k]: next };
+    });
+  const clearFacet = (k: string) =>
+    setFilters((f) => {
+      const rest = { ...f };
+      delete rest[k];
+      return rest;
+    });
+  const applyImmediately = (nextFilters: Filters) => {
+    setFilters(nextFilters);
+    setApplied({ ...nextFilters, subject, query });
+    setOffset(0);
+  };
+  const removeChip = (key: string, val?: string) => {
+    const next: Filters = { ...filters };
+    if (val !== undefined && Array.isArray(next[key])) {
+      const remaining = (next[key] as string[]).filter((x) => x !== val);
+      if (remaining.length) next[key] = remaining;
+      else delete next[key];
+    } else {
+      delete next[key];
+    }
+    applyImmediately(next);
+  };
+  const clearAllChips = () => applyImmediately({});
   async function changeBasket(code: string, qs: Question[]) {
     if (busy || !basketReady) return;
     onBasketWrite?.(true);
@@ -243,7 +320,7 @@ export function BankView({
   const select = (key: string, label: string, items: (string | Choice)[]) => (
     <label>
       {label}
-      <select value={filters[key] || ''} onChange={(e) => field(key, e.target.value)}>
+      <select value={scalarValue(filters, key)} onChange={(e) => field(key, e.target.value)}>
         <option value="">不限</option>
         {items.map((c) =>
           typeof c === 'string' ? (
@@ -268,7 +345,7 @@ export function BankView({
         max={max}
         inputMode="numeric"
         placeholder={label}
-        value={filters[key] || ''}
+        value={scalarValue(filters, key)}
         onChange={(event) => field(key, event.target.value)}
       />
     );
@@ -283,6 +360,101 @@ export function BankView({
       </fieldset>
     );
   };
+  const paperTypeOptions: FacetOption[] = Array.from(
+    new Map(
+      packs
+        .filter((p) => !subject || subject === p.id)
+        .flatMap((p) =>
+          Object.entries(p.papers).map(
+            ([value, rule]) => [value, { value, label: rule.label }] as const,
+          ),
+        ),
+    ).values(),
+  );
+  const toFacetOptions = (items: (string | Choice)[]): FacetOption[] =>
+    items.map((c) =>
+      typeof c === 'string'
+        ? { value: c, label: c }
+        : { value: c.value, label: bilingual(c.en, c.cn) },
+    );
+  const topicOptions = toFacetOptions(options.topics);
+  const tagOptions: FacetOption[] = options.tags.map((t) => ({
+    key: `${t.subject}:${t.tagId}`,
+    value: subject ? t.tagId : `${t.subject}:${t.tagId}`,
+    label: `${t.subject} · ${t.syllabusRef} ${bilingual(t.en, t.cn)}`.trim(),
+  }));
+  const paperIdOptions = toFacetOptions(options.paperIds);
+  const subtopicOptions = toFacetOptions(options.subtopics);
+  const seasonOptions = toFacetOptions(options.seasons);
+  const componentOptions = toFacetOptions(options.components);
+  const variantOptions = toFacetOptions(options.variants);
+  const sourceTypeOptions: FacetOption[] = [
+    { value: 'past_paper', label: bilingual('Past paper', '历年真题') },
+    { value: 'specimen', label: bilingual('Specimen', '样卷') },
+  ];
+  const sortKeyLabels: Record<string, string> = {
+    paper: '原卷',
+    question: '题号',
+    marks: '分值',
+    chapter: '章节',
+  };
+  const sortDirLabels: Record<string, string> = {
+    asc: '升序',
+    desc: '降序',
+  };
+  const multiFacetDefs: [string, string, FacetOption[]][] = [
+    ['paperType', '卷别', paperTypeOptions],
+    ['topic', '章节', topicOptions],
+    ['tagId', '知识点', tagOptions],
+    ['paperId', '原卷', paperIdOptions],
+    ['subtopic', '小节', subtopicOptions],
+    ['season', '考季', seasonOptions],
+    ['component', '组件', componentOptions],
+    ['variant', '版本', variantOptions],
+    ['sourceType', '来源', sourceTypeOptions],
+  ];
+  const activeChips: { id: string; key: string; value?: string; label: string }[] = [];
+  for (const [key, prefix, opts] of multiFacetDefs) {
+    for (const val of selectedValues(filters, key)) {
+      const optLabel = opts.find((o) => o.value === val)?.label || val;
+      activeChips.push({ id: `${key}:${val}`, key, value: val, label: `${prefix}: ${optLabel}` });
+    }
+  }
+  for (const [key, prefix] of [
+    ['yearFrom', '起始年份'],
+    ['yearTo', '截止年份'],
+    ['marksMin', '最低分值'],
+    ['marksMax', '最高分值'],
+    ['syllabusRef', '考纲编号'],
+  ] as const) {
+    const val = scalarValue(filters, key);
+    if (val) activeChips.push({ id: `${key}:${val}`, key, label: `${prefix}: ${val}` });
+  }
+  const sortKeyVal = scalarValue(filters, 'sortKey');
+  if (sortKeyVal) {
+    activeChips.push({
+      id: `sortKey:${sortKeyVal}`,
+      key: 'sortKey',
+      label: `排序: ${sortKeyLabels[sortKeyVal] || sortKeyVal}`,
+    });
+  }
+  const sortDirVal = scalarValue(filters, 'sortDirection');
+  if (sortDirVal) {
+    activeChips.push({
+      id: `sortDirection:${sortDirVal}`,
+      key: 'sortDirection',
+      label: `方向: ${sortDirLabels[sortDirVal] || sortDirVal}`,
+    });
+  }
+  for (const [key, label] of [
+    ['primaryOnly', '仅主要考点'],
+    ['strictPaperSyllabus', '仅本学科考纲'],
+    ['includePending', '包含待复核'],
+  ] as const) {
+    if (scalarValue(filters, key) === 'true') {
+      activeChips.push({ id: key, key, label });
+    }
+  }
   const sourceFilterCount = [
     'paperId',
     'subtopic',
@@ -295,7 +467,7 @@ export function BankView({
     'sortDirection',
     'primaryOnly',
     'strictPaperSyllabus',
-  ].filter((key) => filters[key]).length;
+  ].reduce((sum, key) => sum + selectedValues(filters, key).length, 0);
   return (
     <div className="library-page bank-view page-enter">
       <div className="page-heading">
@@ -345,53 +517,76 @@ export function BankView({
           ))}
         </select>
         <button
-          className="secondary"
+          type="button"
+          className={'secondary' + (activeChips.length > 0 ? ' has-active-filters' : '')}
           aria-expanded={advanced}
           onClick={() => setAdvanced((v) => !v)}
         >
           <SlidersHorizontal size={17} />
           高级筛选
+          {activeChips.length > 0 && (
+            <span className="filter-count-badge" aria-label={`已选 ${activeChips.length} 项筛选`}>
+              {activeChips.length}
+            </span>
+          )}
         </button>
       </div>
+      {activeChips.length > 0 && (
+        <div className="active-filter-chips" role="region" aria-label="已选筛选条件">
+          {activeChips.map((chip) => (
+            <span className="filter-chip" key={chip.id}>
+              <span className="filter-chip-text">{chip.label}</span>
+              <button
+                type="button"
+                className="chip-remove"
+                aria-label={`移除筛选 ${chip.label}`}
+                onClick={() => removeChip(chip.key, chip.value)}
+              >
+                <X size={13} />
+              </button>
+            </span>
+          ))}
+          <button type="button" className="text-button chips-clear-all" onClick={clearAllChips}>
+            清除全部
+          </button>
+        </div>
+      )}
       {advanced && (
         <section className="bank-advanced" aria-label="高级筛选条件">
           <div className="bank-filter-grid">
-            {select(
-              'paperType',
-              '卷别',
-              Array.from(
-                new Map(
-                  packs
-                    .filter((p) => !subject || subject === p.id)
-                    .flatMap((p) =>
-                      Object.entries(p.papers).map(
-                        ([value, rule]) => [value, { value, en: rule.label, cn: '' }] as const,
-                      ),
-                    ),
-                ).values(),
-              ),
-            )}
-            {select('topic', '章节 · Chapter', options.topics)}
-            <label>
-              知识点 · Learning objective
-              <select
-                value={filters.tagId ? `${subject}:${filters.tagId}` : ''}
-                onChange={(e) => {
-                  const [code, id] = e.target.value.split(':');
-                  if (code && code !== subject) {
+            <MultiFacetSelect
+              label="卷别"
+              options={paperTypeOptions}
+              selected={selectedValues(filters, 'paperType')}
+              onToggle={(val) => toggleFacet('paperType', val)}
+              onClear={() => clearFacet('paperType')}
+            />
+            <MultiFacetSelect
+              label="章节 · Chapter"
+              options={topicOptions}
+              selected={selectedValues(filters, 'topic')}
+              onToggle={(val) => toggleFacet('topic', val)}
+              onClear={() => clearFacet('topic')}
+            />
+            <MultiFacetSelect
+              label="知识点 · Learning objective"
+              options={tagOptions}
+              selected={selectedValues(filters, 'tagId')}
+              onToggle={(val) => {
+                if (!subject && val.includes(':')) {
+                  const idx = val.indexOf(':');
+                  const code = val.slice(0, idx);
+                  const id = val.slice(idx + 1);
+                  if (code) {
                     onSubject(code);
-                    setFilters({ tagId: id || '' });
-                  } else field('tagId', id || '');
-                }}
-              >
-                <option value="">不限</option>
-                {options.tags.map((t) => (
-                  <option key={t.subject + t.tagId} value={`${t.subject}:${t.tagId}`}>
-                    {t.subject} · {t.syllabusRef} {bilingual(t.en, t.cn)}
-                  </option>
-                ))}
-              </select>
-            </label>
+                    setFilters(id ? { tagId: [id] } : {});
+                    return;
+                  }
+                }
+                toggleFacet('tagId', val);
+              }}
+              onClear={() => clearFacet('tagId')}
+            />
             {rangeFields('年份', ['yearFrom', 'yearTo'], 1990, 2100)}
             {rangeFields('分值', ['marksMin', 'marksMax'], 0, 500)}
           </div>
@@ -400,23 +595,56 @@ export function BankView({
               细化来源与排序{sourceFilterCount > 0 ? ` · ${sourceFilterCount} 项已选` : ''}
             </summary>
             <div className="bank-filter-grid">
-              {select('paperId', '原始试卷', options.paperIds)}
-              {select('subtopic', '小节 · Section', options.subtopics)}
+              <MultiFacetSelect
+                label="原始试卷"
+                options={paperIdOptions}
+                selected={selectedValues(filters, 'paperId')}
+                onToggle={(val) => toggleFacet('paperId', val)}
+                onClear={() => clearFacet('paperId')}
+              />
+              <MultiFacetSelect
+                label="小节 · Section"
+                options={subtopicOptions}
+                selected={selectedValues(filters, 'subtopic')}
+                onToggle={(val) => toggleFacet('subtopic', val)}
+                onClear={() => clearFacet('subtopic')}
+              />
               <label>
                 考纲编号
                 <input
-                  value={filters.syllabusRef || ''}
+                  value={scalarValue(filters, 'syllabusRef')}
                   onChange={(e) => field('syllabusRef', e.target.value)}
                   placeholder="如 2.1，包含下级考点"
                 />
               </label>
-              {select('season', '考季 · Season', options.seasons)}
-              {select('component', '试卷组件 · Component', options.components)}
-              {select('variant', '地区版本 · Variant', options.variants)}
-              {select('sourceType', '来源类型', [
-                { value: 'past_paper', en: 'Past paper', cn: '历年真题' },
-                { value: 'specimen', en: 'Specimen', cn: '样卷' },
-              ])}
+              <MultiFacetSelect
+                label="考季 · Season"
+                options={seasonOptions}
+                selected={selectedValues(filters, 'season')}
+                onToggle={(val) => toggleFacet('season', val)}
+                onClear={() => clearFacet('season')}
+              />
+              <MultiFacetSelect
+                label="试卷组件 · Component"
+                options={componentOptions}
+                selected={selectedValues(filters, 'component')}
+                onToggle={(val) => toggleFacet('component', val)}
+                onClear={() => clearFacet('component')}
+              />
+              <MultiFacetSelect
+                label="地区版本 · Variant"
+                options={variantOptions}
+                selected={selectedValues(filters, 'variant')}
+                onToggle={(val) => toggleFacet('variant', val)}
+                onClear={() => clearFacet('variant')}
+              />
+              <MultiFacetSelect
+                label="来源类型"
+                options={sourceTypeOptions}
+                selected={selectedValues(filters, 'sourceType')}
+                onToggle={(val) => toggleFacet('sourceType', val)}
+                onClear={() => clearFacet('sourceType')}
+              />
               {select('sortKey', '排序字段', [
                 { value: 'paper', en: 'Paper', cn: '原卷' },
                 { value: 'question', en: 'Question', cn: '题号' },
@@ -436,7 +664,7 @@ export function BankView({
                 <label key={k}>
                   <input
                     type="checkbox"
-                    checked={filters[k] === 'true'}
+                    checked={scalarValue(filters, k) === 'true'}
                     onChange={(e) => field(k, e.target.checked ? 'true' : '')}
                   />
                   {label}
@@ -446,6 +674,7 @@ export function BankView({
           </details>
           <div className="bank-filter-checks">
             <button
+              type="button"
               className="text-button"
               onClick={() => {
                 setFilters({});
@@ -461,7 +690,7 @@ export function BankView({
             <label>
               <input
                 type="checkbox"
-                checked={filters.includePending === 'true'}
+                checked={scalarValue(filters, 'includePending') === 'true'}
                 onChange={(e) => field('includePending', e.target.checked ? 'true' : '')}
               />
               在结果中显示待复核或低可信度的条目

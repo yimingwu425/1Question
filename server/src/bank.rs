@@ -4,6 +4,94 @@ use super::*;
 use std::collections::HashSet;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 pub type Filters = HashMap<String, String>;
+pub type MultiFilters = HashMap<String, Vec<String>>;
+pub const MAX_FACET_VALUES: usize = 50;
+pub const MULTI_VALUE_KEYS: &[&str] = &[
+    "topic",
+    "subtopic",
+    "tagId",
+    "tag",
+    "paperType",
+    "season",
+    "component",
+    "variant",
+    "sourceType",
+    "paperId",
+    "paper",
+];
+pub trait FilterSource {
+    fn first(&self, k: &str) -> Option<&str>;
+    fn values(&self, k: &str) -> Vec<&str>;
+    fn entries(&self) -> Vec<(&str, Vec<&str>)>;
+}
+impl FilterSource for Filters {
+    fn first(&self, k: &str) -> Option<&str> {
+        self.get(k).map(String::as_str).filter(|s| !s.is_empty())
+    }
+    fn values(&self, k: &str) -> Vec<&str> {
+        self.first(k).into_iter().collect()
+    }
+    fn entries(&self) -> Vec<(&str, Vec<&str>)> {
+        self.iter()
+            .map(|(k, v)| {
+                (
+                    k.as_str(),
+                    if v.is_empty() {
+                        vec![]
+                    } else {
+                        vec![v.as_str()]
+                    },
+                )
+            })
+            .collect()
+    }
+}
+impl FilterSource for MultiFilters {
+    fn first(&self, k: &str) -> Option<&str> {
+        self.get(k)
+            .and_then(|vs| vs.iter().map(String::as_str).find(|s| !s.is_empty()))
+    }
+    fn values(&self, k: &str) -> Vec<&str> {
+        self.get(k)
+            .map(|vs| {
+                vs.iter()
+                    .map(String::as_str)
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+    fn entries(&self) -> Vec<(&str, Vec<&str>)> {
+        self.iter()
+            .map(|(k, vs)| {
+                (
+                    k.as_str(),
+                    vs.iter()
+                        .map(String::as_str)
+                        .filter(|s| !s.is_empty())
+                        .collect(),
+                )
+            })
+            .collect()
+    }
+}
+pub fn from_pairs(pairs: Vec<(String, String)>) -> MultiFilters {
+    let mut out = MultiFilters::new();
+    for (k, v) in pairs {
+        if v.is_empty() {
+            continue;
+        }
+        if MULTI_VALUE_KEYS.contains(&k.as_str()) {
+            let entry = out.entry(k).or_default();
+            if !entry.contains(&v) {
+                entry.push(v);
+            }
+        } else {
+            out.insert(k, vec![v]);
+        }
+    }
+    out
+}
 pub fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
 }
@@ -23,17 +111,18 @@ pub fn top(q: &Value) -> String {
         text(q, "question_no").split('(').next().unwrap_or("")
     )
 }
-pub fn value(f: &Filters, k: &str) -> String {
-    f.get(k).cloned().unwrap_or_default()
+pub fn value<F: FilterSource>(f: &F, k: &str) -> String {
+    f.first(k).unwrap_or_default().to_owned()
 }
-pub fn flag(f: &Filters, k: &str) -> bool {
-    f.get(k)
-        .is_some_and(|s| ["true", "1", "on"].contains(&s.as_str()))
+pub fn values<'a, F: FilterSource>(f: &'a F, k: &str) -> Vec<&'a str> {
+    f.values(k)
 }
-fn num(f: &Filters, k: &str) -> Option<f64> {
-    f.get(k)
-        .filter(|s| !s.is_empty())
-        .and_then(|s| s.parse().ok())
+pub fn flag<F: FilterSource>(f: &F, k: &str) -> bool {
+    f.first(k)
+        .is_some_and(|s| ["true", "1", "on"].contains(&s))
+}
+fn num<F: FilterSource>(f: &F, k: &str) -> Option<f64> {
+    f.first(k).and_then(|s| s.parse().ok())
 }
 pub fn normalize(mut q: Value) -> Value {
     if q["legacy_metadata"].is_null() {
@@ -72,7 +161,7 @@ pub fn normalize(mut q: Value) -> Value {
     }
     q
 }
-pub fn validate(f: &Filters) -> Result<(), ApiError> {
+pub fn validate<F: FilterSource>(f: &F) -> Result<(), ApiError> {
     let allowed = [
         "query",
         "q",
@@ -111,9 +200,12 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
         "role",
         "sort",
     ];
-    for (k, v) in f {
-        if !v.is_empty() && !allowed.contains(&k.as_str()) {
+    for (k, vs) in f.entries() {
+        if !vs.is_empty() && !allowed.contains(&k) {
             return Err(bad(format!("不支持筛选参数 {k}，未扩大搜索范围")));
+        }
+        if MULTI_VALUE_KEYS.contains(&k) && vs.len() > MAX_FACET_VALUES {
+            return Err(bad(format!("{k} 最多选择 {MAX_FACET_VALUES} 项")));
         }
     }
     for (k, options) in [
@@ -135,20 +227,17 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
             ],
         ),
     ] {
-        if f.get(k)
-            .is_some_and(|s| !s.is_empty() && !options.contains(&s.as_str()))
-        {
+        if f.values(k).iter().any(|s| !options.contains(s)) {
             return Err(bad(format!("{k} 无效")));
         }
     }
     for k in [
         "year", "yearFrom", "yearTo", "marksMin", "marksMax", "limit", "offset",
     ] {
-        if f.get(k).is_some_and(|s| {
-            !s.is_empty()
-                && s.parse::<f64>()
-                    .ok()
-                    .is_none_or(|n| !n.is_finite() || n < 0.0)
+        if f.first(k).is_some_and(|s| {
+            s.parse::<f64>()
+                .ok()
+                .is_none_or(|n| !n.is_finite() || n < 0.0)
         }) {
             return Err(bad(format!("{k} 必须是非负数")));
         }
@@ -163,9 +252,18 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
             return Err(bad("筛选范围的起点不能大于终点"));
         }
     }
-    let subject=value(f,"subject");let paper=value(f,"paperType");
-    if !subject.is_empty()&&packs::get(&subject).is_none(){return Err(bad("学科包未安装"))}
-    if !paper.is_empty()&&!packs::all().iter().any(|(id,p)|(subject.is_empty()||id==&subject)&&!p.rules[&paper].is_null()){return Err(bad("当前学科不支持这个卷别"))}
+    let subject = value(f, "subject");
+    if !subject.is_empty() && packs::get(&subject).is_none() {
+        return Err(bad("学科包未安装"));
+    }
+    for paper in f.values("paperType") {
+        if !packs::all()
+            .iter()
+            .any(|(id, p)| (subject.is_empty() || id == &subject) && !p.rules[paper].is_null())
+        {
+            return Err(bad("当前学科不支持这个卷别"));
+        }
+    }
     for k in [
         "primaryOnly",
         "includeSecondary",
@@ -175,9 +273,9 @@ pub fn validate(f: &Filters) -> Result<(), ApiError> {
         "excludeLowConfidence",
         "strictPaperSyllabus",
     ] {
-        if f.get(k).is_some_and(|s| {
-            !s.is_empty() && !["true", "false", "1", "0", "on", "off"].contains(&s.as_str())
-        }) {
+        if f.first(k)
+            .is_some_and(|s| !["true", "false", "1", "0", "on", "off"].contains(&s))
+        {
             return Err(bad(format!("{k} 必须是布尔值")));
         }
     }
@@ -203,7 +301,7 @@ pub fn natural(a: &str, b: &str) -> std::cmp::Ordering {
     aa.len().cmp(&bb.len())
 }
 #[cfg(test)]
-pub fn selected(qs: Vec<Value>, f: &Filters) -> Result<Vec<Value>, ApiError> {
+pub fn selected<F: FilterSource>(qs: Vec<Value>, f: &F) -> Result<Vec<Value>, ApiError> {
     validate(f)?;
     let essays: HashSet<String> = qs
         .iter()
@@ -211,7 +309,7 @@ pub fn selected(qs: Vec<Value>, f: &Filters) -> Result<Vec<Value>, ApiError> {
         .map(top)
         .collect();
     let primary = flag(f, "primaryOnly")
-        || f.get("includeSecondary")
+        || f.first("includeSecondary")
             .is_some_and(|s| s == "false" || s == "0");
     let keyword = value(f, "keyword");
     // Match SQLite LIKE wildcard semantics used by the previous bank.
@@ -227,32 +325,182 @@ pub fn selected(qs: Vec<Value>, f: &Filters) -> Result<Vec<Value>, ApiError> {
             .collect::<String>()
     );
     let matcher = regex::Regex::new(&pattern).map_err(internal)?;
-    let mut rows:Vec<Value>=qs.into_iter().filter(|q|{
-        let raw=&q["legacy_metadata"]["question"];let p=if q["legacy_metadata"]["paper"].is_object(){&q["legacy_metadata"]["paper"]}else{&q["source_metadata"]};
-        let eq=|key:&str,v:&str| f.get(key).is_none_or(|s|s.is_empty()||s==v);
-        if !eq("subject",text(q,"subject"))||!eq("sourceType",text(p,"source_type"))||!eq("component",text(p,"component"))||!eq("variant",text(p,"variant"))||!eq("paperId",text(q,"source"))||!eq("paper",text(q,"source"))||!eq("season",text(p,"season"))||!eq("confidence",text(raw,"confidence")){return false;}
-        if let Some(pt)=f.get("paperType").filter(|s|!s.is_empty()){
-            let base=if pt.starts_with("paper2"){"paper2"}else{pt};if text(q,"paper_type")!=base{return false;}
-            if ["paper2dr","paper2essay"].contains(&pt.as_str())&&text(q,"subject")!="9708"{return false;}
-            if text(q,"subject")=="9708"&&((pt=="paper2dr"&&essays.contains(&top(q)))||(pt=="paper2essay"&&!essays.contains(&top(q)))){return false;}
-        }
-        for (key,n,op) in [("year",number(q,"year"),0),("yearFrom",number(q,"year"),1),("yearTo",number(q,"year"),2),("marksMin",number(q,"marks"),1),("marksMax",number(q,"marks"),2)]{if num(f,key).is_some_and(|v|match op{0=>n!=v,1=>n<v,_=>n>v}){return false;}}
-        if flag(f,"needsReview")&&raw["needs_review"]!=1{return false;}
-        if flag(f,"excludeReview")&&raw["needs_review"]!=0{return false;}
-        if flag(f,"excludeLowConfidence")&&raw["confidence"]=="low"{return false;}
-        if flag(f,"strictPaperSyllabus"){
-            let max=if text(q,"subject")=="9702"{11}else{6};
-            let chapters:Vec<i64>=tags(q).map(|t|text(t,"syllabus_ref").split('.').next().unwrap_or("").parse().unwrap_or(0)).collect();
-            if chapters.is_empty()||chapters.iter().any(|c|!(1..=max).contains(c)){return false;}
-        }
-        let eligible=||tags(q).filter(|t|(!primary||t["tag_role"]=="primary")&&match value(f,"role").as_str(){"primary"=>t["tag_role"]=="primary","secondary"=>t["tag_role"]=="secondary",_=>true});
-        for (fk,tk) in [("topic","topic"),("subtopic","subtopic"),("tagId","tag_id"),("tag","tag_id")] {if f.get(fk).filter(|s|!s.is_empty()).is_some_and(|s|!eligible().any(|t|text(t,tk)==s)&&!(fk=="topic"&&q["legacy_metadata"].is_null()&&q["topics"].as_array().is_some_and(|ts|ts.iter().any(|t|t==s)))){return false;}}
-        if f.get("syllabusRef").filter(|s|!s.is_empty()).is_some_and(|s|!eligible().any(|t|text(t,"syllabus_ref")==s||text(t,"syllabus_ref").starts_with(&format!("{s}.")))){return false;}
-        if f.get("knowledgePointText").filter(|s|!s.is_empty()).is_some_and(|s|!eligible().any(|t|["knowledge_point_cn","knowledge_point_en","keywords"].iter().any(|k|text(t,k).to_lowercase().contains(&s.to_lowercase())))){return false;}
-        if !keyword.is_empty()&&!([text(q,"source"),text(p,"qp_file"),text(p,"ms_file"),text(q,"question_no"),text(raw,"evidence")].iter().any(|s|matcher.is_match(s))||tags(q).any(|t|["tag_id","topic","topic_cn","subtopic","subtopic_cn","knowledge_point_cn","knowledge_point_en","keywords"].iter().any(|k|matcher.is_match(text(t,k))))||(q["legacy_metadata"].is_null()&&matcher.is_match(&json!({"text":q["text"],"answer":q["answer"],"title":q["title"],"topics":q["topics"]}).to_string()))){return false;}
-        let query=f.get("query").or_else(||f.get("q")).map(|s|s.to_lowercase()).unwrap_or_default();
-        query.is_empty()||q.to_string().to_lowercase().contains(&query)
-    }).collect();
+    let mut rows: Vec<Value> = qs
+        .into_iter()
+        .filter(|q| {
+            let raw = &q["legacy_metadata"]["question"];
+            let p = if q["legacy_metadata"]["paper"].is_object() {
+                &q["legacy_metadata"]["paper"]
+            } else {
+                &q["source_metadata"]
+            };
+            let eq = |key: &str, v: &str| {
+                let vs = f.values(key);
+                vs.is_empty() || vs.contains(&v)
+            };
+            if !eq("subject", text(q, "subject"))
+                || !eq("sourceType", text(p, "source_type"))
+                || !eq("component", text(p, "component"))
+                || !eq("variant", text(p, "variant"))
+                || !eq("paperId", text(q, "source"))
+                || !eq("paper", text(q, "source"))
+                || !eq("season", text(p, "season"))
+                || !eq("confidence", text(raw, "confidence"))
+            {
+                return false;
+            }
+            let pts = f.values("paperType");
+            if !pts.is_empty() {
+                let matched = pts.iter().any(|pt| {
+                    let base = if pt.starts_with("paper2") {
+                        "paper2"
+                    } else {
+                        pt
+                    };
+                    if text(q, "paper_type") != base {
+                        return false;
+                    }
+                    if ["paper2dr", "paper2essay"].contains(pt) && text(q, "subject") != "9708" {
+                        return false;
+                    }
+                    if text(q, "subject") == "9708"
+                        && ((*pt == "paper2dr" && essays.contains(&top(q)))
+                            || (*pt == "paper2essay" && !essays.contains(&top(q))))
+                    {
+                        return false;
+                    }
+                    true
+                });
+                if !matched {
+                    return false;
+                }
+            }
+            for (key, n, op) in [
+                ("year", number(q, "year"), 0),
+                ("yearFrom", number(q, "year"), 1),
+                ("yearTo", number(q, "year"), 2),
+                ("marksMin", number(q, "marks"), 1),
+                ("marksMax", number(q, "marks"), 2),
+            ] {
+                if num(f, key).is_some_and(|v| match op {
+                    0 => n != v,
+                    1 => n < v,
+                    _ => n > v,
+                }) {
+                    return false;
+                }
+            }
+            if flag(f, "needsReview") && raw["needs_review"] != 1 {
+                return false;
+            }
+            if flag(f, "excludeReview") && raw["needs_review"] != 0 {
+                return false;
+            }
+            if flag(f, "excludeLowConfidence") && raw["confidence"] == "low" {
+                return false;
+            }
+            if flag(f, "strictPaperSyllabus") {
+                let max = if text(q, "subject") == "9702" { 11 } else { 6 };
+                let chapters: Vec<i64> = tags(q)
+                    .map(|t| {
+                        text(t, "syllabus_ref")
+                            .split('.')
+                            .next()
+                            .unwrap_or("")
+                            .parse()
+                            .unwrap_or(0)
+                    })
+                    .collect();
+                if chapters.is_empty() || chapters.iter().any(|c| !(1..=max).contains(c)) {
+                    return false;
+                }
+            }
+            let eligible = || {
+                tags(q).filter(|t| {
+                    (!primary || t["tag_role"] == "primary")
+                        && match value(f, "role").as_str() {
+                            "primary" => t["tag_role"] == "primary",
+                            "secondary" => t["tag_role"] == "secondary",
+                            _ => true,
+                        }
+                })
+            };
+            for (fk, tk) in [
+                ("topic", "topic"),
+                ("subtopic", "subtopic"),
+                ("tagId", "tag_id"),
+                ("tag", "tag_id"),
+            ] {
+                let vs = f.values(fk);
+                if !vs.is_empty()
+                    && !vs.iter().any(|s| {
+                        eligible().any(|t| text(t, tk) == *s)
+                            || (fk == "topic"
+                                && q["legacy_metadata"].is_null()
+                                && q["topics"]
+                                    .as_array()
+                                    .is_some_and(|ts| ts.iter().any(|t| t == *s)))
+                    })
+                {
+                    return false;
+                }
+            }
+            if f.first("syllabusRef").is_some_and(|s| {
+                !eligible().any(|t| {
+                    text(t, "syllabus_ref") == s
+                        || text(t, "syllabus_ref").starts_with(&format!("{s}."))
+                })
+            }) {
+                return false;
+            }
+            if f.first("knowledgePointText").is_some_and(|s| {
+                !eligible().any(|t| {
+                    ["knowledge_point_cn", "knowledge_point_en", "keywords"]
+                        .iter()
+                        .any(|k| text(t, k).to_lowercase().contains(&s.to_lowercase()))
+                })
+            }) {
+                return false;
+            }
+            if !keyword.is_empty()
+                && !([
+                    text(q, "source"),
+                    text(p, "qp_file"),
+                    text(p, "ms_file"),
+                    text(q, "question_no"),
+                    text(raw, "evidence"),
+                ]
+                .iter()
+                .any(|s| matcher.is_match(s))
+                    || tags(q).any(|t| {
+                        [
+                            "tag_id",
+                            "topic",
+                            "topic_cn",
+                            "subtopic",
+                            "subtopic_cn",
+                            "knowledge_point_cn",
+                            "knowledge_point_en",
+                            "keywords",
+                        ]
+                        .iter()
+                        .any(|k| matcher.is_match(text(t, k)))
+                    })
+                    || (q["legacy_metadata"].is_null()
+                        && matcher.is_match(
+                            &json!({"text":q["text"],"answer":q["answer"],"title":q["title"],"topics":q["topics"]}).to_string(),
+                        )))
+            {
+                return false;
+            }
+            let query = f
+                .first("query")
+                .or_else(|| f.first("q"))
+                .map(|s| s.to_lowercase())
+                .unwrap_or_default();
+            query.is_empty() || q.to_string().to_lowercase().contains(&query)
+        })
+        .collect();
     rows.sort_by(|a, b| {
         let custom = match value(f, "sortKey").as_str() {
             "marks" => number(a, "marks").total_cmp(&number(b, "marks")),
@@ -306,13 +554,14 @@ pub fn selected(qs: Vec<Value>, f: &Filters) -> Result<Vec<Value>, ApiError> {
 }
 pub async fn questions(
     State(app): State<App>,
-    Query(mut f): Query<Filters>,
+    Query(pairs): Query<Vec<(String, String)>>,
 ) -> Result<Json<Value>, ApiError> {
     // Review flags are opt-in on the interactive list; other selection callers keep their own policy.
+    let mut f = from_pairs(pairs);
     validate(&f)?;
     if !flag(&f, "includePending") && !flag(&f, "needsReview") {
-        f.insert("excludeReview".into(), "true".into());
-        f.insert("excludeLowConfidence".into(), "true".into());
+        f.insert("excludeReview".into(), vec!["true".into()]);
+        f.insert("excludeLowConfidence".into(), vec!["true".into()]);
     }
     let offset = num(&f, "offset").unwrap_or(0.) as usize;
     let limit = (num(&f, "limit").unwrap_or(100.) as usize).clamp(1, 500);
@@ -425,5 +674,48 @@ mod tests {
         f.insert("yearFrom".into(), "2026".into());
         f.insert("yearTo".into(), "2020".into());
         assert!(validate(&f).is_err());
+    }
+
+    #[test]
+    fn validates_multi_value_facets_paper_types_enums_and_caps() {
+        let valid = from_pairs(vec![
+            ("subject".into(), "9708".into()),
+            ("paperType".into(), "paper2dr".into()),
+            ("paperType".into(), "paper2essay".into()),
+            ("sourceType".into(), "past_paper".into()),
+            ("sourceType".into(), "specimen".into()),
+            ("topic".into(), "Work, energy and power".into()),
+            ("topic".into(), "Forces, density and pressure".into()),
+            ("season".into(), "s".into()),
+            ("season".into(), "w".into()),
+        ]);
+        assert!(validate(&valid).is_ok());
+        assert_eq!(
+            values(&valid, "topic"),
+            vec!["Work, energy and power", "Forces, density and pressure"]
+        );
+
+        let bad_paper = from_pairs(vec![
+            ("subject".into(), "9708".into()),
+            ("paperType".into(), "paper2dr".into()),
+            ("paperType".into(), "not_a_paper".into()),
+        ]);
+        assert!(validate(&bad_paper).is_err());
+
+        let bad_source = from_pairs(vec![
+            ("sourceType".into(), "past_paper".into()),
+            ("sourceType".into(), "invalid".into()),
+        ]);
+        assert!(validate(&bad_source).is_err());
+
+        let bad_key = from_pairs(vec![("unknownFacet".into(), "x".into())]);
+        assert!(validate(&bad_key).is_err());
+
+        let too_many = from_pairs(
+            (0..=MAX_FACET_VALUES)
+                .map(|i| ("topic".into(), format!("T{i}")))
+                .collect(),
+        );
+        assert!(validate(&too_many).is_err());
     }
 }

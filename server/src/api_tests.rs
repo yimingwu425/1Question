@@ -170,3 +170,136 @@ async fn uninstall_prunes_only_unreferenced_sources_and_basket_items() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn questions_route_accepts_repeated_multi_value_facet_params() {
+    let (_dir, app) = app();
+    {
+        let db = app.db.lock().unwrap();
+        for q in [
+            json!({
+                "id": "q1",
+                "subject": "9702",
+                "source": "9702_s24_12",
+                "question_no": "1",
+                "paper_type": "paper1",
+                "year": 2024,
+                "marks": 1,
+                "legacy_metadata": {
+                    "question": {"confidence": "high", "needs_review": 0},
+                    "paper": {"season": "s", "component": "12", "variant": "2", "source_type": "past_paper"},
+                    "tags": [{"tag_id": "t1", "tag_role": "primary", "topic": "A"}]
+                }
+            }),
+            json!({
+                "id": "q2",
+                "subject": "9702",
+                "source": "9702_w24_22",
+                "question_no": "2",
+                "paper_type": "paper2",
+                "year": 2024,
+                "marks": 5,
+                "legacy_metadata": {
+                    "question": {"confidence": "high", "needs_review": 0},
+                    "paper": {"season": "w", "component": "22", "variant": "2", "source_type": "past_paper"},
+                    "tags": [{"tag_id": "t2", "tag_role": "primary", "topic": "B"}]
+                }
+            }),
+            json!({
+                "id": "q3",
+                "subject": "9702",
+                "source": "9702_m24_22",
+                "question_no": "3",
+                "paper_type": "paper2",
+                "year": 2024,
+                "marks": 5,
+                "legacy_metadata": {
+                    "question": {"confidence": "high", "needs_review": 0},
+                    "paper": {"season": "m", "component": "22", "variant": "2", "source_type": "past_paper"},
+                    "tags": [{"tag_id": "t1", "tag_role": "primary", "topic": "A"}]
+                }
+            }),
+            json!({
+                "id": "e1",
+                "subject": "9708",
+                "source": "9708_s24_22",
+                "question_no": "1(a)",
+                "paper_type": "paper2",
+                "year": 2024,
+                "marks": 4,
+                "legacy_metadata": {
+                    "question": {"confidence": "high", "needs_review": 0},
+                    "paper": {"season": "s", "component": "22", "variant": "2", "source_type": "past_paper"},
+                    "tags": [{"tag_id": "e1", "tag_role": "primary", "topic": "Macro"}]
+                }
+            }),
+            json!({
+                "id": "e2",
+                "subject": "9708",
+                "source": "9708_s24_22",
+                "question_no": "2(a)",
+                "paper_type": "paper2",
+                "year": 2024,
+                "marks": 12,
+                "legacy_metadata": {
+                    "question": {"confidence": "high", "needs_review": 0},
+                    "paper": {"season": "s", "component": "22", "variant": "2", "source_type": "past_paper"},
+                    "tags": [{"tag_id": "e2", "tag_role": "primary", "topic": "Micro"}]
+                }
+            }),
+        ] {
+            db.execute(
+                "INSERT INTO questions(id,subject,data) VALUES(?1,?2,?3)",
+                params![
+                    q["id"].as_str().unwrap(),
+                    q["subject"].as_str().unwrap(),
+                    q.to_string()
+                ],
+            )
+            .unwrap();
+        }
+    }
+
+    let (status, body) = call(
+        &app,
+        "GET",
+        "/api/questions?subject=9702&topic=A&topic=B&season=s&season=w",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let mut ids: Vec<&str> = body["questions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|q| q["id"].as_str().unwrap())
+        .collect();
+    ids.sort();
+    assert_eq!(ids, vec!["q1", "q2"]);
+
+    let (status, body) = call(
+        &app,
+        "GET",
+        "/api/questions?subject=9708&paperType=paper2dr&paperType=paper2essay",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let mut ids: Vec<&str> = body["questions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|q| q["id"].as_str().unwrap())
+        .collect();
+    ids.sort();
+    assert_eq!(ids, vec!["e1", "e2"]);
+
+    let (status, _) = call(
+        &app,
+        "GET",
+        "/api/questions?subject=9708&paperType=paper2dr&paperType=invalid",
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
