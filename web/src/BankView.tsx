@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { type PreviewRole, type Question, questionSummary, request, subjectLabel } from './api';
 import './bank.css';
+import { EmptyLibraryState } from './EmptyLibraryState';
 import { QuestionPreview } from './QuestionPreview';
 type Filters = Record<string, string>;
 export type BankState = {
@@ -57,6 +58,7 @@ export function BankView({
   initialState,
   onState,
   onBasketWrite,
+  libraryCount,
 }: {
   subject: string;
   query: string;
@@ -67,8 +69,10 @@ export function BankView({
   initialState?: BankState;
   onState?: (state: BankState) => void;
   onBasketWrite?: (pending: boolean) => void;
+  libraryCount?: number | null;
 }) {
   const packs = usePacks();
+  const isEmptyLibrary = libraryCount === 0;
 
   const [filters, setFilters] = useState<Filters>(initialState?.filters || {}),
     [options, setOptions] = useState<Options>(empty),
@@ -99,6 +103,7 @@ export function BankView({
     [filters, applied, offset, advanced, onState],
   );
   useEffect(() => {
+    if (isEmptyLibrary) return;
     let current = true;
     request<Options>('/api/filter-options?' + new URLSearchParams({ subject }))
       .then((r) => {
@@ -110,7 +115,7 @@ export function BankView({
     return () => {
       current = false;
     };
-  }, [subject]);
+  }, [isEmptyLibrary, subject]);
   useEffect(() => {
     const next: Filters = { ...filters, subject, query };
     if (
@@ -126,6 +131,13 @@ export function BankView({
     return () => clearTimeout(t);
   }, [filters, subject, query, applied]);
   useEffect(() => {
+    if (isEmptyLibrary) {
+      setLoading(false);
+      setRows([]);
+      setTotal(0);
+      setError('');
+      return;
+    }
     let current = true;
     setLoading(true);
     setError('');
@@ -147,8 +159,9 @@ export function BankView({
     return () => {
       current = false;
     };
-  }, [applied, offset]);
+  }, [isEmptyLibrary, applied, offset]);
   useEffect(() => {
+    if (isEmptyLibrary) return;
     const ctrl = new AbortController();
     setBasketReady(false);
     setBasketError('');
@@ -174,7 +187,7 @@ export function BankView({
         setBasketError((e instanceof Error && e.message) || '暂时无法读取试卷篮');
       });
     return () => ctrl.abort();
-  }, [packs, basketAttempt]);
+  }, [isEmptyLibrary, packs, basketAttempt]);
   const basketAlert = basketError && (
     <p className="warning" role="alert">
       {basketError}
@@ -296,6 +309,18 @@ export function BankView({
     'primaryOnly',
     'strictPaperSyllabus',
   ].filter((key) => filters[key]).length;
+  if (isEmptyLibrary) {
+    return (
+      <div className="library-page bank-view page-enter">
+        <div className="page-heading">
+          <div>
+            <h1>题库挑题</h1>
+          </div>
+        </div>
+        <EmptyLibraryState />
+      </div>
+    );
+  }
   return (
     <div className="library-page bank-view page-enter">
       <div className="page-heading">
@@ -483,6 +508,17 @@ export function BankView({
               <FileText />
               <h3>没有匹配的题目</h3>
               <p>调整章节、年份或关键词后再试。</p>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setFilters({});
+                  onQuery('');
+                  onSubject('');
+                }}
+              >
+                重置筛选条件
+              </button>
             </div>
           ) : (
             <div className="question-list">

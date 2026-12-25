@@ -14,6 +14,7 @@ import {
   type CompositionQuestion,
 } from './CompositionQuestionList';
 import { PrintPreview } from './PrintPreview';
+import { EmptyLibraryState } from './EmptyLibraryState';
 import { usePacks, defaultSubject, packFor } from './subjectPacks';
 import './composer.css';
 
@@ -78,14 +79,17 @@ export function ComposerView({
   visible = true,
   basketPending = false,
   basketRevision = 0,
+  libraryCount,
 }: {
   onOpen: (id: string, minutes?: number) => void;
   seed?: ComposerSeed;
   visible?: boolean;
   basketPending?: boolean;
   basketRevision?: number;
+  libraryCount?: number | null;
 }) {
   const packs = usePacks();
+  const isEmptyLibrary = libraryCount === 0;
   const [subject, setSubject] = useState(() => seed?.subject || defaultSubject());
   const [paper, setPaper] = useState(seed?.paper || 'paper1');
   const [mode, setMode] = useState('assignment');
@@ -265,7 +269,7 @@ export function ComposerView({
   );
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || isEmptyLibrary) return;
     const ctrl = new AbortController();
     const params = new URLSearchParams({ subject });
     if (paper)
@@ -286,13 +290,13 @@ export function ComposerView({
         if (!ctrl.signal.aborted) setTreeBusy(false);
       });
     return () => ctrl.abort();
-  }, [visible, subject, paper, from, to]);
+  }, [visible, isEmptyLibrary, subject, paper, from, to]);
 
   useEffect(() => {
     // Recheck when entering the page, or when a Bank write finishes after navigation.
     setBasket(null);
     setBasketError('');
-    if (!visible || basketPending) return;
+    if (!visible || basketPending || isEmptyLibrary) return;
     const ctrl = new AbortController();
     request<{ questions?: Question[] }>('/api/basket?subject=' + encodeURIComponent(subject), {
       signal: ctrl.signal,
@@ -310,7 +314,7 @@ export function ComposerView({
         if (!ctrl.signal.aborted) setBasketError(e.message || '暂时无法读取试卷篮');
       });
     return () => ctrl.abort();
-  }, [visible, subject, basketPending, basketRevision, basketRetry]);
+  }, [visible, isEmptyLibrary, subject, basketPending, basketRevision, basketRetry]);
 
   const basePaper = paper.endsWith('dr') || paper.endsWith('essay') ? 'paper2' : paper;
   const basketReady =
@@ -505,6 +509,19 @@ export function ComposerView({
     } finally {
       if (epoch === selectionEpoch.current) setExportBusy(false);
     }
+  }
+
+  if (isEmptyLibrary) {
+    return (
+      <div className="library-tools page-enter">
+        <div className="page-heading">
+          <div>
+            <h1>智能组卷</h1>
+          </div>
+        </div>
+        <EmptyLibraryState />
+      </div>
+    );
   }
 
   const hasOutput = !!(result || error);

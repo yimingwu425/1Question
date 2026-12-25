@@ -222,3 +222,54 @@ test('reports a directory read failure without uploading a partial scan', async 
   expect((await screen.findByRole('alert')).textContent).toBe('目录读取失败');
   expect(calls('/api/folder-scan')).toHaveLength(0);
 });
+
+test('renders visible dropzone with drag-over highlight, visible limits, post-scan links, scanned papers, and no duplicate theme control', async () => {
+  let scanned = false;
+  vi.mocked(request).mockImplementation(async (url) => {
+    if (url === '/api/folder-scan') {
+      scanned = true;
+      return { indexed_papers: 1, new_questions: 32, warnings: [] };
+    }
+    if (url === '/api/library-summary') {
+      return {
+        total_questions: scanned ? 32 : 0,
+        scanned_papers: scanned
+          ? [
+              {
+                subject: '9702',
+                source: '9702_m24_qp_12',
+                year: 2024,
+                season: 'm',
+                variant: '12',
+                paper_type: 'paper1',
+                question_count: 32,
+              },
+            ]
+          : [],
+      };
+    }
+    return { packs: [] };
+  });
+  const { container } = render(<PacksView onChange={vi.fn()} />);
+  expect(screen.queryByRole('combobox', { name: '外观' })).toBeNull();
+  const limitHint = await screen.findByText(/单次扫描上限 240 MiB，单份 PDF 上限 25 MiB/);
+  expect(limitHint.classList.contains('sr-only')).toBe(false);
+  expect(screen.getByText('拖入 .1qpack 数据包或 1Paper 原卷文件夹')).toBeTruthy();
+
+  const dropArea = container.querySelector('.qpack-drop')!;
+  const dropzone = container.querySelector('.packs-dropzone')!;
+  fireEvent.dragEnter(dropArea);
+  expect(dropzone.classList.contains('is-dragging')).toBe(true);
+  fireEvent.dragLeave(dropArea);
+  expect(dropzone.classList.contains('is-dragging')).toBe(false);
+
+  fireEvent.change(folderInputs(container)[0], {
+    target: { files: [file('9702_m24_qp_12.pdf', 1), file('9702_m24_ms_12.pdf', 1)] },
+  });
+  await screen.findByText(/扫描 1 套原卷，新增 32 道题/);
+  const statusBanner = screen.getByRole('status');
+  expect(statusBanner.querySelector('a[href="#/bank"]')?.textContent).toContain('在题库中查看');
+  expect(statusBanner.querySelector('a[href="#/coverage"]')?.textContent).toContain('查看考纲分布');
+  expect(await screen.findByText('2024 m24 qp_12 / ms_12')).toBeTruthy();
+  expect(screen.getByText('32 题')).toBeTruthy();
+});

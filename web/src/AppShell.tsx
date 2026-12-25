@@ -27,7 +27,7 @@ export function App() {
   const [openRole, setOpenRole] = useState<PreviewRole>('qp');
   const [basketWrites, setBasketWrites] = useState({ pending: 0, revision: 0 });
   const w = useWorkspace();
-  const reloadPacks = useLibrarySync();
+  const { libraryCount, reload: reloadPacks } = useLibrarySync();
   useEffect(() => {
     const update = () => {
       const next = pageFromHash();
@@ -85,6 +85,7 @@ export function App() {
         {error && <p role="alert">{error}</p>}
         {page === 'coverage' && (
           <CoverageView
+            libraryCount={libraryCount}
             onFind={w.findPoint}
             onCompose={(seed) => {
               setComposeSeed(seed);
@@ -94,6 +95,7 @@ export function App() {
         )}
         {page === 'bank' && (
           <BankView
+            libraryCount={libraryCount}
             initialState={w.bankState}
             onState={w.setBankState}
             initialTag={w.pointFilter}
@@ -116,6 +118,7 @@ export function App() {
         {visitedCompose && (
           <div hidden={page !== 'compose'}>
             <ComposerView
+              libraryCount={libraryCount}
               onOpen={(id) => void open(id)}
               seed={composeSeed}
               visible={page === 'compose'}

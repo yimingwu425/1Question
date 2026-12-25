@@ -403,6 +403,41 @@ pub async fn options(
     Ok(Json(result))
 }
 
+pub async fn summary(State(app): State<App>) -> Result<Json<Value>, ApiError> {
+    let db = app.db.lock().unwrap();
+    let total_questions: u64 = db
+        .query_row("SELECT count(*) FROM questions", [], |r| r.get(0))
+        .map_err(internal)?;
+    let mut stmt = db
+        .prepare(
+            "SELECT b.subject, coalesce(b.source, ''), b.year, coalesce(b.season, ''), coalesce(b.variant, ''), coalesce(b.paper_type, ''), count(*)
+             FROM bank_index b
+             WHERE b.status = 'unclassified'
+               AND NOT EXISTS (SELECT 1 FROM qpack_questions pq WHERE pq.question_id = b.id)
+             GROUP BY b.subject, b.source, b.year, b.season, b.variant, b.paper_type
+             ORDER BY coalesce(b.year, 0) DESC, b.subject ASC, b.source ASC",
+        )
+        .map_err(internal)?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(json!({
+                "subject": r.get::<_, String>(0)?,
+                "source": r.get::<_, String>(1)?,
+                "year": r.get::<_, Option<i64>>(2)?,
+                "season": r.get::<_, String>(3)?,
+                "variant": r.get::<_, String>(4)?,
+                "paper_type": r.get::<_, String>(5)?,
+                "question_count": r.get::<_, u64>(6)?,
+            }))
+        })
+        .map_err(internal)?;
+    let scanned_papers = rows.collect::<Result<Vec<_>, _>>().map_err(internal)?;
+    Ok(Json(json!({
+        "total_questions": total_questions,
+        "scanned_papers": scanned_papers,
+    })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

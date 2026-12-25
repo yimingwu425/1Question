@@ -263,3 +263,44 @@ test('shows the first available syllabus label without hiding a modern topic', a
     [...container.querySelectorAll('.q-meta')].map((el) => el.textContent?.split(' · ').pop()),
   ).toEqual(['现代标签', '旧知识点', '旧章节', '3.1.2', '未标考纲', '待标注考点']);
 });
+
+test('shows EmptyLibraryState when libraryCount is 0 without blaming filters', () => {
+  render(
+    <BankView
+      libraryCount={0}
+      subject="9702"
+      query=""
+      onSubject={vi.fn()}
+      onQuery={vi.fn()}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('region', { name: '本地题库为空' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '前往数据包管理' }).getAttribute('href')).toBe('#/packs');
+  expect(screen.queryByText('没有匹配的题目')).toBeNull();
+  expect(vi.mocked(request)).not.toHaveBeenCalled();
+});
+
+test('shows filter-mismatch message with reset button when libraryCount > 0 and no rows match', async () => {
+  const onSubject = vi.fn();
+  const onQuery = vi.fn();
+  vi.mocked(request).mockImplementation(async (path) => {
+    if (path.startsWith('/api/questions?')) return { questions: [], total: 0 } as never;
+    return {} as never;
+  });
+  render(
+    <BankView
+      libraryCount={12}
+      subject="9702"
+      query="不存在的考点"
+      onSubject={onSubject}
+      onQuery={onQuery}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(await screen.findByText('没有匹配的题目')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: '本地题库为空' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '重置筛选条件' }));
+  expect(onQuery).toHaveBeenCalledWith('');
+  expect(onSubject).toHaveBeenCalledWith('');
+});

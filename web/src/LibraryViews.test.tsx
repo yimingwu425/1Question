@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { QuestionDialog } from './QuestionDialog';
 import { CoverageView } from './CoverageView';
+import { ComposerView } from './LibraryTools';
 import { ReplacementDrawer } from './ReplacementDrawer';
 import { request, type PdfRegion } from './api';
 vi.mock('./api', () => ({ request: vi.fn() }));
@@ -68,4 +69,33 @@ test('replacement selects only the candidate whose preview loaded', async () => 
   await screen.findByRole('region', { name: '候选评分标准' });
   fireEvent.click(button);
   expect(choose).toHaveBeenCalledWith('b');
+});
+
+test('CoverageView and ComposerView render EmptyLibraryState when libraryCount is 0', () => {
+  const coverage = render(<CoverageView libraryCount={0} onFind={vi.fn()} onCompose={vi.fn()} />);
+  expect(screen.getByRole('region', { name: '本地题库为空' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '前往数据包管理' }).getAttribute('href')).toBe('#/packs');
+  expect(screen.queryByText('真题记录')).toBeNull();
+  expect(screen.queryByText('0.00%')).toBeNull();
+  coverage.unmount();
+
+  render(<ComposerView libraryCount={0} onOpen={vi.fn()} />);
+  expect(screen.getByRole('region', { name: '本地题库为空' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '前往数据包管理' }).getAttribute('href')).toBe('#/packs');
+  expect(screen.queryByRole('button', { name: /生成选题方案/ })).toBeNull();
+  expect(vi.mocked(request)).not.toHaveBeenCalled();
+});
+
+test('CoverageView keeps filter bar and offers reset when libraryCount > 0 but filters match 0 rows', async () => {
+  vi.mocked(request).mockResolvedValue({
+    sample: { questions: 0, papers: 0, marks: 0 },
+    chapters: [],
+    points: [],
+    unclassifiedQuestions: 0,
+    basis: '',
+  });
+  render(<CoverageView libraryCount={10} onFind={vi.fn()} />);
+  expect(await screen.findByText('当前筛选范围内没有匹配的真题记录')).toBeTruthy();
+  expect(screen.getByLabelText('统计起始年份')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '重置筛选条件' })).toBeTruthy();
 });

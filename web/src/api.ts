@@ -1,6 +1,19 @@
 import { subjectName } from './subjectPacks';
 export type AttemptStatus = 'independent' | 'hinted' | 'retry';
 export type PreviewRole = 'qp' | 'ms';
+export interface ScannedPaper {
+  subject: string;
+  source: string;
+  year?: number | null;
+  season?: string;
+  variant?: string;
+  paper_type?: string;
+  question_count: number;
+}
+export interface LibrarySummary {
+  total_questions: number;
+  scanned_papers: ScannedPaper[];
+}
 export interface PdfRegion {
   page: number;
   bbox: [number, number, number, number];

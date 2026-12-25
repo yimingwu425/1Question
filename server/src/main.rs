@@ -327,6 +327,7 @@ fn routes(app: App) -> Router {
         .route("/api/exports", post(export_packet))
         .route("/api/exports/{id}", get(download_export))
         .route("/api/questions", get(bank::questions))
+        .route("/api/library-summary", get(bank::summary))
         .route("/api/filter-options", get(bank::options))
         .route("/api/syllabus/{subject}", get(syllabus::source))
         .route("/api/basket", get(basket::get).put(basket::save))

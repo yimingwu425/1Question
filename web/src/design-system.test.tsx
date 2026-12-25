@@ -33,7 +33,8 @@ test('starts on the requested page and retains exactly four destinations and the
   expect(screen.getByText('1Question')).toBeTruthy();
   expect(screen.getByRole('heading', { name: '数据包管理' })).toBeTruthy();
   expect(screen.getByRole('navigation').querySelectorAll('button')).toHaveLength(4);
-  fireEvent.change(screen.getByRole('combobox', { name: '外观' }), { target: { value: 'dark' } });
+  expect(screen.queryByRole('combobox', { name: '外观' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '切换为深色' }));
   fireEvent.click(screen.getByRole('button', { name: '题库挑题' }));
   await waitFor(() =>
     expect(screen.getByRole('button', { name: '题库挑题' }).getAttribute('aria-current')).toBe(

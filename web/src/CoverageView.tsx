@@ -4,6 +4,7 @@ import { usePacks, defaultSubject, packFor } from './subjectPacks';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { request } from './api';
+import { EmptyLibraryState } from './EmptyLibraryState';
 type Chapter = {
   chapter: number;
   title: string;
@@ -45,11 +46,14 @@ const chinese = (cn?: string) => (cn && /[\u3400-\u9fff]/.test(cn) ? cn : '中�
 export function CoverageView({
   onFind,
   onCompose,
+  libraryCount,
 }: {
   onFind: (subject: string, keyword: string, tagId?: string) => void;
   onCompose?: (seed: ComposerSeed) => void;
+  libraryCount?: number | null;
 }) {
   const packs = usePacks();
+  const isEmptyLibrary = libraryCount === 0;
 
   const [subject, setSubject] = useState(defaultSubject),
     [paper, setPaper] = useState(''),
@@ -64,6 +68,12 @@ export function CoverageView({
     [refresh, setRefresh] = useState(0),
     [ranking, setRanking] = useState<'chapters' | 'points'>('chapters');
   useEffect(() => {
+    if (isEmptyLibrary) {
+      setLoading(false);
+      setData(null);
+      setError('');
+      return;
+    }
     let current = true;
     setLoading(true);
     setError('');
@@ -89,7 +99,7 @@ export function CoverageView({
     return () => {
       current = false;
     };
-  }, [subject, paper, from, to, refresh]);
+  }, [isEmptyLibrary, subject, paper, from, to, refresh]);
   useEffect(() => setPage(0), [chapter, query, subject, paper, from, to]);
   const chapters = [...(data?.chapters || [])].sort((a, b) => a.chapter - b.chapter);
   const points = (data?.points || [])
@@ -116,6 +126,18 @@ export function CoverageView({
         a.syllabusRef.localeCompare(b.syllabusRef, 'en', { numeric: true }),
     )
     .slice(0, 10);
+  if (isEmptyLibrary) {
+    return (
+      <div className="library-tools analysis-view page-enter">
+        <div className="page-heading">
+          <div>
+            <h1>考纲与分布</h1>
+          </div>
+        </div>
+        <EmptyLibraryState />
+      </div>
+    );
+  }
   return (
     <div className="library-tools analysis-view page-enter">
       <div className="page-heading">
@@ -210,23 +232,48 @@ export function CoverageView({
         data && (
           <>
             {data.sample.questions === 0 && (
-              <div className="empty-onboarding" role="region" aria-label="导入题库引导">
+              <div
+                className="empty-onboarding"
+                role="region"
+                aria-label={libraryCount && libraryCount > 0 ? '筛选结果为空' : '导入题库引导'}
+              >
                 <div>
-                  <strong>当前筛选范围内还没有真题记录</strong>
+                  <strong>
+                    {libraryCount && libraryCount > 0
+                      ? '当前筛选范围内没有匹配的真题记录'
+                      : '当前筛选范围内还没有真题记录'}
+                  </strong>
                   <p>
-                    请前往「数据包管理」拖入 <code>.1qpack</code> 数据包，或直接扫描从 1Paper 导出的
-                    QP / MS 文件夹即可建立本地题库。
+                    {libraryCount && libraryCount > 0
+                      ? '调整学科、卷别或年份范围后再试，或重置为默认筛选。'
+                      : '请前往「数据包管理」拖入 .1qpack 数据包，或直接扫描从 1Paper 导出的 QP / MS 文件夹即可建立本地题库。'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => {
-                    location.hash = '/packs';
-                  }}
-                >
-                  前往数据包管理
-                </button>
+                {libraryCount && libraryCount > 0 ? (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => {
+                      setPaper('');
+                      setFrom('2020');
+                      setTo('2026');
+                      setChapter(null);
+                      setQuery('');
+                    }}
+                  >
+                    重置筛选条件
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      location.hash = '/packs';
+                    }}
+                  >
+                    前往数据包管理
+                  </button>
+                )}
               </div>
             )}
             <div className="bank-metrics">

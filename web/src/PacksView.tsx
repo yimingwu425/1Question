@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowUpRight, FolderOpen, PackagePlus, Trash2 } from 'lucide-react';
-import { request } from './api';
+import { ArrowUpRight, CheckCircle2, FolderOpen, PackagePlus, Trash2, Upload } from 'lucide-react';
+import { request, type LibrarySummary, type ScannedPaper } from './api';
 import { usePacks } from './subjectPacks';
-import { ThemeControl } from './ThemeControl';
 
 type Manifest = {
   pack_id: string;
@@ -85,25 +84,41 @@ async function directoryFiles(root: FileSystemEntry): Promise<File[]> {
   return files;
 }
 
+function formatScannedPaper(paper: ScannedPaper) {
+  if (paper.year && paper.season && paper.variant) {
+    const yy = String(paper.year).slice(-2);
+    return `${paper.year} ${paper.season}${yy} qp_${paper.variant} / ms_${paper.variant}`;
+  }
+  return paper.source || `${paper.subject} 本地原卷`;
+}
+
 export function PacksView({ onChange }: { onChange: () => void }) {
   const packs = usePacks();
   const [installed, setInstalled] = useState<Manifest[]>([]);
+  const [scannedPapers, setScannedPapers] = useState<ScannedPaper[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [originals, setOriginals] = useState<File[]>([]);
   const [plan, setPlan] = useState<Preview | null>(null);
   const [status, setStatus] = useState('');
+  const [statusActions, setStatusActions] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const busyLock = useRef(false);
+  const dragDepth = useRef(0);
   const scanLimitHint = useId();
   const externalLimitHint = useId();
   const picker = useRef<HTMLInputElement>(null);
   const externalPicker = useRef<HTMLInputElement>(null);
   const folderPicker = useRef<HTMLInputElement>(null);
   async function reload() {
-    const result = await request<{ packs: Manifest[] }>('/api/qpacks');
+    const [result, summary] = await Promise.all([
+      request<{ packs: Manifest[] }>('/api/qpacks'),
+      request<LibrarySummary>('/api/library-summary').catch(() => null),
+    ]);
     setInstalled(result.packs || []);
+    setScannedPapers(Array.isArray(summary?.scanned_papers) ? summary.scanned_papers : []);
   }
   useEffect(() => {
     void reload().catch((error) => setError(error.message));
@@ -114,6 +129,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
     setBusy(true);
     setError('');
     setStatus('');
+    setStatusActions(false);
     setWarnings([]);
     try {
       await task();
@@ -172,6 +188,7 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       setFile(null);
       setOriginals([]);
       setStatus(`成功入库 ${r.new_questions} 道新题（覆盖 ${r.updated_questions} 道旧题）。`);
+      setStatusActions(true);
       onChange();
       await reload();
     });
@@ -211,8 +228,10 @@ export function PacksView({ onChange }: { onChange: () => void }) {
       setStatus(
         `扫描 ${r.indexed_papers} 套原卷，新增 ${r.new_questions} 道题。未标考纲，可按年份和卷别组卷。`,
       );
+      setStatusActions(true);
       if (r.warnings?.length) setWarnings([...skipped, ...r.warnings]);
       onChange();
+      await reload();
     });
   }
   useEffect(() => {
@@ -240,9 +259,24 @@ export function PacksView({ onChange }: { onChange: () => void }) {
   return (
     <section
       className="library-view qpack-drop"
-      onDragOver={(e) => e.preventDefault()}
+      onDragEnter={(e) => {
+        e.preventDefault();
+        dragDepth.current += 1;
+        setDragging(true);
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!dragging) setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setDragging(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
+        dragDepth.current = 0;
+        setDragging(false);
         if (busyLock.current) return;
         const items = Array.from(e.dataTransfer.items || []).filter((item) => item.kind === 'file');
         if (items.length === 1) {
@@ -262,11 +296,26 @@ export function PacksView({ onChange }: { onChange: () => void }) {
         <div>
           <h1>数据包管理</h1>
         </div>
+      </header>
+      <section
+        className={'packs-dropzone' + (dragging ? ' is-dragging' : '')}
+        aria-label="导入数据包或原卷"
+      >
+        <div className="packs-dropzone-icon" aria-hidden="true">
+          <Upload size={24} />
+        </div>
+        <p className="packs-dropzone-title">拖入 .1qpack 数据包或 1Paper 原卷文件夹</p>
         <div className="packs-actions">
-          <button className="primary" disabled={busy} onClick={() => picker.current?.click()}>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => picker.current?.click()}
+          >
             <PackagePlus size={16} /> 导入 .1qpack
           </button>
           <button
+            type="button"
             className="secondary"
             disabled={busy}
             aria-describedby={scanLimitHint}
@@ -275,10 +324,10 @@ export function PacksView({ onChange }: { onChange: () => void }) {
             <FolderOpen size={16} /> 扫描本地文件夹
           </button>
         </div>
-        <p id={scanLimitHint} className="sr-only">
+        <p id={scanLimitHint} className="packs-dropzone-hint">
           单次扫描上限 240 MiB，单份 PDF 上限 25 MiB。大目录请按年份或学科选择子文件夹。
         </p>
-      </header>
+      </section>
       <input
         hidden
         type="file"
@@ -317,7 +366,24 @@ export function PacksView({ onChange }: { onChange: () => void }) {
           {error}
         </p>
       )}
-      {status && <p role="status">{status}</p>}
+      {status && (
+        <div className="packs-status-banner" role="status">
+          <div className="packs-status-message">
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <span>{status}</span>
+          </div>
+          {statusActions && (
+            <div className="packs-status-actions">
+              <a className="packs-status-link primary-link" href="#/bank">
+                在题库中查看
+              </a>
+              <a className="packs-status-link" href="#/coverage">
+                查看考纲分布
+              </a>
+            </div>
+          )}
+        </div>
+      )}
       {!!warnings.length && (
         <div className="qpack-preview warning" role="status" aria-label="扫描与选件提示">
           <strong>处理提示</strong>
@@ -360,8 +426,28 @@ export function PacksView({ onChange }: { onChange: () => void }) {
         </section>
       )}
       <div className="packs-group">
-        <h2>外观</h2>
-        <ThemeControl storageKey="1question.theme" />
+        <h2>已扫描本地原卷</h2>
+        {scannedPapers.length ? (
+          <ul>
+            {scannedPapers.map((paper) => (
+              <li key={`${paper.subject}:${paper.source}`}>
+                <div className="pack-item-main">
+                  <span className="pack-code">{paper.subject}</span>
+                  <div>
+                    <strong>{formatScannedPaper(paper)}</strong>
+                    <span className="pack-meta">{paper.question_count} 题</span>
+                  </div>
+                </div>
+                <a className="text-button" href="#/bank">
+                  <ArrowUpRight size={14} />
+                  在题库中查看
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="quiet">还没有扫描本地原卷。</p>
+        )}
       </div>
       <div className="packs-group">
         <h2>已安装学科</h2>

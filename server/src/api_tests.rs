@@ -170,3 +170,70 @@ async fn uninstall_prunes_only_unreferenced_sources_and_basket_items() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn library_summary_reports_total_and_folder_scanned_papers() {
+    let (_dir, app) = app();
+    let (code, empty) = call(&app, "GET", "/api/library-summary", Value::Null).await;
+    assert_eq!(code, StatusCode::OK, "{empty}");
+    assert_eq!(empty["total_questions"], 0);
+    assert_eq!(empty["scanned_papers"], json!([]));
+
+    {
+        let db = app.db.lock().unwrap();
+        db.execute(
+            "INSERT INTO qpacks VALUES('pack-1','now',?1)",
+            [json!({"pack_id":"pack-1","subject":"9702"}).to_string()],
+        )
+        .unwrap();
+        let packed = json!({
+            "id": "pack-q1",
+            "subject": "9702",
+            "source": "9702_s24_qp_22",
+            "year": 2024,
+            "paper_type": "paper2",
+            "status": "reviewed",
+            "legacy_metadata": { "paper": { "season": "s", "variant": "22" } }
+        });
+        db.execute(
+            "INSERT INTO questions VALUES('pack-q1','9702',?1)",
+            [packed.to_string()],
+        )
+        .unwrap();
+        db.execute("INSERT INTO qpack_questions VALUES('pack-q1','pack-1')", [])
+            .unwrap();
+
+        for qno in ["1", "2"] {
+            let scanned = json!({
+                "id": format!("9702_m24_12::q{qno}"),
+                "subject": "9702",
+                "source": "9702_m24_qp_12",
+                "year": 2024,
+                "paper_type": "paper1",
+                "status": "unclassified",
+                "legacy_metadata": { "paper": { "season": "m", "component": "1", "variant": "12" } }
+            });
+            db.execute(
+                "INSERT INTO questions VALUES(?1,'9702',?2)",
+                params![format!("9702_m24_12::q{qno}"), scanned.to_string()],
+            )
+            .unwrap();
+        }
+    }
+
+    let (code, populated) = call(&app, "GET", "/api/library-summary", Value::Null).await;
+    assert_eq!(code, StatusCode::OK, "{populated}");
+    assert_eq!(populated["total_questions"], 3);
+    assert_eq!(
+        populated["scanned_papers"],
+        json!([{
+            "subject": "9702",
+            "source": "9702_m24_qp_12",
+            "year": 2024,
+            "season": "m",
+            "variant": "12",
+            "paper_type": "paper1",
+            "question_count": 2
+        }])
+    );
+}
